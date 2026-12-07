@@ -1,0 +1,65 @@
+import type { Metadata } from "next";
+import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
+import { Providers } from "@/components/Providers";
+import "./globals.css";
+
+const plusJakarta = Plus_Jakarta_Sans({
+  variable: "--font-sans",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+});
+
+const newsreader = Newsreader({
+  variable: "--font-serif",
+  subsets: ["latin"],
+  weight: ["400", "500"],
+  style: ["normal", "italic"],
+});
+
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://untangleos.app";
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Untangle OS — Calm, Energy-Aware Daily Workspace",
+    template: "%s — Untangle OS",
+  },
+  description:
+    "Offload mental clutter, pick 2–3 clear life tracks, and build sustainable daily momentum without burnout.",
+  openGraph: {
+    type: "website",
+    siteName: "Untangle OS",
+    title: "Untangle OS — Calm, Energy-Aware Daily Workspace",
+    description:
+      "Turn scattered classes, internships, and money stress into 2–3 clear life tracks in 60 seconds. No red overdue badges, no broken streaks.",
+    url: "/",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Untangle OS — Calm, Energy-Aware Daily Workspace",
+    description:
+      "Turn scattered classes, internships, and money stress into 2–3 clear life tracks in 60 seconds.",
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: React.ReactNode;
+}>) {
+  return (
+    <html
+      lang="en"
+      className={`${plusJakarta.variable} ${newsreader.variable} h-full antialiased`}
+      suppressHydrationWarning
+    >
+      <body className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-terracotta)]/20">
+        <Providers>{children}</Providers>
+      </body>
+    </html>
+  );
+}

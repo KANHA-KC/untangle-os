@@ -1,0 +1,173 @@
+export type ThemeMode = "light" | "dark";
+export type EnergyMode = "low" | "mid" | "high";
+export type NavTab = "today" | "rhythm" | "path" | "dump" | "calendar" | "packs";
+export type TimeBlock = "morning" | "afternoon" | "evening";
+export type TrackColor = "terracotta" | "sage" | "ochre" | "slate";
+export type PackId = "study" | "money" | "meals" | "cycling";
+
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+}
+
+export interface Track {
+  id: string;
+  title: string;
+  status: "active" | "parked" | "completed" | "deleted";
+  milestone: string;
+  progress: number; // 0-100
+  color: TrackColor;
+  steps: { id: string; title: string; done: boolean }[];
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  isAnchor: boolean;
+  timeBlock: TimeBlock;
+  timestamp?: string;
+  trackId?: string;
+  status: "todo" | "done" | "yesterday";
+  dayIndex: number; // 0 (Mon) - 6 (Sun)
+}
+
+export interface DumpNote {
+  id: string;
+  title: string;
+  content: string;
+  folder: "unsorted" | "pinned" | "archive";
+  tags: string[];
+  createdAt: string;
+  triaged: boolean;
+}
+
+export interface Habit {
+  id: string;
+  title: string;
+  weeklyLog: boolean[]; // length 7 (Mon-Sun)
+  showInLowEnergy: boolean;
+  cue?: string;
+  color?: TrackColor;
+  completedDates?: string[]; // YYYY-MM-DD
+  totalDays?: number;
+}
+
+export interface ReminderItem {
+  id: string;
+  title: string;
+  done: boolean;
+}
+
+export interface CalendarEvent {
+  id: string;
+  title: string;
+  dayOfMonth: number;
+  color: TrackColor;
+  isHighlight?: boolean;
+}
+
+export interface ExpenseEntry {
+  id: string;
+  label: string;
+  amount: number;
+  category: "Food" | "Transit" | "Bills" | "Fun";
+  date: string;
+}
+
+export interface CycleDay {
+  day: string;
+  focus: string;
+  detail: string;
+}
+
+export type CustomPackBlock =
+  | {
+      id: string;
+      type: "checklist";
+      title: string;
+      items: { id: string; label: string; done: boolean }[];
+    }
+  | {
+      id: string;
+      type: "rotation";
+      title: string;
+      days: { day: string; focus: string }[];
+    }
+  | {
+      id: string;
+      type: "countdown";
+      title: string;
+      items: { id: string; label: string; daysLeft: number }[];
+    }
+  | {
+      id: string;
+      type: "notes";
+      title: string;
+      content: string;
+    };
+
+export interface CustomPack {
+  id: string;
+  title: string;
+  description: string;
+  color: TrackColor;
+  author?: string;
+  enabled: boolean;
+  blocks: CustomPackBlock[];
+}
+
+export interface WeeklyResetEntry {
+  id: string;
+  weekLabel: string;
+  drainedNote: string;
+  winNote: string;
+  createdAt: string;
+}
+
+export interface UserSettings {
+  name: string;
+  theme: ThemeMode;
+  energyMode: EnergyMode;
+  activePacks: PackId[];
+  unlockedCalendar: boolean;
+  unlockedPacks: boolean;
+  showTimestamps: boolean;
+  hasCompletedOnboarding: boolean;
+  selectedDayIndex: number; // 0..6
+}
+
+export interface UntangleState {
+  settings: UserSettings;
+  tracks: Track[];
+  tasks: Task[];
+  dumpNotes: DumpNote[];
+  habits: Habit[];
+  reminders: ReminderItem[];
+  calendarEvents: CalendarEvent[];
+  weeklyResets: WeeklyResetEntry[];
+  quickTrackers: {
+    waterCups: number;
+    movedToday: boolean;
+    mood: "calm" | "steady" | "tired";
+  };
+  dailyClosure?: {
+    date: string;
+    winNote: string;
+    letGoNote?: string;
+  };
+  rhythmReflection?: {
+    weekKey: string;
+    note: string;
+    feeling: "light" | "steady" | "stretched";
+  };
+  customPacks?: CustomPack[];
+  packData: {
+    weeklyBudget: number;
+    expenses: ExpenseEntry[];
+    studyAssignments: { id: string; title: string; dueInDays: number; subject: string }[];
+    mealsByDay: Record<string, string>;
+    cycleRoutines: CycleDay[];
+  };
+}

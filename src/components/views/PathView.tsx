@@ -1,0 +1,770 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import {
+  ArrowUpRight,
+  Check,
+  CheckCircle2,
+  Pause,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Share2,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useUntangle } from "@/context/UntangleContext";
+import { TrackColor } from "@/types/untangle";
+import { LiquidGlass } from "@/components/LiquidGlass";
+import { WeeklyResetIllustration } from "@/components/Illustrations";
+
+gsap.registerPlugin(useGSAP);
+
+const COLOR_DOT: Record<TrackColor, string> = {
+  terracotta: "bg-[var(--accent-terracotta)]",
+  sage: "bg-[var(--accent-sage)]",
+  ochre: "bg-[var(--accent-ochre)]",
+  slate: "bg-[var(--accent-slate)]",
+};
+
+export function PathView() {
+  const {
+    state,
+    promoteTrack,
+    parkTrack,
+    completeTrack,
+    addTrack,
+    updateTrack,
+    deleteTrack,
+    permanentlyDeleteTrack,
+    addTrackStep,
+    deleteTrackStep,
+    toggleTrackStep,
+    addWeeklyReset,
+  } = useUntangle();
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [pathFilter, setPathFilter] = useState<"active" | "completed" | "deleted">("active");
+
+  useGSAP(
+    () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.from(".path-card", {
+        y: 14,
+        opacity: 0,
+        duration: 0.42,
+        stagger: 0.06,
+        ease: "power3.out",
+        clearProps: "transform,opacity",
+      });
+    },
+    { scope: containerRef }
+  );
+
+  const [newTitle, setNewTitle] = useState("");
+  const [newMilestone, setNewMilestone] = useState("");
+  const [newColor, setNewColor] = useState<TrackColor>("terracotta");
+
+  // Edit & Delete states
+  const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editMilestone, setEditMilestone] = useState("");
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [stepDrafts, setStepDrafts] = useState<Record<string, string>>({});
+
+  const [resetModalOpen, setResetModalOpen] = useState(false);
+  const [copiedWin, setCopiedWin] = useState(false);
+  const [drainedNote, setDrainedNote] = useState("");
+  const [winNote, setWinNote] = useState("");
+
+  const activeTracks = state.tracks.filter((t) => t.status === "active");
+  const parkedTracks = state.tracks.filter((t) => t.status === "parked");
+  const completedTracks = state.tracks.filter((t) => t.status === "completed");
+  const deletedTracks = state.tracks.filter((t) => t.status === "deleted");
+
+  const handleCreateTrack = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    addTrack(newTitle, newMilestone, newColor);
+    setNewTitle("");
+    setNewMilestone("");
+    setShowAddForm(false);
+  };
+
+  const startEditing = (id: string, title: string, milestone: string) => {
+    setEditingTrackId(id);
+    setEditTitle(title);
+    setEditMilestone(milestone);
+    setConfirmDeleteId(null);
+  };
+
+  const handleSaveEdit = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    if (!editTitle.trim()) return;
+    updateTrack(id, editTitle, editMilestone);
+    setEditingTrackId(null);
+  };
+
+  const handleAddStep = (e: React.FormEvent, trackId: string) => {
+    e.preventDefault();
+    const draft = stepDrafts[trackId] || "";
+    if (!draft.trim()) return;
+    addTrackStep(trackId, draft);
+    setStepDrafts((prev) => ({ ...prev, [trackId]: "" }));
+  };
+
+  const handleSaveReset = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!drainedNote.trim() && !winNote.trim()) return;
+    addWeeklyReset(drainedNote, winNote);
+    setDrainedNote("");
+    setWinNote("");
+    setResetModalOpen(false);
+  };
+
+  return (
+    <div ref={containerRef} className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
+            Path & Priorities
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
+            Keep 2–4 active lanes. Everything else rests safely in your Parking Lot.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div
+            role="tablist"
+            aria-label="Filter paths by status"
+            className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+          >
+            {(
+              [
+                { id: "active", label: "Active", count: activeTracks.length },
+                { id: "completed", label: "Completed", count: completedTracks.length },
+                { id: "deleted", label: "Deleted", count: deletedTracks.length },
+              ] as const
+            ).map((tab) => {
+              const selected = pathFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setPathFilter(tab.id)}
+                  className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    selected
+                      ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                      : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={`tabular-nums text-[11px] ${
+                      selected ? "opacity-75" : "text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowAddForm((s) => !s)}
+            className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
+          >
+            <Plus className="size-3.5" />
+            <span>New Track</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Soft Cap Warning */}
+      {pathFilter === "active" && activeTracks.length >= 4 && (
+        <div className="rounded-2xl border border-[var(--accent-ochre)]/50 bg-[var(--accent-ochre)]/10 px-4 py-3 text-xs text-[var(--text-primary)]">
+          You already have {activeTracks.length} active tracks. Consider pausing one to protect your focus.
+        </div>
+      )}
+
+      {/* New Track Form */}
+      {showAddForm && (
+        <form
+          onSubmit={handleCreateTrack}
+          className="animate-panel-in rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Track title (e.g., Fall Studio)"
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newMilestone}
+              onChange={(e) => setNewMilestone(e.target.value)}
+              placeholder="Current milestone"
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs text-[var(--text-secondary)]">Color:</span>
+              {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setNewColor(c)}
+                  aria-label={`Select ${c} color`}
+                  className={`size-5 rounded-full ${COLOR_DOT[c]} ${newColor === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2" : ""
+                    }`}
+                />
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="rounded-full px-3.5 py-1.5 text-xs text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+              >
+                Create Track
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Completed Paths View */}
+      {pathFilter === "completed" && (
+        <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {completedTracks.length === 0 ? (
+            <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No completed paths yet. Mark an active track as complete when you finish its milestone.
+              </p>
+            </div>
+          ) : (
+            completedTracks.map((track) => (
+              <div
+                key={track.id}
+                className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
+                      <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-sage)]">
+                      Completed
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Milestone: {track.milestone}
+                  </p>
+                  <div className="mt-4 flex items-center gap-3">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                      <div
+                        className={`h-full rounded-full ${COLOR_DOT[track.color]}`}
+                        style={{ width: "100%" }}
+                      />
+                    </div>
+                    <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                      100%
+                    </span>
+                  </div>
+                </div>
+
+                <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    {track.steps.length} {track.steps.length === 1 ? "step" : "steps"}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => promoteTrack(track.id)}
+                      className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>Restore</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTrack(track.id)}
+                      aria-label={`Delete ${track.title}`}
+                      className="btn-tactile rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* Deleted Paths View */}
+      {pathFilter === "deleted" && (
+        <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {deletedTracks.length === 0 ? (
+            <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+              <p className="text-sm text-[var(--text-secondary)]">
+                No deleted paths. Tracks you delete will appear here in case you want them back.
+              </p>
+            </div>
+          ) : (
+            deletedTracks.map((track) => (
+              <div
+                key={track.id}
+                className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 opacity-90"
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]} opacity-60`} />
+                      <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                      Deleted
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    Milestone: {track.milestone}
+                  </p>
+                </div>
+
+                <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    {track.steps.length} {track.steps.length === 1 ? "step" : "steps"}
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => promoteTrack(track.id)}
+                      className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+                    >
+                      <RotateCcw className="size-3" />
+                      <span>Restore</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => permanentlyDeleteTrack(track.id)}
+                      className="btn-tactile inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-xs font-medium text-[var(--accent-terracotta)] hover:bg-[var(--accent-terracotta)]/10"
+                    >
+                      <Trash2 className="size-3.5" />
+                      <span>Delete forever</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))
+          )}
+        </section>
+      )}
+
+      {/* Active Tracks Grid */}
+      {pathFilter === "active" && (
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {activeTracks.length === 0 ? (
+          <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+            <p className="text-sm text-[var(--text-secondary)]">
+              No active tracks right now. Create one or promote an idea from your Parking Lot.
+            </p>
+          </div>
+        ) : (
+          activeTracks.map((track) => {
+            const isEditing = editingTrackId === track.id;
+            const isConfirmingDelete = confirmDeleteId === track.id;
+
+            return (
+              <div
+                key={track.id}
+                className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+              >
+                <div>
+                  {isEditing ? (
+                    <form onSubmit={(e) => handleSaveEdit(e, track.id)} className="space-y-2">
+                      <input
+                        autoFocus
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        aria-label="Track title"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-sm font-semibold focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={editMilestone}
+                        onChange={(e) => setEditMilestone(e.target.value)}
+                        aria-label="Track milestone"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                      <div className="flex justify-end gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingTrackId(null)}
+                          className="rounded-full px-3 py-1 text-xs text-[var(--text-secondary)]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-3 py-1 text-xs font-medium text-[var(--bg-canvas)]"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
+                          <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-0.5">
+                          <button
+                            type="button"
+                            onClick={() => completeTrack(track.id)}
+                            title="Mark track complete"
+                            aria-label={`Complete ${track.title}`}
+                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-sage)]"
+                          >
+                            <CheckCircle2 className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => startEditing(track.id, track.title, track.milestone)}
+                            title="Rename track"
+                            aria-label={`Rename ${track.title}`}
+                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                          >
+                            <Pencil className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => parkTrack(track.id)}
+                            title="Move to Parking Lot"
+                            aria-label={`Pause ${track.title}`}
+                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                          >
+                            <Pause className="size-3.5" />
+                          </button>
+                          {!isConfirmingDelete ? (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(track.id)}
+                              title="Delete track"
+                              aria-label={`Delete ${track.title}`}
+                              className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+                            >
+                              <Trash2 className="size-3.5" />
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-1 rounded-full bg-[var(--accent-terracotta)]/15 px-2 py-0.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  deleteTrack(track.id);
+                                  setConfirmDeleteId(null);
+                                }}
+                                className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                              >
+                                Delete
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                aria-label="Cancel delete"
+                                className="text-[var(--text-secondary)]"
+                              >
+                                <X className="size-3" />
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                        Milestone: {track.milestone}
+                      </p>
+                    </>
+                  )}
+
+                  {/* Progress Bar */}
+                  <div className="mt-3 flex items-center gap-2">
+                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                      <div
+                        className={`h-full rounded-full transition-all ${COLOR_DOT[track.color]}`}
+                        style={{ width: `${track.progress}%` }}
+                      />
+                    </div>
+                    <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      {track.progress}%
+                    </span>
+                  </div>
+
+                  {/* Steps */}
+                  <div className="mt-4 space-y-1">
+                    {track.steps.length === 0 ? (
+                      <p className="text-xs text-[var(--text-secondary)]">
+                        No steps yet — add one below or send from Dump.
+                      </p>
+                    ) : (
+                      track.steps.map((step) => (
+                        <div
+                          key={step.id}
+                          className="group flex items-center justify-between gap-1 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-subtle)]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleTrackStep(track.id, step.id)}
+                            className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs"
+                          >
+                            <span
+                              className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${step.done
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                : "border-[var(--border-hairline)]"
+                                }`}
+                            >
+                              {step.done && <Check className="size-2.5" />}
+                            </span>
+                            <span
+                              className={`truncate ${step.done ? "line-through text-[var(--text-secondary)]" : ""
+                                }`}
+                            >
+                              {step.title}
+                            </span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteTrackStep(track.id, step.id)}
+                            aria-label={`Remove step ${step.title}`}
+                            className="shrink-0 rounded p-0.5 text-[var(--text-secondary)] opacity-60 hover:text-[var(--accent-terracotta)] hover:opacity-100"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>
+
+                {/* Inline Add Step */}
+                <form onSubmit={(e) => handleAddStep(e, track.id)} className="mt-3 flex gap-1.5 pt-2 border-t border-[var(--border-hairline)]">
+                  <input
+                    type="text"
+                    value={stepDrafts[track.id] || ""}
+                    onChange={(e) =>
+                      setStepDrafts((prev) => ({ ...prev, [track.id]: e.target.value }))
+                    }
+                    placeholder="Add a step..."
+                    className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label={`Add step to ${track.title}`}
+                    className="btn-tactile flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--border-hairline)]"
+                  >
+                    <Plus className="size-3.5" />
+                  </button>
+                </form>
+              </div>
+            );
+          })
+        )}
+      </section>
+      )}
+
+      {/* Bottom Split: Parking Lot + Weekly Reset */}
+      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left: "Not Now" Parking Lot */}
+        <div className="rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 lg:col-span-7">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold">“Not Now” Parking Lot</h2>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
+                Ideas that aren’t for this week live here—safe and out of your way.
+              </p>
+            </div>
+            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)] tabular-nums">
+              {parkedTracks.length} parked
+            </span>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {parkedTracks.length === 0 ? (
+              <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)]">
+                Nothing parked right now.
+              </p>
+            ) : (
+              parkedTracks.map((pt) => (
+                <div
+                  key={pt.id}
+                  className="row-interactive flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate text-sm font-medium">{pt.title}</div>
+                    <div className="text-xs text-[var(--text-secondary)]">{pt.milestone}</div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => promoteTrack(pt.id)}
+                      className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+                    >
+                      <span>Promote</span>
+                      <ArrowUpRight className="size-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteTrack(pt.id)}
+                      aria-label={`Delete ${pt.title}`}
+                      className="btn-tactile rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+                    >
+                      <Trash2 className="size-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* Right: Weekly Reset Card */}
+        <LiquidGlass variant="card" className="path-card flex flex-col justify-between p-5 lg:col-span-5">
+          <div>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="size-4 text-[var(--accent-terracotta)]" />
+                <h2 className="text-sm font-semibold">5-Minute Weekly Reset</h2>
+              </div>
+              <WeeklyResetIllustration className="h-9 w-14 shrink-0" />
+            </div>
+            <p className="mt-1.5 text-xs text-[var(--text-secondary)] text-pretty">
+              A gentle Sunday check-in to notice what drained you, celebrate what moved the needle, and clear stale clutter.
+            </p>
+
+            {state.weeklyResets[0] && (
+              <div className="mt-4 rounded-2xl bg-[var(--bg-canvas)] p-3.5 text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[var(--text-secondary)]">
+                    Last Reset · {state.weeklyResets[0].weekLabel}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const reset = state.weeklyResets[0];
+                      const activeCount = state.tracks.filter((t) => t.status === "active").length;
+                      const shareText = `Untangle OS · ${reset.weekLabel}\nWin: ${reset.winNote}\nKeeping ${activeCount} clear tracks in focus (zero overdue guilt).\n${window.location.origin}`;
+                      navigator.clipboard.writeText(shareText);
+                      setCopiedWin(true);
+                      setTimeout(() => setCopiedWin(false), 2000);
+                    }}
+                    className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    aria-label="Share weekly win"
+                  >
+                    <Share2 className="size-3" />
+                    {copiedWin ? "Copied" : "Share Win"}
+                  </button>
+                </div>
+                <p className="text-pretty">
+                  <span className="font-medium">Win:</span> {state.weeklyResets[0].winNote}
+                </p>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setResetModalOpen(true)}
+            className="btn-tactile mt-5 w-full rounded-full bg-[var(--text-primary)] py-2.5 text-xs font-medium text-[var(--bg-canvas)]"
+          >
+            Start Weekly Reset
+          </button>
+        </LiquidGlass>
+      </section>
+
+      {/* Weekly Reset Modal */}
+      {resetModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs p-4">
+          <LiquidGlass variant="panel" className="animate-panel-in w-full max-w-lg p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="font-serif text-2xl font-normal">Weekly Reset</h2>
+              <button
+                type="button"
+                onClick={() => setResetModalOpen(false)}
+                aria-label="Close Weekly Reset"
+                className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveReset} className="mt-5 space-y-4">
+              <div>
+                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                  1. What drained your energy this week?
+                </label>
+                <textarea
+                  rows={2}
+                  value={drainedNote}
+                  onChange={(e) => setDrainedNote(e.target.value)}
+                  placeholder="Be honest, without judgment..."
+                  className="mt-1.5 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium text-[var(--text-secondary)]">
+                  2. What actually moved the needle?
+                </label>
+                <textarea
+                  rows={2}
+                  value={winNote}
+                  onChange={(e) => setWinNote(e.target.value)}
+                  placeholder="Even one small step counts..."
+                  className="mt-1.5 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setResetModalOpen(false)}
+                  className="rounded-full px-4 py-2 text-xs text-[var(--text-secondary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-5 py-2 text-xs font-medium text-white"
+                >
+                  Save Reset
+                </button>
+              </div>
+            </form>
+          </LiquidGlass>
+        </div>
+      )}
+    </div>
+  );
+}

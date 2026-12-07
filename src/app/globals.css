@@ -1,0 +1,382 @@
+@import "tailwindcss";
+
+:root {
+  /* Light Mode (Default) — Sunlit Morning Linen & Warm Honey */
+  --bg-canvas: #FDFBF6;
+  --bg-surface: #FFFFFF;
+  --bg-subtle: #F6EFE4;
+  --border-hairline: #EBE2D5;
+  --text-primary: #1F1D1A;
+  --text-secondary: #6B655D;
+
+  /* Charming, Uplifting Morning Accents */
+  --accent-terracotta: #E06D4B;
+  --accent-sage: #5D9A6B;
+  --accent-ochre: #E8A838;
+  --accent-slate: #5B8EC9;
+
+  /* Motion Curves */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+
+  /* G2 Concentric Rounding Scale */
+  --radius-panel: 24px;
+  --radius-menu: 18px;
+  --radius-card: 16px;
+  --radius-control: 12px;
+}
+
+[data-theme="dark"] {
+  --bg-canvas: #161514;
+  --bg-surface: #201F1D;
+  --bg-subtle: #2A2825;
+  --border-hairline: #2E2C29;
+  --text-primary: #F4F1EC;
+  --text-secondary: #9E9890;
+
+  --accent-terracotta: #E08567;
+  --accent-sage: #89AD8D;
+  --accent-ochre: #E5B869;
+  --accent-slate: #8BA9CB;
+}
+
+@theme inline {
+  --color-canvas: var(--bg-canvas);
+  --color-surface: var(--bg-surface);
+  --color-subtle: var(--bg-subtle);
+  --color-hairline: var(--border-hairline);
+  --color-ink: var(--text-primary);
+  --color-muted: var(--text-secondary);
+  --color-terracotta: var(--accent-terracotta);
+  --color-sage: var(--accent-sage);
+  --color-ochre: var(--accent-ochre);
+  --color-slate: var(--accent-slate);
+  --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
+}
+
+html,
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+/* Circular View Transition for Light / Dark Mode */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+}
+
+/* Typography & Optical Rules */
+h1, h2, h3, .text-balance {
+  text-wrap: balance;
+}
+
+p, .text-pretty {
+  text-wrap: pretty;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tactile Apple-style button press & hover feedback */
+.btn-tactile {
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 180ms ease,
+    opacity 150ms ease;
+  will-change: transform;
+}
+.btn-tactile:active:not(:disabled) {
+  transform: scale(0.965);
+  transition-duration: 90ms;
+}
+
+/* Interactive Card & Row Micro-Interactions */
+.card-interactive {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 180ms ease,
+    background-color 180ms ease;
+}
+
+.row-interactive {
+  transition:
+    transform 160ms var(--ease-out),
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+.row-interactive:active {
+  transform: scale(0.994);
+  transition-duration: 80ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn-tactile:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn-tactile:active:not(:disabled) {
+    transform: scale(0.965);
+  }
+
+  .card-interactive:hover {
+    transform: translateY(-2px);
+    border-color: rgba(110, 106, 101, 0.28);
+    box-shadow:
+      0 14px 32px rgba(28, 27, 26, 0.06),
+      0 2px 6px rgba(28, 27, 26, 0.03);
+  }
+  [data-theme="dark"] .card-interactive:hover {
+    border-color: rgba(244, 241, 236, 0.16);
+    box-shadow:
+      0 16px 36px rgba(0, 0, 0, 0.4),
+      0 2px 8px rgba(0, 0, 0, 0.25);
+  }
+
+  .row-interactive:hover {
+    transform: translateY(-0.5px);
+    border-color: rgba(110, 106, 101, 0.28);
+  }
+
+  .liquid-glass-card {
+    position: relative;
+    transition:
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .liquid-glass-card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    border-radius: inherit;
+    opacity: 0;
+    transition: opacity 220ms ease;
+    background: radial-gradient(
+      260px circle at var(--lg-x, 50%) var(--lg-y, 50%),
+      rgba(255, 255, 255, 0.28),
+      transparent 70%
+    );
+  }
+  [data-theme="dark"] .liquid-glass-card::after {
+    background: radial-gradient(
+      260px circle at var(--lg-x, 50%) var(--lg-y, 50%),
+      rgba(255, 255, 255, 0.08),
+      transparent 70%
+    );
+  }
+  .liquid-glass-card:hover {
+    transform: translateY(-1.5px);
+  }
+  .liquid-glass-card:hover::after {
+    opacity: 1;
+  }
+}
+
+/* Popover / Modal subtle entrance */
+@keyframes panel-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-panel-in {
+  animation: panel-in 180ms var(--ease-out) forwards;
+}
+
+/* =========================================================
+   Apple Liquid Glass Material Dressing
+   Warm-tinted refraction rim + specular top highlight
+   ========================================================= */
+.liquid-glass-panel {
+  border-radius: 34px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.94) 0%,
+    rgba(250, 248, 245, 0.90) 100%
+  );
+  box-shadow:
+    0 20px 48px rgba(28, 27, 26, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.25),
+    inset 0 0 0 1px rgba(234, 230, 223, 0.85);
+}
+
+.liquid-glass-pill {
+  border-radius: 999px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.78) 0%,
+    rgba(245, 240, 234, 0.66) 100%
+  );
+  box-shadow:
+    0 12px 32px rgba(28, 27, 26, 0.08),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.15),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.32);
+  overflow: hidden;
+}
+
+.liquid-glass-card {
+  border-radius: 30px;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(252, 249, 245, 0.72) 100%
+  );
+  box-shadow:
+    0 10px 28px rgba(28, 27, 26, 0.05),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 0 0 1px rgba(234, 230, 223, 0.8);
+  overflow: hidden;
+}
+
+.liquid-glass-menu {
+  border-radius: var(--radius-menu);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.82) 0%,
+    rgba(248, 244, 238, 0.72) 100%
+  );
+  box-shadow:
+    0 16px 36px rgba(28, 27, 26, 0.12),
+    inset 0 1px 1px rgba(255, 255, 255, 0.85),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+}
+
+[data-theme="dark"] .liquid-glass-panel,
+[data-theme="dark"] .liquid-glass-pill,
+[data-theme="dark"] .liquid-glass-card,
+[data-theme="dark"] .liquid-glass-menu {
+  background: linear-gradient(
+    180deg,
+    rgba(36, 34, 31, 0.92) 0%,
+    rgba(24, 23, 21, 0.88) 100%
+  );
+  box-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.2),
+    inset 0 -1px 1px rgba(0, 0, 0, 0.35),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* Thread loader: overlay + caption entrances */
+@keyframes overlay-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+    filter: blur(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+
+.animate-overlay-in {
+  animation: overlay-in 220ms var(--ease-out) both;
+}
+
+.animate-caption-in {
+  animation: caption-in 360ms var(--ease-out) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-panel-in,
+  .animate-overlay-in,
+  .animate-caption-in {
+    animation: none;
+  }
+  .btn-tactile,
+  .card-interactive,
+  .row-interactive,
+  .liquid-glass-card {
+    transition: none;
+  }
+  .btn-tactile:hover:not(:disabled),
+  .btn-tactile:active:not(:disabled),
+  .card-interactive:hover,
+  .row-interactive:hover,
+  .row-interactive:active,
+  .liquid-glass-card:hover {
+    transform: none;
+  }
+  .liquid-glass-card::after {
+    display: none;
+  }
+  .thread-tangle {
+    display: none;
+  }
+  .thread-line {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 0.75;
+  }
+}
+
+/* =========================================================
+   Apple HIG Rounding Scheme
+   - Rectangular surfaces (cards, panels, menus, inputs): G2 squircle
+   - Capsules & circles (rounded-full, pills, dots, avatars): true round
+   ========================================================= */
+@supports (corner-shape: squircle) {
+  [class*="rounded-"],
+  .liquid-glass-panel,
+  .liquid-glass-card,
+  .liquid-glass-menu {
+    corner-shape: squircle;
+  }
+
+  .rounded-2xl {
+    border-radius: 1.5rem;
+  }
+
+  .rounded-3xl {
+    border-radius: 2rem;
+  }
+
+  .liquid-glass-panel {
+    border-radius: 38px;
+  }
+
+  .liquid-glass-card {
+    border-radius: 32px;
+  }
+
+  .liquid-glass-menu {
+    border-radius: 26px;
+  }
+
+  .rounded-full,
+  .liquid-glass-pill,
+  .rounded-none {
+    corner-shape: round;
+  }
+}

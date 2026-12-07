@@ -1,0 +1,236 @@
+"use client";
+
+import React, { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, Moon, Sun } from "lucide-react";
+import { useUntangle } from "@/context/UntangleContext";
+import { LiquidGlass } from "@/components/LiquidGlass";
+import { UntangleLogo } from "@/components/UntangleLogo";
+
+interface AuthViewProps {
+  mode: "login" | "signup";
+}
+
+export function AuthView({ mode }: AuthViewProps) {
+  const router = useRouter();
+  const { state, user, login, signup, logout, toggleTheme } = useUntangle();
+
+  const isSignup = mode === "signup";
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    const result = isSignup
+      ? signup(name, email, password)
+      : login(email, password);
+
+    if (!result.ok) {
+      setError(result.error ?? "Something went wrong. Please try again.");
+      return;
+    }
+
+    router.push("/");
+  };
+
+  return (
+    <div className="relative flex min-h-dvh flex-col bg-[var(--bg-canvas)] px-4 py-6 text-[var(--text-primary)] sm:px-6">
+      {/* Top minimal bar */}
+      <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
+        <Link
+          href="/"
+          className="btn-tactile inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+        >
+          <ArrowLeft className="size-3.5" />
+          <span>Back to workspace</span>
+        </Link>
+
+        <button
+          type="button"
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            toggleTheme({
+              x: e.clientX || rect.left + rect.width / 2,
+              y: e.clientY || rect.top + rect.height / 2,
+            });
+          }}
+          className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          aria-label={
+            state.settings.theme === "light" ? "Switch to dark mode" : "Switch to light mode"
+          }
+        >
+          {state.settings.theme === "light" ? (
+            <Moon className="size-4" />
+          ) : (
+            <Sun className="size-4" />
+          )}
+        </button>
+      </header>
+
+      {/* Centered Auth Card */}
+      <main className="flex flex-1 items-center justify-center py-10">
+        <div className="w-full max-w-md">
+          <LiquidGlass variant="panel" className="p-6 sm:p-8">
+            <div className="mb-6">
+              <UntangleLogo size="md" wordmark="Untangle" animateOnMount />
+            </div>
+
+            <h1 className="font-serif text-3xl font-normal tracking-tight text-[var(--text-primary)]">
+              {isSignup ? "Create your calm space" : "Welcome back"}
+            </h1>
+            <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
+              {isSignup
+                ? "Save your daily anchors, life tracks, and energy rhythm."
+                : "Sign in to pick up your rhythm where you left off."}
+            </p>
+
+            {user && (
+              <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-3.5 text-xs">
+                <p className="font-medium text-[var(--text-primary)]">
+                  Currently signed in as {user.name} ({user.email})
+                </p>
+                <div className="mt-2.5 flex items-center gap-3">
+                  <Link
+                    href="/"
+                    className="font-medium text-[var(--accent-terracotta)] hover:underline"
+                  >
+                    Go to Today →
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={logout}
+                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
+                  >
+                    Sign out
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+              {isSignup && (
+                <div>
+                  <label
+                    htmlFor="auth-name"
+                    className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    First name
+                  </label>
+                  <input
+                    id="auth-name"
+                    type="text"
+                    autoComplete="name"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Kanha"
+                    className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                    required
+                  />
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="auth-email"
+                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Email
+                </label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@example.com"
+                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  required
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="auth-password"
+                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
+                >
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={isSignup ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
+                    className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-2.5 pl-3.5 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((s) => !s)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {error && (
+                <p
+                  role="alert"
+                  className="rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-3.5 py-2 text-xs text-[var(--accent-terracotta)]"
+                >
+                  {error}
+                </p>
+              )}
+
+              <button
+                type="submit"
+                className="btn-tactile mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
+              >
+                <span>{isSignup ? "Create account" : "Log in"}</span>
+                <ArrowRight className="size-4" />
+              </button>
+            </form>
+
+            <div className="mt-6 border-t border-[var(--border-hairline)] pt-5 text-center text-xs text-[var(--text-secondary)]">
+              {isSignup ? (
+                <>
+                  Already have an account?{" "}
+                  <Link
+                    href="/login"
+                    className="font-medium text-[var(--text-primary)] underline-offset-4 hover:underline"
+                  >
+                    Log in
+                  </Link>
+                </>
+              ) : (
+                <>
+                  New to Untangle?{" "}
+                  <Link
+                    href="/signup"
+                    className="font-medium text-[var(--text-primary)] underline-offset-4 hover:underline"
+                  >
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </div>
+          </LiquidGlass>
+        </div>
+      </main>
+    </div>
+  );
+}

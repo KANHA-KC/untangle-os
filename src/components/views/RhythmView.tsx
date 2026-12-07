@@ -1,0 +1,466 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import gsap from "gsap";
+import { useGSAP } from "@gsap/react";
+import { Check, Plus, Trash2, X } from "lucide-react";
+import { useUntangle } from "@/context/UntangleContext";
+import { TrackColor } from "@/types/untangle";
+import { LiquidGlass } from "@/components/LiquidGlass";
+import { RitualGardenIllustration } from "@/components/Illustrations";
+
+gsap.registerPlugin(useGSAP);
+
+const COLOR_DOT: Record<TrackColor, string> = {
+  terracotta: "bg-[var(--accent-terracotta)]",
+  sage: "bg-[var(--accent-sage)]",
+  ochre: "bg-[var(--accent-ochre)]",
+  slate: "bg-[var(--accent-slate)]",
+};
+
+const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+export function RhythmView() {
+  const {
+    state,
+    addHabit,
+    deleteHabit,
+    toggleHabitDay,
+    toggleHabitToday,
+    saveRhythmReflection,
+  } = useUntangle();
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [newTitle, setNewTitle] = useState("");
+  const [newCue, setNewCue] = useState("");
+  const [newColor, setNewColor] = useState<TrackColor>("terracotta");
+  const [newLowEnergy, setNewLowEnergy] = useState(false);
+  const [reflectionNote, setReflectionNote] = useState(state.rhythmReflection?.note ?? "");
+  const [reflectionFeeling, setReflectionFeeling] = useState<"light" | "steady" | "stretched">(
+    state.rhythmReflection?.feeling ?? "steady"
+  );
+  const [reflectionSaved, setReflectionSaved] = useState(false);
+
+  const selectedDayIndex = state.settings.selectedDayIndex;
+  const habits = state.habits;
+  const doneTodayCount = habits.filter((h) => h.weeklyLog[selectedDayIndex]).length;
+  const totalCount = habits.length;
+  const todayRatio = totalCount > 0 ? doneTodayCount / totalCount : 0;
+  const todayPct = Math.round(todayRatio * 100);
+
+  const weeklyDoneTotal = habits.reduce(
+    (sum, h) => sum + h.weeklyLog.filter(Boolean).length,
+    0
+  );
+  const weeklyPossibleTotal = totalCount * 7;
+  const lifetimeDaysTotal = habits.reduce(
+    (sum, h) => sum + (h.totalDays ?? h.weeklyLog.filter(Boolean).length),
+    0
+  );
+
+  const { contextSafe } = useGSAP(
+    () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      gsap.from(".rhythm-card", {
+        y: 10,
+        opacity: 0,
+        duration: 0.28,
+        stagger: 0.04,
+        ease: "power2.out",
+        clearProps: "transform,opacity",
+      });
+    },
+    { scope: containerRef }
+  );
+
+  const triggerTickFeedback = contextSafe((habitId: string, willBeDone: boolean) => {
+    if (!willBeDone || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const card = document.querySelector(`[data-ritual-id="${habitId}"]`);
+    if (!card) return;
+
+    const plusOne = card.querySelector(".ritual-plus-one");
+    if (plusOne) {
+      gsap.fromTo(
+        plusOne,
+        { y: 4, opacity: 0 },
+        {
+          y: -14,
+          opacity: 1,
+          duration: 0.2,
+          ease: "power2.out",
+          onComplete: () => {
+            gsap.to(plusOne, { opacity: 0, duration: 0.25, ease: "power2.out" });
+          },
+        }
+      );
+    }
+
+    const gardenBloom = document.querySelector(".rg-bloom");
+    if (gardenBloom) {
+      gsap.fromTo(
+        gardenBloom,
+        { scale: 0.9, opacity: 0.7 },
+        { scale: 1, opacity: 1, duration: 0.2, ease: "power2.out", transformOrigin: "50% 50%" }
+      );
+    }
+  });
+
+  const handleTickToday = (habitId: string, currentlyDone: boolean) => {
+    toggleHabitToday(habitId);
+    triggerTickFeedback(habitId, !currentlyDone);
+  };
+
+  const handleTickDay = (habitId: string, dayIdx: number, currentlyDone: boolean) => {
+    toggleHabitDay(habitId, dayIdx);
+    triggerTickFeedback(habitId, !currentlyDone);
+  };
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newTitle.trim()) return;
+    addHabit(newTitle, {
+      cue: newCue,
+      color: newColor,
+      showInLowEnergy: newLowEnergy,
+    });
+    setNewTitle("");
+    setNewCue("");
+    setNewLowEnergy(false);
+    setShowAddForm(false);
+  };
+
+  return (
+    <div
+      ref={containerRef}
+      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14"
+    >
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
+            Daily Rhythm
+          </h1>
+          <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
+            Repeat what grounds you. Tick daily to see your consistency add up.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowAddForm((s) => !s)}
+          className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
+        >
+          <Plus className="size-3.5" />
+          <span>New Ritual</span>
+        </button>
+      </div>
+
+      {/* Add New Ritual Form */}
+      {showAddForm && (
+        <form
+          onSubmit={handleCreate}
+          className="animate-panel-in space-y-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+        >
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              value={newTitle}
+              onChange={(e) => setNewTitle(e.target.value)}
+              placeholder="Ritual name (e.g., Gym)"
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+            />
+            <input
+              type="text"
+              value={newCue}
+              onChange={(e) => setNewCue(e.target.value)}
+              placeholder="Cue or timing (e.g., 45 mins)"
+              className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4">
+              <div className="flex items-center gap-2">
+                <span className="text-xs text-[var(--text-secondary)]">Color:</span>
+                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setNewColor(c)}
+                    aria-label={`Select ${c} color`}
+                    className={`size-5 rounded-full ${COLOR_DOT[c]} ${
+                      newColor === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2" : ""
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={newLowEnergy}
+                  onChange={(e) => setNewLowEnergy(e.target.checked)}
+                  className="size-3.5 accent-[var(--accent-sage)]"
+                />
+                <span>Keep highlighted in Low Energy</span>
+              </label>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAddForm(false)}
+                className="rounded-full px-3.5 py-1.5 text-xs text-[var(--text-secondary)]"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+              >
+                Add Ritual
+              </button>
+            </div>
+          </div>
+        </form>
+      )}
+
+      {/* Hero Summary Card */}
+      <LiquidGlass variant="card" className="rhythm-card p-6">
+        <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+          <div className="min-w-0 flex-1 space-y-2.5">
+            <p className="text-xs font-medium text-[var(--text-secondary)]">
+              {DAY_NAMES[selectedDayIndex]} Overview
+            </p>
+            <h2 className="font-serif text-xl font-normal text-balance sm:text-2xl tabular-nums">
+              {doneTodayCount} of {totalCount} completed today
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)] text-pretty tabular-nums">
+              {lifetimeDaysTotal} total days logged · {weeklyDoneTotal} of {weeklyPossibleTotal} this week
+            </p>
+
+            <div className="flex items-center gap-3 pt-1">
+              <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
+                <div
+                  className="h-full origin-left rounded-full bg-[var(--accent-sage)] transition-transform duration-200 ease-out"
+                  style={{ transform: `scaleX(${todayRatio})` }}
+                />
+              </div>
+              <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                {todayPct}%
+              </span>
+            </div>
+          </div>
+
+          <div className="flex shrink-0 items-center justify-center sm:pr-2">
+            <RitualGardenIllustration ratio={todayRatio} className="h-24 w-36" />
+          </div>
+        </div>
+      </LiquidGlass>
+
+      {/* Daily Rituals Grid */}
+      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {habits.length === 0 ? (
+          <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
+            <p className="text-sm text-[var(--text-secondary)] text-pretty">
+              No daily rituals yet. Start with one habit you want to show up for.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowAddForm(true)}
+              className="btn-tactile mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
+            >
+              <Plus className="size-3.5" />
+              <span>Add Ritual</span>
+            </button>
+          </div>
+        ) : (
+          habits.map((habit) => {
+            const color = habit.color ?? "sage";
+            const doneToday = Boolean(habit.weeklyLog[selectedDayIndex]);
+            const weekCount = habit.weeklyLog.filter(Boolean).length;
+            const totalDays = habit.totalDays ?? weekCount;
+            const isConfirmingDelete = confirmDeleteId === habit.id;
+
+            return (
+              <div
+                key={habit.id}
+                data-ritual-id={habit.id}
+                className="rhythm-card relative flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6"
+              >
+                <span
+                  aria-hidden="true"
+                  className="ritual-plus-one pointer-events-none absolute right-6 bottom-12 text-xs font-semibold text-[var(--accent-sage)] opacity-0 tabular-nums"
+                >
+                  +1 day
+                </span>
+
+                <div>
+                  {/* Card Header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[color]}`} />
+                        <h3 className="truncate text-sm font-semibold">{habit.title}</h3>
+                      </div>
+                      {habit.cue && (
+                        <p className="mt-1 truncate pl-4.5 text-xs text-[var(--text-secondary)]">
+                          {habit.cue}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                        {totalDays}d total
+                      </span>
+                      {!isConfirmingDelete ? (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(habit.id)}
+                          aria-label={`Delete ${habit.title}`}
+                          className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-1 rounded-full bg-[var(--accent-terracotta)]/15 px-2 py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              deleteHabit(habit.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            aria-label="Cancel delete"
+                            className="text-[var(--text-secondary)]"
+                          >
+                            <X className="size-3" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* 7-Day Interactive Strip */}
+                  <div className="mt-5 grid grid-cols-7 gap-1.5">
+                    {habit.weeklyLog.map((done, i) => {
+                      const isSelectedDay = i === selectedDayIndex;
+                      return (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={() => handleTickDay(habit.id, i, done)}
+                          aria-label={`${habit.title} on ${DAY_NAMES[i]}`}
+                          aria-pressed={done}
+                          className={`btn-tactile flex h-8 items-center justify-center rounded-xl border text-xs font-medium ${
+                            done
+                              ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/15 text-[var(--text-primary)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                          } ${isSelectedDay ? "ring-1 ring-[var(--text-primary)]/35" : ""}`}
+                        >
+                          {WEEK_DAYS[i]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Card Footer */}
+                <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
+                  <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                    {weekCount}/7 this week
+                    {habit.showInLowEnergy ? " · Low-energy" : ""}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => handleTickToday(habit.id, doneToday)}
+                    className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
+                      doneToday
+                        ? "bg-[var(--accent-sage)] text-white"
+                        : "bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90"
+                    }`}
+                  >
+                    <Check className="size-3.5" />
+                    <span>{doneToday ? "Done today" : `Mark ${DAY_NAMES[selectedDayIndex]}`}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })
+        )}
+      </section>
+
+      {/* Gentle Weekly Reflection */}
+      <section className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-semibold">Weekly Reflection</h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
+              Notice how this week felt alongside the numbers.
+            </p>
+          </div>
+          {reflectionSaved && (
+            <span className="text-xs font-medium text-[var(--accent-sage)]">Saved</span>
+          )}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!reflectionNote.trim()) return;
+            saveRhythmReflection(reflectionNote, reflectionFeeling);
+            setReflectionSaved(true);
+            setTimeout(() => setReflectionSaved(false), 2000);
+          }}
+          className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center"
+        >
+          <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="How this week felt">
+            {(["light", "steady", "stretched"] as const).map((feeling) => {
+              const active = reflectionFeeling === feeling;
+              return (
+                <button
+                  key={feeling}
+                  type="button"
+                  onClick={() => setReflectionFeeling(feeling)}
+                  className={`btn-tactile rounded-full border px-3 py-1.5 text-xs font-medium capitalize ${
+                    active
+                      ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                      : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  }`}
+                >
+                  {feeling}
+                </button>
+              );
+            })}
+          </div>
+
+          <input
+            type="text"
+            value={reflectionNote}
+            onChange={(e) => setReflectionNote(e.target.value)}
+            placeholder="One line on how this week felt..."
+            className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+          />
+
+          <button
+            type="submit"
+            className="btn-tactile shrink-0 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+          >
+            Save note
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

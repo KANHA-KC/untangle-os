@@ -1,0 +1,57 @@
+"use client";
+
+import React from "react";
+import { Calendar, Compass, FileText, Flame, Plus, SunMedium } from "lucide-react";
+import { useUntangle } from "@/context/UntangleContext";
+import { NavTab } from "@/types/untangle";
+import { LiquidGlass } from "@/components/LiquidGlass";
+
+export function MobileNav() {
+  const { activeTab, setActiveTab, setIsQuickDumpOpen } = useUntangle();
+
+  const tabs: { id: NavTab; label: string; icon: React.ReactNode }[] = [
+    { id: "today", label: "Today", icon: <SunMedium className="size-4" /> },
+    { id: "rhythm", label: "Rhythm", icon: <Flame className="size-4" /> },
+    { id: "path", label: "Path", icon: <Compass className="size-4" /> },
+    { id: "dump", label: "Dump", icon: <FileText className="size-4" /> },
+    { id: "calendar", label: "Cal", icon: <Calendar className="size-4" /> },
+  ];
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setIsQuickDumpOpen(true)}
+        aria-label="Quick brain dump"
+        className="btn-tactile fixed right-4 bottom-22 z-30 flex size-12 items-center justify-center rounded-full bg-[var(--accent-terracotta)] text-white shadow-md md:hidden"
+      >
+        <Plus className="size-5" />
+      </button>
+
+      <div className="fixed inset-x-3 bottom-3 z-30 pb-[env(safe-area-inset-bottom)] md:hidden">
+        <LiquidGlass variant="pill">
+          <nav aria-label="Mobile navigation" className="grid grid-cols-5 px-1 py-1">
+            {tabs.map((tab) => {
+              const active = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-medium transition-colors ${
+                    active
+                      ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                      : "text-[var(--text-secondary)]"
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </LiquidGlass>
+      </div>
+    </>
+  );
+}
