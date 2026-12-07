@@ -1,6 +1,7 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans, Newsreader } from "next/font/google";
 import { Providers } from "@/components/Providers";
+import { PwaInstallBanner } from "@/components/PwaInstallBanner";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -44,6 +45,19 @@ export const metadata: Metadata = {
     index: true,
     follow: true,
   },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Untangle OS",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FDFBF6" },
+    { media: "(prefers-color-scheme: dark)", color: "#161514" },
+  ],
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -59,6 +73,7 @@ export default function RootLayout({
     >
       <body className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-terracotta)]/20">
         <Providers>{children}</Providers>
+        <PwaInstallBanner />
       </body>
     </html>
   );

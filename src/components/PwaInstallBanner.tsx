@@ -1,0 +1,103 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { Download, X } from "lucide-react";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+const DISMISS_KEY = "untangle_pwa_banner_dismissed_v1";
+
+export function PwaInstallBanner() {
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [dismissed, setDismissed] = useState(true);
+  const [isIosHint, setIsIosHint] = useState(false);
+
+  useEffect(() => {
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {
+        // Service worker registration failed (e.g., unsupported context)
+      });
+    }
+
+    const wasDismissed = localStorage.getItem(DISMISS_KEY) === "1";
+    const isStandalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      // @ts-expect-error Safari iOS standalone flag
+      Boolean(window.navigator.standalone);
+
+    if (wasDismissed || isStandalone) return;
+
+    const ua = window.navigator.userAgent.toLowerCase();
+    const isIos = /iphone|ipad|ipod/.test(ua) && !/crios|fxios/.test(ua);
+    if (isIos) {
+      const timer = setTimeout(() => {
+        setIsIosHint(true);
+        setDismissed(false);
+      }, 1500);
+      return () => clearTimeout(timer);
+    }
+
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      setDismissed(false);
+    };
+
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    return () => window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+  }, []);
+
+  if (dismissed || (!deferredPrompt && !isIosHint)) return null;
+
+  const handleInstall = async () => {
+    if (!deferredPrompt) return;
+    await deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    setDeferredPrompt(null);
+    setDismissed(true);
+  };
+
+  const handleDismiss = () => {
+    localStorage.setItem(DISMISS_KEY, "1");
+    setDismissed(true);
+  };
+
+  return (
+    <div className="fixed bottom-20 right-4 z-40 max-w-xs rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 shadow-sm md:bottom-5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold text-[var(--text-primary)]">
+            Install Untangle OS
+          </p>
+          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            {isIosHint
+              ? "Tap Share in Safari, then “Add to Home Screen” for offline access."
+              : "Keep your desk one tap away with offline support."}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={handleDismiss}
+          aria-label="Dismiss install prompt"
+          className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+        >
+          <X className="size-3.5" />
+        </button>
+      </div>
+
+      {deferredPrompt && (
+        <button
+          type="button"
+          onClick={handleInstall}
+          className="btn-tactile mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+        >
+          <Download className="size-3.5" />
+          <span>Install App</span>
+        </button>
+      )}
+    </div>
+  );
+}
