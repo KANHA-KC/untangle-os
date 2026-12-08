@@ -1265,16 +1265,42 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         return { ok: false, error: "Please enter both your email and password." };
       }
 
+      const tryLocalLogin = (): { ok: boolean; error?: string; notFound?: boolean } => {
+        try {
+          const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
+          const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
+          const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
+          if (!found) {
+            return { ok: false, notFound: true };
+          }
+          if (found.password !== password) {
+            return { ok: false, error: "Incorrect password. Please try again." };
+          }
+          const sessionUser: AuthUser = {
+            id: found.id,
+            name: found.name,
+            email: found.email,
+            createdAt: found.createdAt,
+          };
+          setUser(sessionUser);
+          localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
+          setState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, name: found.name },
+          }));
+          return { ok: true };
+        } catch {
+          return { ok: false, error: "Unable to sign in right now. Please try again." };
+        }
+      };
+
       const supabase = getSupabaseBrowserClient();
       if (supabase) {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
           password,
         });
-        if (error) {
-          return { ok: false, error: error.message };
-        }
-        if (data.user) {
+        if (!error && data.user) {
           const name =
             (data.user.user_metadata?.name as string) ||
             cleanEmail.split("@")[0];
@@ -1288,37 +1314,42 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
             ...prev,
             settings: { ...prev.settings, name },
           }));
+          return { ok: true };
         }
-        return { ok: true };
+
+        const msg = error?.message || "";
+        if (msg.toLowerCase().includes("email not confirmed")) {
+          return {
+            ok: false,
+            error: "Please confirm your email from the link in your inbox before logging in.",
+          };
+        }
+
+        // Fall back to any legacy local-first account created before Supabase was enabled
+        const localRes = tryLocalLogin();
+        if (localRes.ok || localRes.error) {
+          return { ok: localRes.ok, error: localRes.error };
+        }
+
+        if (msg.toLowerCase().includes("invalid login credentials")) {
+          return {
+            ok: false,
+            error:
+              "Invalid email or password. If you originally signed in with Google, use Continue with Google above.",
+          };
+        }
+        return { ok: false, error: msg || "Unable to sign in. Please try again." };
       }
 
-      // Local-first fallback when Supabase env vars are not set yet
-      try {
-        const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
-        const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
-        const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
-        if (!found) {
-          return { ok: false, error: "No account found with that email. Try signing up first." };
-        }
-        if (found.password !== password) {
-          return { ok: false, error: "Incorrect password. Please try again." };
-        }
-        const sessionUser: AuthUser = {
-          id: found.id,
-          name: found.name,
-          email: found.email,
-          createdAt: found.createdAt,
+      const localRes = tryLocalLogin();
+      if (localRes.notFound) {
+        return {
+          ok: false,
+          error:
+            "No local account found on this browser. Sign up below—or if you use Supabase, restart the dev server so .env.local loads.",
         };
-        setUser(sessionUser);
-        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
-        setState((prev) => ({
-          ...prev,
-          settings: { ...prev.settings, name: found.name },
-        }));
-        return { ok: true };
-      } catch {
-        return { ok: false, error: "Unable to sign in right now. Please try again." };
       }
+      return { ok: localRes.ok, error: localRes.error };
     },
     []
   );
