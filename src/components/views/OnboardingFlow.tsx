@@ -15,15 +15,9 @@ gsap.registerPlugin(useGSAP);
 export function OnboardingFlow() {
   const { state, completeOnboarding, skipOnboarding } = useUntangle();
   const [step, setStep] = useState<1 | "loading" | 2 | 3>(1);
-  const [name, setName] = useState(state.settings.name || "Kanha");
-  const [dumpText, setDumpText] = useState(
-    "Finish design portfolio case study\nStudy for visual systems midterm\n25-minute evening walk\nReply to Maya about coffee\nOrganize analog film rolls"
-  );
-  const [selectedTracks, setSelectedTracks] = useState<string[]>([
-    "Design Portfolio",
-    "Fall Semester Studio",
-    "Steady Movement",
-  ]);
+  const [name, setName] = useState(state.settings.name || "");
+  const [dumpText, setDumpText] = useState("");
+  const [selectedTracks, setSelectedTracks] = useState<string[]>([]);
   const [customTrack, setCustomTrack] = useState("");
   const [selectedAnchors, setSelectedAnchors] = useState<string[]>([]);
 
@@ -133,7 +127,7 @@ export function OnboardingFlow() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  placeholder="Kanha"
+                  placeholder="Your name"
                 />
               </div>
 

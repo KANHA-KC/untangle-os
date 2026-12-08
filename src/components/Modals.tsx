@@ -278,7 +278,7 @@ export function GlobalModalsAndShortcuts() {
                 rows={4}
                 value={dumpText}
                 onChange={(e) => setDumpText(e.target.value)}
-                placeholder="Offload whatever is on your mind. You can triage it later..."
+                placeholder="Offload whatever is on your mind. You can sort it later..."
                 className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
               />
               <div className="flex justify-end gap-2">

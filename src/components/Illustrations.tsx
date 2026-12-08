@@ -1,8 +1,8 @@
 "use client";
 
-import React from "react";
+import React, { useId } from "react";
 
-/** Warm botanical / desk micrographic for Onboarding & Today Hero */
+/** Isometric Bauhaus desk composition for Onboarding & Today Hero */
 export function DeskAtmosphereIllustration({ className = "w-28 h-20" }: { className?: string }) {
   return (
     <svg
@@ -12,75 +12,38 @@ export function DeskAtmosphereIllustration({ className = "w-28 h-20" }: { classN
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
+      {/* Bauhaus warm sun circle */}
+      <circle cx="88" cy="24" r="14" fill="var(--accent-ochre)" fillOpacity="0.85" />
+      {/* Isometric desk base plane */}
+      <path d="M16 58 L60 40 L104 58 L60 76 Z" fill="var(--bg-subtle)" />
+      {/* Isometric open notebook (left & right pages) */}
       <path
-        d="M10 68 H110"
-        stroke="var(--border-hairline)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <rect
-        x="22"
-        y="46"
-        width="18"
-        height="22"
-        rx="4"
-        fill="var(--bg-subtle)"
-        stroke="var(--text-secondary)"
-        strokeWidth="1.25"
-      />
-      <path
-        d="M40 51 C45 51, 45 61, 40 61"
-        stroke="var(--text-secondary)"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
-      <path
-        d="M28 40 C26 36, 31 33, 29 28"
-        stroke="var(--accent-terracotta)"
-        strokeOpacity="0.6"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
-      <path
-        d="M34 41 C33 37, 37 35, 35 30"
-        stroke="var(--accent-terracotta)"
-        strokeOpacity="0.45"
-        strokeWidth="1.25"
-        strokeLinecap="round"
-      />
-      <path
-        d="M54 68 L58 50 L82 50 L86 68 Z"
+        d="M36 53 L60 43 L74 49 L50 59 Z"
         fill="var(--bg-surface)"
         stroke="var(--text-primary)"
         strokeWidth="1.25"
         strokeLinejoin="round"
       />
-      <path d="M70 50 V68" stroke="var(--border-hairline)" strokeWidth="1.25" />
       <path
-        d="M96 68 C96 52, 98 38, 102 24"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
+        d="M50 59 L74 49 L88 55 L64 65 Z"
+        fill="var(--accent-slate)"
+        fillOpacity="0.22"
+        stroke="var(--text-primary)"
+        strokeWidth="1.25"
+        strokeLinejoin="round"
       />
-      <path
-        d="M97 48 C89 45, 87 38, 94 37 C97 37, 98 43, 97 48 Z"
-        fill="var(--accent-sage)"
-        fillOpacity="0.25"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.2"
-      />
-      <path
-        d="M100 36 C107 32, 110 25, 103 24 C100 24, 99 30, 100 36 Z"
-        fill="var(--accent-sage)"
-        fillOpacity="0.25"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.2"
-      />
+      {/* Isometric ceramic block mug */}
+      <path d="M22 46 L31 42 L40 46 L31 50 Z" fill="var(--accent-terracotta)" />
+      <path d="M22 46 L31 50 V60 L22 56 Z" fill="var(--accent-terracotta)" fillOpacity="0.85" />
+      <path d="M31 50 L40 46 V56 L31 60 Z" fill="var(--text-primary)" fillOpacity="0.85" />
+      {/* Bauhaus sage leaf / geometric fin */}
+      <path d="M88 38 C98 38, 104 46, 104 56 L88 56 Z" fill="var(--accent-sage)" />
+      <circle cx="88" cy="38" r="3" fill="var(--text-primary)" />
     </svg>
   );
 }
 
-/** Stepping stones & quiet path illustration for Path & Priorities */
+/** Isometric stepping planes & Bauhaus horizon for Path & Priorities */
 export function PathCompassIllustration({ className = "w-28 h-16" }: { className?: string }) {
   return (
     <svg
@@ -90,40 +53,25 @@ export function PathCompassIllustration({ className = "w-28 h-16" }: { className
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
+      {/* Bauhaus sun */}
+      <circle cx="92" cy="20" r="11" fill="var(--accent-terracotta)" />
+      {/* Isometric ascending stepping tiles */}
+      <path d="M16 54 L32 47 L48 54 L32 61 Z" fill="var(--accent-slate)" fillOpacity="0.85" />
+      <path d="M44 42 L60 35 L76 42 L60 49 Z" fill="var(--accent-ochre)" />
+      <path d="M72 30 L88 23 L104 30 L88 37 Z" fill="var(--accent-sage)" />
+      {/* Crisp connecting thread */}
       <path
-        d="M12 58 H108"
-        stroke="var(--border-hairline)"
-        strokeWidth="1.5"
+        d="M32 54 L60 42 L88 30"
+        stroke="var(--text-primary)"
+        strokeWidth="1.75"
         strokeLinecap="round"
       />
-      {/* Winding calm trail */}
-      <path
-        d="M22 58 C34 46, 52 50, 66 36 C78 24, 90 28, 98 20"
-        stroke="var(--accent-terracotta)"
-        strokeOpacity="0.7"
-        strokeWidth="1.5"
-        strokeDasharray="3 4"
-        strokeLinecap="round"
-      />
-      {/* Stepping pebbles */}
-      <ellipse cx="32" cy="54" rx="7" ry="3.5" fill="var(--bg-subtle)" stroke="var(--text-secondary)" strokeWidth="1.15" />
-      <ellipse cx="56" cy="46" rx="6" ry="3" fill="var(--bg-subtle)" stroke="var(--text-secondary)" strokeWidth="1.15" />
-      {/* Small destination flag / sprout */}
-      <path d="M98 58 V18" stroke="var(--text-primary)" strokeWidth="1.3" strokeLinecap="round" />
-      <path
-        d="M98 18 L110 23 L98 28 Z"
-        fill="var(--accent-sage)"
-        fillOpacity="0.3"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.2"
-        strokeLinejoin="round"
-      />
-      <circle cx="84" cy="20" r="5" fill="var(--accent-ochre)" fillOpacity="0.28" stroke="var(--accent-ochre)" strokeWidth="1.2" />
+      <circle cx="88" cy="30" r="3" fill="var(--text-primary)" />
     </svg>
   );
 }
 
-/** Floating paper sheets & pen for Brain Dump & Triage */
+/** Isometric stacked paper planes & Bauhaus stylus for Brain Dump */
 export function DumpNotebookIllustration({ className = "w-28 h-16" }: { className?: string }) {
   return (
     <svg
@@ -133,50 +81,27 @@ export function DumpNotebookIllustration({ className = "w-28 h-16" }: { classNam
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
+      {/* Bottom ochre isometric sheet */}
+      <path d="M24 46 L58 32 L92 46 L58 60 Z" fill="var(--accent-ochre)" fillOpacity="0.7" />
+      {/* Middle sage isometric sheet */}
+      <path d="M26 39 L60 25 L94 39 L60 53 Z" fill="var(--accent-sage)" fillOpacity="0.75" />
+      {/* Top crisp paper sheet */}
       <path
-        d="M14 58 H106"
-        stroke="var(--border-hairline)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      {/* Back sheet */}
-      <rect
-        x="30"
-        y="18"
-        width="34"
-        height="38"
-        rx="5"
-        transform="rotate(-6 30 18)"
-        fill="var(--bg-subtle)"
-        stroke="var(--text-secondary)"
-        strokeOpacity="0.6"
-        strokeWidth="1.2"
-      />
-      {/* Front sheet */}
-      <rect
-        x="44"
-        y="16"
-        width="36"
-        height="40"
-        rx="5"
+        d="M28 32 L62 18 L96 32 L62 46 Z"
         fill="var(--bg-surface)"
         stroke="var(--text-primary)"
         strokeWidth="1.25"
+        strokeLinejoin="round"
       />
-      <path d="M52 27 H71 M52 34 H68 M52 41 H63" stroke="var(--border-hairline)" strokeWidth="1.5" strokeLinecap="round" />
-      {/* Resting pen */}
-      <path
-        d="M86 50 L98 26"
-        stroke="var(--accent-terracotta)"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-      <circle cx="99" cy="24" r="1.5" fill="var(--accent-terracotta)" />
+      {/* Bauhaus terracotta ribbon accent */}
+      <path d="M48 31 L64 24.5 L72 28 L56 34.5 Z" fill="var(--accent-terracotta)" />
+      {/* Stylus dot */}
+      <circle cx="96" cy="20" r="4.5" fill="var(--text-primary)" />
     </svg>
   );
 }
 
-/** Calm calendar leaf & crescent for Calendar view */
+/** Bauhaus geometric grid & crescent for Calendar view */
 export function CalendarMoonIllustration({ className = "w-28 h-16" }: { className?: string }) {
   return (
     <svg
@@ -186,34 +111,19 @@ export function CalendarMoonIllustration({ className = "w-28 h-16" }: { classNam
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <path d="M16 58 H104" stroke="var(--border-hairline)" strokeWidth="1.5" strokeLinecap="round" />
-      <rect
-        x="38"
-        y="18"
-        width="40"
-        height="36"
-        rx="6"
-        fill="var(--bg-surface)"
-        stroke="var(--text-primary)"
-        strokeWidth="1.25"
-      />
-      <path d="M38 28 H78" stroke="var(--border-hairline)" strokeWidth="1.25" />
-      <path d="M49 14 V20 M67 14 V20" stroke="var(--text-secondary)" strokeWidth="1.4" strokeLinecap="round" />
-      <circle cx="50" cy="38" r="2.2" fill="var(--accent-terracotta)" />
-      <circle cx="58" cy="38" r="2.2" fill="var(--accent-sage)" />
-      <circle cx="66" cy="45" r="2.2" fill="var(--accent-slate)" />
-      <path
-        d="M94 24 C89 26, 88 33, 93 36 C90 32, 91 27, 94 24 Z"
-        fill="var(--accent-ochre)"
-        fillOpacity="0.45"
-        stroke="var(--accent-ochre)"
-        strokeWidth="1.2"
-      />
+      {/* Bauhaus color blocks */}
+      <rect x="26" y="14" width="22" height="22" rx="4" fill="var(--accent-slate)" />
+      <rect x="50" y="14" width="22" height="22" rx="4" fill="var(--accent-terracotta)" />
+      <rect x="26" y="38" width="22" height="22" rx="4" fill="var(--accent-ochre)" />
+      <rect x="50" y="38" width="22" height="22" rx="4" fill="var(--bg-subtle)" stroke="var(--text-primary)" strokeWidth="1.2" />
+      {/* Geometric crescent & circle */}
+      <path d="M76 14 A 22 22 0 0 1 76 58 Z" fill="var(--accent-sage)" />
+      <circle cx="88" cy="36" r="6" fill="var(--text-primary)" />
     </svg>
   );
 }
 
-/** Modular bento tray for Life Packs */
+/** Isometric Bauhaus cube for Modular Life Packs */
 export function PacksTrayIllustration({ className = "w-28 h-16" }: { className?: string }) {
   return (
     <svg
@@ -223,16 +133,23 @@ export function PacksTrayIllustration({ className = "w-28 h-16" }: { className?:
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <path d="M14 58 H106" stroke="var(--border-hairline)" strokeWidth="1.5" strokeLinecap="round" />
-      <rect x="28" y="20" width="28" height="18" rx="4" fill="var(--accent-slate)" fillOpacity="0.16" stroke="var(--accent-slate)" strokeWidth="1.2" />
-      <rect x="60" y="20" width="32" height="18" rx="4" fill="var(--accent-terracotta)" fillOpacity="0.16" stroke="var(--accent-terracotta)" strokeWidth="1.2" />
-      <rect x="28" y="42" width="38" height="14" rx="4" fill="var(--accent-sage)" fillOpacity="0.18" stroke="var(--accent-sage)" strokeWidth="1.2" />
-      <rect x="70" y="42" width="22" height="14" rx="4" fill="var(--accent-ochre)" fillOpacity="0.22" stroke="var(--accent-ochre)" strokeWidth="1.2" />
+      {/* Left accent block */}
+      <path d="M24 44 L38 38 L52 44 L38 50 Z" fill="var(--accent-ochre)" />
+      <path d="M24 44 L38 50 V62 L24 56 Z" fill="var(--accent-slate)" />
+      <path d="M38 50 L52 44 V56 L38 62 Z" fill="var(--text-primary)" fillOpacity="0.85" />
+
+      {/* Hero center Isometric Bauhaus Cube */}
+      <path d="M44 26 L68 16 L92 26 L68 36 Z" fill="var(--bg-surface)" stroke="var(--text-primary)" strokeWidth="1.2" strokeLinejoin="round" />
+      <path d="M44 26 L68 36 V60 L44 50 Z" fill="var(--accent-terracotta)" />
+      <path d="M68 36 L92 26 V50 L68 60 Z" fill="var(--accent-sage)" />
+
+      {/* Top geometric sun sphere */}
+      <circle cx="96" cy="18" r="6" fill="var(--accent-ochre)" />
     </svg>
   );
 }
 
-/** Small quiet hourglass / tea cup for empty schedule blocks */
+/** Minimal Bauhaus semicircle & pebble for quiet empty spaces */
 export function QuietSpaceIllustration({ className = "w-14 h-10" }: { className?: string }) {
   return (
     <svg
@@ -242,16 +159,9 @@ export function QuietSpaceIllustration({ className = "w-14 h-10" }: { className?
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <path d="M8 32 H48" stroke="var(--border-hairline)" strokeWidth="1.25" strokeLinecap="round" />
-      <path
-        d="M20 32 C20 23, 25 18, 28 18 C31 18, 36 23, 36 32"
-        fill="var(--accent-sage)"
-        fillOpacity="0.16"
-        stroke="var(--accent-sage)"
-        strokeWidth="1.2"
-        strokeLinecap="round"
-      />
-      <circle cx="28" cy="12" r="2.5" fill="var(--accent-ochre)" fillOpacity="0.55" />
+      <path d="M8 28 H48" stroke="var(--border-hairline)" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M16 28 A 12 12 0 0 1 40 28 Z" fill="var(--accent-terracotta)" fillOpacity="0.85" />
+      <circle cx="42" cy="14" r="4" fill="var(--accent-sage)" />
     </svg>
   );
 }
@@ -309,7 +219,7 @@ export function RiverStonesGraphic({
   );
 }
 
-/** Calm single-line spool illustration for empty Dump / Parking Lot */
+/** Bauhaus interlocking ribbon loop unwinding into a calm single thread */
 export function CalmThreadSpoolIllustration({ className = "w-20 h-16" }: { className?: string }) {
   return (
     <svg
@@ -319,35 +229,30 @@ export function CalmThreadSpoolIllustration({ className = "w-20 h-16" }: { class
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <circle
-        cx="34"
-        cy="36"
-        r="16"
-        fill="var(--bg-subtle)"
-        stroke="var(--text-secondary)"
-        strokeOpacity="0.5"
-        strokeWidth="1.25"
-      />
-      <circle
-        cx="34"
-        cy="36"
-        r="5"
-        fill="var(--bg-surface)"
-        stroke="var(--text-secondary)"
-        strokeOpacity="0.5"
-        strokeWidth="1.25"
-      />
       <path
-        d="M50 36 C60 36, 66 42, 74 42 C80 42, 84 39, 88 39"
-        stroke="var(--accent-terracotta)"
-        strokeWidth="1.75"
+        d="M 18 36 C 18 18, 42 18, 42 36 C 42 54, 22 54, 22 36"
+        stroke="var(--accent-slate)"
+        strokeWidth="4.2"
         strokeLinecap="round"
       />
+      <path
+        d="M 22 36 C 22 22, 46 22, 46 36 C 46 48, 32 50, 28 42"
+        stroke="var(--accent-ochre)"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M 28 30 C 34 18, 52 24, 52 36 L 82 36"
+        stroke="var(--accent-terracotta)"
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <circle cx="84" cy="36" r="4" fill="var(--text-primary)" />
     </svg>
   );
 }
 
-/** Horizon sun micrographic for Weekly Reset */
+/** Bauhaus sun over geometric horizon planes for Weekly Reset */
 export function WeeklyResetIllustration({ className = "w-16 h-12" }: { className?: string }) {
   return (
     <svg
@@ -357,26 +262,10 @@ export function WeeklyResetIllustration({ className = "w-16 h-12" }: { className
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      <path
-        d="M8 34 H64"
-        stroke="var(--border-hairline)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M22 34 C22 25.7, 28.3 19, 36 19 C43.7 19, 50 25.7, 50 34"
-        fill="var(--accent-ochre)"
-        fillOpacity="0.28"
-        stroke="var(--accent-terracotta)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M36 9 V13 M20 15 L23 18 M52 15 L49 18"
-        stroke="var(--accent-ochre)"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
+      <path d="M 20 30 A 16 16 0 0 1 52 30 Z" fill="var(--accent-terracotta)" />
+      <path d="M 36 22 L 46 30 L 36 38 L 26 30 Z" fill="var(--accent-ochre)" />
+      <rect x="12" y="32" width="48" height="4" rx="2" fill="var(--accent-sage)" />
+      <rect x="20" y="39" width="32" height="3.5" rx="1.75" fill="var(--accent-slate)" />
     </svg>
   );
 }
@@ -625,6 +514,160 @@ export function RitualSparkBadge({
           fillOpacity="0.35"
         />
       )}
+    </svg>
+  );
+}
+
+/** Bauhaus geometric portrait emblem for the TopNav profile button */
+export function ProfileAvatarIllustration({
+  signedIn = false,
+  className = "size-full",
+}: {
+  signedIn?: boolean;
+  className?: string;
+}) {
+  const clipId = useId();
+
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 36 36"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <circle cx="18" cy="18" r="18" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        {/* Warm paper backdrop */}
+        <circle cx="18" cy="18" r="18" fill="var(--bg-subtle)" />
+        {/* Warm ochre sun in upper right */}
+        <circle
+          cx="29"
+          cy="8"
+          r="8.5"
+          fill="var(--accent-ochre)"
+          fillOpacity={signedIn ? 0.55 : 0.35}
+        />
+        {/* Sage hill behind shoulder */}
+        <path
+          d="M 14 36 C 18 27, 27 25, 36 29 L 36 36 Z"
+          fill="var(--accent-sage)"
+          fillOpacity={signedIn ? 0.5 : 0.32}
+        />
+        {/* Clean Bauhaus silhouette shoulders */}
+        <path
+          d="M 6.5 36 C 7.5 27, 12.2 24.5, 18 24.5 C 23.8 24.5, 28.5 27, 29.5 36 Z"
+          fill="var(--accent-terracotta)"
+          fillOpacity={signedIn ? 0.95 : 0.6}
+        />
+        {/* Crisp warm collar highlight */}
+        <path
+          d="M 14.5 25 C 16.5 26.5, 19.5 26.5, 21.5 25"
+          stroke="var(--bg-surface)"
+          strokeWidth="1.25"
+          strokeLinecap="round"
+          strokeOpacity="0.9"
+        />
+        {/* Minimalist geometric head */}
+        <circle
+          cx="18"
+          cy="15.5"
+          r="5.3"
+          fill="var(--text-primary)"
+          fillOpacity={signedIn ? 0.9 : 0.72}
+        />
+      </g>
+    </svg>
+  );
+}
+
+/** Bauhaus portrait & horizon scene for the Profile dropdown header */
+export function ProfileCardIllustration({
+  signedIn = false,
+  className = "w-20 h-14",
+}: {
+  signedIn?: boolean;
+  className?: string;
+}) {
+  const clipId = useId();
+
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 96 64"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x="0" y="0" width="96" height="64" rx="12" />
+        </clipPath>
+      </defs>
+      <g clipPath={`url(#${clipId})`}>
+        <rect x="0" y="0" width="96" height="64" rx="12" fill="var(--bg-subtle)" />
+        {/* Warm ochre sun */}
+        <circle
+          cx="72"
+          cy="19"
+          r="11"
+          fill="var(--accent-ochre)"
+          fillOpacity={signedIn ? 0.55 : 0.35}
+        />
+        {/* Slate distant ridge */}
+        <path
+          d="M 0 54 C 16 46, 36 48, 52 56 L 0 64 Z"
+          fill="var(--accent-slate)"
+          fillOpacity={signedIn ? 0.3 : 0.2}
+        />
+        {/* Rolling sage hill */}
+        <path
+          d="M 40 64 C 46 43, 70 36, 96 47 L 96 64 Z"
+          fill="var(--accent-sage)"
+          fillOpacity={signedIn ? 0.52 : 0.35}
+        />
+        {/* Clean Bauhaus figure */}
+        <path
+          d="M 17 64 C 18.5 45, 26.5 40, 36 40 C 45.5 40, 53.5 45, 55 64 Z"
+          fill="var(--accent-terracotta)"
+          fillOpacity={signedIn ? 0.95 : 0.65}
+        />
+        <path
+          d="M 30.5 41 C 33.5 43.4, 38.5 43.4, 41.5 41"
+          stroke="var(--bg-surface)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+          strokeOpacity="0.9"
+        />
+        <circle
+          cx="36"
+          cy="26.5"
+          r="8.2"
+          fill="var(--text-primary)"
+          fillOpacity={signedIn ? 0.92 : 0.75}
+        />
+        {/* Calm Untangle thread resting on horizon */}
+        <path
+          d="M 59 53 C 66 48, 74 53, 82 50"
+          stroke="var(--text-primary)"
+          strokeWidth="1.4"
+          strokeLinecap="round"
+        />
+        <circle cx="85" cy="49.5" r="2.1" fill="var(--accent-terracotta)" />
+      </g>
+      <rect
+        x="0.5"
+        y="0.5"
+        width="95"
+        height="63"
+        rx="11.5"
+        stroke="var(--border-hairline)"
+        strokeWidth="1"
+      />
     </svg>
   );
 }

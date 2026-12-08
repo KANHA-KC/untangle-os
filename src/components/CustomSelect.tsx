@@ -51,7 +51,7 @@ export function CustomSelect<T extends string>({
     setCoords({
       top: placement === "top" ? rect.top - 6 : rect.bottom + 6,
       left: rect.left,
-      width: Math.max(rect.width, 148),
+      width: rect.width,
     });
   }, [placement]);
 
@@ -113,7 +113,7 @@ export function CustomSelect<T extends string>({
         aria-haspopup="listbox"
         aria-expanded={open}
         className={`btn-tactile inline-flex w-full items-center justify-between gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)] ${
-          size === "md" ? "h-10 px-4 text-sm" : "px-3 py-1.5 text-xs"
+          size === "md" ? "h-10 px-4 text-sm" : "h-8 px-3 text-xs"
         }`}
       >
         <span className="flex items-center gap-1.5">
@@ -140,6 +140,7 @@ export function CustomSelect<T extends string>({
               top: coords.top,
               left: coords.left,
               minWidth: coords.width,
+              width: "max-content",
               transform: placement === "top" ? "translateY(-100%)" : undefined,
             }}
             className="z-[100]"

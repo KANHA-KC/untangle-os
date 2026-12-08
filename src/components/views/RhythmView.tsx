@@ -140,7 +140,7 @@ export function RhythmView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
-            Daily Rhythm
+            Daily Ritual
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
             Repeat what grounds you. Tick daily to see your consistency add up.

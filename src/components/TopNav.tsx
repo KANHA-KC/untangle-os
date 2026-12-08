@@ -7,7 +7,6 @@ import {
   Moon,
   Sparkles,
   RotateCcw,
-  User,
   LogIn,
   UserPlus,
   LogOut,
@@ -17,6 +16,7 @@ import { useUntangle } from "@/context/UntangleContext";
 import { NavTab } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { UntangleLogo } from "@/components/UntangleLogo";
+import { ProfileAvatarIllustration } from "@/components/Illustrations";
 
 export function TopNav() {
   const {
@@ -53,18 +53,9 @@ export function TopNav() {
     }, 1800);
   };
 
-  const initials = user?.name
-    ? user.name
-        .split(" ")
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join("")
-    : null;
-
   const navItems: { id: NavTab; label: string; visible: boolean }[] = [
     { id: "today", label: "Today", visible: true },
-    { id: "rhythm", label: "Rhythm", visible: true },
+    { id: "rhythm", label: "Ritual", visible: true },
     { id: "path", label: "Path", visible: true },
     { id: "dump", label: "Dump", visible: true },
     { id: "calendar", label: "Calendar", visible: state.settings.unlockedCalendar },
@@ -150,19 +141,11 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={() => setProfileOpen((o) => !o)}
-                className={`btn-tactile flex size-9 items-center justify-center rounded-full border text-xs font-semibold ${
-                  user
-                    ? "border-[var(--accent-terracotta)]/40 bg-[var(--accent-terracotta)]/12 text-[var(--accent-terracotta)] hover:bg-[var(--accent-terracotta)]/20"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
+                className="btn-tactile flex size-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]/45"
                 aria-label={user ? `Profile menu (${user.name})` : "Account and workspace menu"}
                 aria-expanded={profileOpen}
               >
-                {initials ? (
-                  <span aria-hidden="true">{initials}</span>
-                ) : (
-                  <User className="size-4" />
-                )}
+                <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
               </button>
             </div>
           </div>
@@ -178,15 +161,38 @@ export function TopNav() {
             />
             <LiquidGlass
               variant="menu"
-              className="animate-panel-in absolute right-0 z-50 mt-2 w-64 origin-top-right p-1.5"
+              className="animate-panel-in absolute right-0 z-50 mt-2 w-68 origin-top-right p-1.5"
             >
-              <div className="px-3 py-2">
-                <p className="truncate text-sm font-medium text-[var(--text-primary)]">
-                  {user ? user.name : state.settings.name || "Guest"}
-                </p>
-                <p className="truncate text-xs text-[var(--text-secondary)]">
-                  {user ? user.email : "Local guest workspace"}
-                </p>
+              <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2.5">
+                <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+                  <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-[var(--text-primary)]">
+                    {user ? user.name : state.settings.name || "Guest"}
+                  </p>
+                  {user ? (
+                    <div className="group/email relative">
+                      <p
+                        tabIndex={0}
+                        title={user.email}
+                        className="truncate text-xs text-[var(--text-secondary)] outline-none focus-visible:text-[var(--text-primary)]"
+                      >
+                        {user.email}
+                      </p>
+                      <div
+                        role="tooltip"
+                        className="pointer-events-none absolute top-full left-0 z-10 mt-1.5 max-w-[204px] break-all rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] opacity-0 shadow-sm transition-opacity duration-150 ease-out group-hover/email:opacity-100 group-focus-within/email:opacity-100"
+                      >
+                        {user.email}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="truncate text-xs text-[var(--text-secondary)]">
+                      Local guest workspace
+                    </p>
+                  )}
+                </div>
               </div>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">

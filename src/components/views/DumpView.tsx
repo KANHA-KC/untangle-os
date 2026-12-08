@@ -55,9 +55,7 @@ export function DumpView() {
 
   const filteredNotes = state.dumpNotes.filter((n) => n.folder === folder);
   const activeNote =
-    filteredNotes.find((n) => n.id === selectedNoteId) ||
-    state.dumpNotes.find((n) => n.id === selectedNoteId) ||
-    filteredNotes[0];
+    filteredNotes.find((n) => n.id === selectedNoteId) || filteredNotes[0];
 
   const activeTracks = state.tracks.filter((t) => t.status === "active");
 
@@ -82,7 +80,7 @@ export function DumpView() {
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
-            Brain Dump & Triage
+            Brain Dump
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
             Drop stray thoughts anytime with ⌘D, then choose exactly where each line belongs.
@@ -275,14 +273,14 @@ export function DumpView() {
                 rows={5}
                 value={activeNote.content}
                 onChange={(e) => updateDumpNote(activeNote.id, e.target.value)}
-                placeholder="Write freely — one thought per line makes triage effortless..."
+                placeholder="Write freely — one thought per line makes organizing effortless..."
                 className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-sm leading-relaxed focus:border-[var(--text-primary)] focus:outline-none"
               />
 
-              {/* One-Click Line Triage with Explicit Destination Pickers */}
+              {/* One-Click Line Organization with Explicit Destination Pickers */}
               <div className="space-y-2.5">
                 <div className="text-xs font-medium text-[var(--text-secondary)]">
-                  Triage by line (choose destination)
+                  Send each line where it belongs
                 </div>
                 {lines.length === 0 ? (
                   <p className="text-xs text-[var(--text-secondary)]">

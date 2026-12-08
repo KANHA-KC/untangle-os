@@ -148,9 +148,7 @@ export interface UntangleState {
   calendarEvents: CalendarEvent[];
   weeklyResets: WeeklyResetEntry[];
   quickTrackers: {
-    waterCups: number;
-    movedToday: boolean;
-    mood: "calm" | "steady" | "tired";
+    mood: "calm" | "steady" | "tired" | "";
   };
   dailyClosure?: {
     date: string;

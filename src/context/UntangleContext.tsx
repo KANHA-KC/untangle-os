@@ -18,7 +18,90 @@ import {
   DumpNote,
 } from "@/types/untangle";
 
-const STORAGE_KEY = "untangle_os_state_v1";
+const STORAGE_KEY = "untangle_os_state_v2";
+const LEGACY_SEED_EVENT_IDS = new Set(["c-1", "c-2", "c-3", "c-4", "c-5"]);
+const LEGACY_SEED_HABIT_IDS = new Set(["h-1", "h-2", "h-3", "h-4"]);
+const LEGACY_SEED_REMINDER_IDS = new Set(["r-1", "r-2"]);
+const LEGACY_SEED_EXPENSE_IDS = new Set(["e-1", "e-2"]);
+const LEGACY_SEED_TRACK_IDS = new Set(["t-1", "t-2", "t-3", "t-4"]);
+const LEGACY_SEED_TRACK_TITLES = new Set([
+  "Design Portfolio",
+  "Fall Semester Studio",
+  "Steady Movement",
+  "The Design of Everyday Things (re-read ch. 2)",
+  "Reply to Maya about coffee",
+  "Organize analog film rolls",
+]);
+const LEGACY_SEED_RESET_IDS = new Set(["wr-1"]);
+
+function sanitizeRemoteState(raw: UntangleState): UntangleState {
+  const todayIdx = (new Date().getDay() + 6) % 7;
+  const hasLegacyEvents = raw.calendarEvents?.some(
+    (e) =>
+      (LEGACY_SEED_EVENT_IDS.has(e.id) && e.title === "Coffee with Maya") ||
+      e.title.startsWith("Need to email Prof. Lin")
+  );
+  const hasLegacyHabits = raw.habits?.some(
+    (h) => LEGACY_SEED_HABIT_IDS.has(h.id) && h.title === "Morning water & sunlight"
+  );
+  const hasLegacyExpenses = raw.packData?.expenses?.some((e) =>
+    LEGACY_SEED_EXPENSE_IDS.has(e.id)
+  );
+  const hasUntouchedDemoTrackers = (raw.tasks?.length ?? 0) === 0;
+  const isLegacySeed = Boolean(hasLegacyEvents || hasLegacyHabits || hasLegacyExpenses);
+
+  const filteredExpenses = (raw.packData?.expenses ?? []).filter(
+    (e) => !LEGACY_SEED_EXPENSE_IDS.has(e.id)
+  );
+  const cleanWeeklyBudget =
+    hasLegacyExpenses && raw.packData?.weeklyBudget === 120 && filteredExpenses.length === 0
+      ? 0
+      : raw.packData?.weeklyBudget ?? 0;
+
+  return {
+    ...raw,
+    settings: {
+      ...raw.settings,
+      selectedDayIndex: todayIdx,
+      energyMode: isLegacySeed ? "mid" : raw.settings?.energyMode ?? "mid",
+    },
+    calendarEvents: (raw.calendarEvents ?? []).filter(
+      (e) => !LEGACY_SEED_EVENT_IDS.has(e.id) && !e.title.startsWith("Need to email Prof. Lin")
+    ),
+    habits: hasLegacyHabits
+      ? (raw.habits ?? []).filter((h) => !LEGACY_SEED_HABIT_IDS.has(h.id))
+      : raw.habits ?? [],
+    reminders: hasLegacyEvents
+      ? (raw.reminders ?? []).filter((r) => !LEGACY_SEED_REMINDER_IDS.has(r.id))
+      : raw.reminders ?? [],
+    quickTrackers: isLegacySeed || hasUntouchedDemoTrackers
+      ? { mood: "" }
+      : { mood: raw.quickTrackers?.mood ?? "" },
+    tracks: (raw.tracks ?? []).filter(
+      (t) =>
+        !LEGACY_SEED_TRACK_IDS.has(t.id) &&
+        !(
+          LEGACY_SEED_TRACK_TITLES.has(t.title) &&
+          (t.steps?.length ?? 0) === 0 &&
+          (t.milestone === "Saved from onboarding dump" ||
+            t.milestone === "Parked for later" ||
+            t.milestone === "Getting started")
+        )
+    ),
+    weeklyResets: (raw.weeklyResets ?? []).filter(
+      (r) =>
+        !LEGACY_SEED_RESET_IDS.has(r.id) &&
+        r.winNote !== "Finished the case study outline before noon on Thursday."
+    ),
+    packData: {
+      weeklyBudget: cleanWeeklyBudget,
+      expenses: filteredExpenses,
+      studyAssignments: raw.packData?.studyAssignments ?? [],
+      mealsByDay: raw.packData?.mealsByDay ?? {},
+      cycleRoutines: raw.packData?.cycleRoutines ?? [],
+    },
+  };
+}
 const USERS_STORAGE_KEY = "untangle_os_users_v1";
 const SESSION_STORAGE_KEY = "untangle_os_session_v1";
 const RITUAL_WEEK_KEY = "untangle_os_ritual_week_v1";
@@ -37,263 +120,32 @@ interface StoredUserRecord extends AuthUser {
 
 const DEFAULT_STATE: UntangleState = {
   settings: {
-    name: "Kanha",
+    name: "",
     theme: "light",
     energyMode: "mid",
-    activePacks: ["study", "money"],
+    activePacks: [],
     unlockedCalendar: true,
     unlockedPacks: true,
     showTimestamps: false,
     hasCompletedOnboarding: false,
-    selectedDayIndex: 0, // Monday
+    selectedDayIndex: (new Date().getDay() + 6) % 7,
   },
-  tracks: [
-    {
-      id: "tr-1",
-      title: "Design Portfolio & Job Search",
-      status: "active",
-      milestone: "Publish 2 case studies",
-      progress: 65,
-      color: "terracotta",
-      steps: [
-        { id: "s-1", title: "Tighten hero copy on Untangle case study", done: true },
-        { id: "s-2", title: "Export 3 clean mobile mockups", done: false },
-        { id: "s-3", title: "Send 2 warm intro notes", done: false },
-      ],
-    },
-    {
-      id: "tr-2",
-      title: "Fall Semester Studio",
-      status: "active",
-      milestone: "Midterm critique ready",
-      progress: 45,
-      color: "slate",
-      steps: [
-        { id: "s-4", title: "Read Chapter 4 typography notes", done: true },
-        { id: "s-5", title: "Draft 6-slide critique deck", done: false },
-      ],
-    },
-    {
-      id: "tr-3",
-      title: "Steady Movement & Sleep",
-      status: "active",
-      milestone: "4 active days this week",
-      progress: 70,
-      color: "sage",
-      steps: [
-        { id: "s-6", title: "25-minute evening walk without phone", done: false },
-        { id: "s-7", title: "Screens dim at 10:30 pm", done: false },
-      ],
-    },
-    {
-      id: "tr-4",
-      title: "Learn Analog Film Photography",
-      status: "parked",
-      milestone: "Develop first roll",
-      progress: 10,
-      color: "ochre",
-      steps: [{ id: "s-8", title: "Find local darkroom pass", done: false }],
-    },
-    {
-      id: "tr-5",
-      title: "Build a Weekend Sourdough Starter",
-      status: "parked",
-      milestone: "First loaf",
-      progress: 0,
-      color: "sage",
-      steps: [],
-    },
-  ],
-  tasks: [
-    {
-      id: "t-1",
-      title: "Export 3 mobile mockups for portfolio",
-      isAnchor: true,
-      timeBlock: "morning",
-      timestamp: "9:30 am",
-      trackId: "tr-1",
-      status: "todo",
-      dayIndex: 0,
-    },
-    {
-      id: "t-2",
-      title: "Draft 6-slide studio critique deck",
-      isAnchor: true,
-      timeBlock: "afternoon",
-      timestamp: "2:00 pm",
-      trackId: "tr-2",
-      status: "todo",
-      dayIndex: 0,
-    },
-    {
-      id: "t-3",
-      title: "25-minute walk before dinner",
-      isAnchor: true,
-      timeBlock: "evening",
-      timestamp: "6:15 pm",
-      trackId: "tr-3",
-      status: "todo",
-      dayIndex: 0,
-    },
-    {
-      id: "t-4",
-      title: "Reply to Maya about Thursday coffee",
-      isAnchor: false,
-      timeBlock: "morning",
-      timestamp: "11:00 am",
-      status: "done",
-      dayIndex: 0,
-    },
-    {
-      id: "t-5",
-      title: "Review grocery list for the week",
-      isAnchor: false,
-      timeBlock: "afternoon",
-      timestamp: "4:30 pm",
-      status: "todo",
-      dayIndex: 0,
-    },
-    {
-      id: "t-6",
-      title: "Set out clothes for tomorrow morning",
-      isAnchor: false,
-      timeBlock: "evening",
-      timestamp: "9:30 pm",
-      status: "todo",
-      dayIndex: 0,
-    },
-    {
-      id: "t-y1",
-      title: "Organize Figma component library",
-      isAnchor: false,
-      timeBlock: "afternoon",
-      status: "yesterday",
-      dayIndex: 0,
-    },
-    {
-      id: "t-y2",
-      title: "Pay monthly transit pass",
-      isAnchor: false,
-      timeBlock: "morning",
-      status: "yesterday",
-      dayIndex: 0,
-    },
-  ],
-  dumpNotes: [
-    {
-      id: "d-1",
-      title: "Monday morning head-clear",
-      content:
-        "Need to email Prof. Lin about studio desk space\nBuy oat milk and sourdough on the way home\nIdea: minimalist Pomodoro timer that never buzzes harshly\nCall Mom back around 7pm",
-      folder: "unsorted",
-      tags: ["errands", "studio"],
-      createdAt: "Today, 8:42 am",
-      triaged: false,
-    },
-    {
-      id: "d-2",
-      title: "Quiet weekend reading list",
-      content:
-        "The Design of Everyday Things (re-read ch. 2)\nThings That Make Us Smart\nCheck out local ceramics open studio",
-      folder: "pinned",
-      tags: ["reading"],
-      createdAt: "Dec 5",
-      triaged: true,
-    },
-  ],
-  habits: [
-    {
-      id: "h-1",
-      title: "Morning water & sunlight",
-      cue: "Right after waking · 5 min",
-      color: "ochre",
-      weeklyLog: [true, true, true, false, true, true, false],
-      showInLowEnergy: true,
-      totalDays: 19,
-    },
-    {
-      id: "h-2",
-      title: "Go to the gym",
-      cue: "After work · Strength or cardio",
-      color: "terracotta",
-      weeklyLog: [true, false, true, false, true, false, false],
-      showInLowEnergy: false,
-      totalDays: 14,
-    },
-    {
-      id: "h-3",
-      title: "20m deep reading",
-      cue: "Evening wind-down",
-      color: "slate",
-      weeklyLog: [true, false, true, true, false, false, false],
-      showInLowEnergy: false,
-      totalDays: 22,
-    },
-    {
-      id: "h-4",
-      title: "No phone in bed",
-      cue: "10:30 pm · Charge outside",
-      color: "sage",
-      weeklyLog: [true, true, false, true, true, false, false],
-      showInLowEnergy: true,
-      totalDays: 16,
-    },
-  ],
-  reminders: [
-    { id: "r-1", title: "Renew student library card before Friday", done: false },
-    { id: "r-2", title: "Drop off film roll at corner lab", done: false },
-  ],
-  calendarEvents: [
-    { id: "c-1", title: "Studio Midterm Critique", dayOfMonth: 9, color: "slate", isHighlight: true },
-    { id: "c-2", title: "Coffee with Maya", dayOfMonth: 10, color: "terracotta" },
-    { id: "c-3", title: "Sunday Weekly Reset", dayOfMonth: 13, color: "sage", isHighlight: true },
-    { id: "c-4", title: "Portfolio Soft Launch", dayOfMonth: 18, color: "terracotta", isHighlight: true },
-    { id: "c-5", title: "Dentist Checkup", dayOfMonth: 22, color: "ochre" },
-  ],
-  weeklyResets: [
-    {
-      id: "wr-1",
-      weekLabel: "Nov 30 – Dec 6",
-      drainedNote: "Saying yes to two last-minute meetings on Tuesday.",
-      winNote: "Finished the case study outline before noon on Thursday.",
-      createdAt: "Dec 6",
-    },
-  ],
+  tracks: [],
+  tasks: [],
+  dumpNotes: [],
+  habits: [],
+  reminders: [],
+  calendarEvents: [],
+  weeklyResets: [],
   quickTrackers: {
-    waterCups: 4,
-    movedToday: false,
-    mood: "calm",
+    mood: "",
   },
   packData: {
-    weeklyBudget: 140,
-    expenses: [
-      { id: "e-1", label: "Corner cafe matcha & toast", amount: 11.5, category: "Food", date: "Mon" },
-      { id: "e-2", label: "Metro weekly top-up", amount: 18.0, category: "Transit", date: "Mon" },
-      { id: "e-3", label: "Groceries (Trader Joe's)", amount: 34.2, category: "Food", date: "Sun" },
-      { id: "e-4", label: "Indie cinema ticket", amount: 14.0, category: "Fun", date: "Sat" },
-    ],
-    studyAssignments: [
-      { id: "sa-1", title: "Studio Critique Deck", dueInDays: 2, subject: "Design Studio" },
-      { id: "sa-2", title: "Typography Essay Draft", dueInDays: 5, subject: "Visual Systems" },
-    ],
-    mealsByDay: {
-      Mon: "Miso salmon bowl + greens",
-      Tue: "Roasted chickpea & tahini wrap",
-      Wed: "Leftover salmon + soba noodles",
-      Thu: "Tomato soup + grilled sourdough",
-      Fri: "Out with friends",
-      Sat: "Homemade shakshuka",
-      Sun: "Simple pasta & roasted broccoli",
-    },
-    cycleRoutines: [
-      { day: "Mon", focus: "Upper Body + Gentle Cleanser", detail: "30m strength · hydrating barrier serum" },
-      { day: "Tue", focus: "Walk & Mobility + Exfoliate", detail: "25m outdoor walk · AHA night" },
-      { day: "Wed", focus: "Rest / Deep Stretch", detail: "15m floor stretch · recovery moisturizer" },
-      { day: "Thu", focus: "Lower Body + Retinoid", detail: "35m kettlebell · pea-sized retinol" },
-      { day: "Fri", focus: "Light Cardio + Hydrate", detail: "20m bike · sheet mask or balm" },
-      { day: "Sat", focus: "Long Walk + Minimal", detail: "Outdoor coffee walk · SPF only" },
-      { day: "Sun", focus: "Reset & Prep", detail: "Clean sheets · Weekly Reset" },
-    ],
+    weeklyBudget: 0,
+    expenses: [],
+    studyAssignments: [],
+    mealsByDay: {},
+    cycleRoutines: [],
   },
 };
 
@@ -332,8 +184,6 @@ interface UntangleContextValue {
   toggleReminder: (id: string) => void;
   addReminder: (title: string) => void;
   deleteReminder: (id: string) => void;
-  incrementWater: () => void;
-  toggleMovedToday: () => void;
   setMood: (mood: "calm" | "steady" | "tired") => void;
   saveDailyClosure: (winNote: string, letGoNote?: string) => void;
   saveRhythmReflection: (note: string, feeling: "light" | "steady" | "stretched") => void;
@@ -399,6 +249,8 @@ interface UntangleContextValue {
     password: string
   ) => Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }>;
   loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  requestPasswordReset: (email: string) => Promise<{ ok: boolean; error?: string }>;
+  updatePassword: (newPassword: string) => Promise<{ ok: boolean; error?: string }>;
   logout: () => Promise<void>;
 }
 
@@ -435,7 +287,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
               weeklyLog: [false, false, false, false, false, false, false],
             }));
           }
-          setState(parsed);
+          setState(sanitizeRemoteState(parsed));
         }
         if (storedWeek !== currentWeek) {
           localStorage.setItem(RITUAL_WEEK_KEY, currentWeek);
@@ -461,7 +313,26 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
             if (res.ok && active) {
               const data = await res.json();
               if (data?.state) {
-                setState(data.state as UntangleState);
+                const remoteState = sanitizeRemoteState(data.state as UntangleState);
+                const resolvedName =
+                  !remoteState.settings?.name || remoteState.settings.name === "Alex"
+                    ? authUser.name
+                    : remoteState.settings.name;
+                setState({
+                  ...remoteState,
+                  settings: { ...remoteState.settings, name: resolvedName },
+                });
+              } else {
+                setState((prev) => ({
+                  ...prev,
+                  settings: {
+                    ...prev.settings,
+                    name:
+                      !prev.settings.name || prev.settings.name === "Alex"
+                        ? authUser.name
+                        : prev.settings.name,
+                  },
+                }));
               }
             }
           }
@@ -470,6 +341,16 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           if (savedSession && active) {
             const parsedUser = JSON.parse(savedSession) as AuthUser;
             setUser(parsedUser);
+            setState((prev) => ({
+              ...prev,
+              settings: {
+                ...prev.settings,
+                name:
+                  !prev.settings.name || prev.settings.name === "Alex"
+                    ? parsedUser.name
+                    : prev.settings.name,
+              },
+            }));
           }
         }
       } catch {
@@ -486,16 +367,27 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       ? supabase.auth.onAuthStateChange((_event, session) => {
           if (!active) return;
           if (session?.user) {
+            const nextName =
+              (session.user.user_metadata?.name as string) ||
+              (session.user.user_metadata?.full_name as string) ||
+              session.user.email?.split("@")[0] ||
+              "Friend";
             setUser({
               id: session.user.id,
-              name:
-                (session.user.user_metadata?.name as string) ||
-                (session.user.user_metadata?.full_name as string) ||
-                session.user.email?.split("@")[0] ||
-                "Friend",
+              name: nextName,
               email: session.user.email || "",
               createdAt: session.user.created_at,
             });
+            setState((prev) => ({
+              ...prev,
+              settings: {
+                ...prev.settings,
+                name:
+                  !prev.settings.name || prev.settings.name === "Alex"
+                    ? nextName
+                    : prev.settings.name,
+              },
+            }));
           } else {
             setUser(null);
           }
@@ -794,23 +686,6 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => ({
       ...prev,
       reminders: prev.reminders.filter((r) => r.id !== id),
-    }));
-  }, []);
-
-  const incrementWater = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      quickTrackers: {
-        ...prev.quickTrackers,
-        waterCups: (prev.quickTrackers.waterCups + 1) % 9,
-      },
-    }));
-  }, []);
-
-  const toggleMovedToday = useCallback(() => {
-    setState((prev) => ({
-      ...prev,
-      quickTrackers: { ...prev.quickTrackers, movedToday: !prev.quickTrackers.movedToday },
     }));
   }, []);
 
@@ -1493,8 +1368,12 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
             createdAt: data.user.created_at,
           });
           setState((prev) => ({
-            ...prev,
-            settings: { ...prev.settings, name: cleanName },
+            ...DEFAULT_STATE,
+            settings: {
+              ...DEFAULT_STATE.settings,
+              name: cleanName,
+              theme: prev.settings.theme,
+            },
           }));
         }
         return { ok: true };
@@ -1524,8 +1403,12 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         setUser(sessionUser);
         localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
         setState((prev) => ({
-          ...prev,
-          settings: { ...prev.settings, name: cleanName },
+          ...DEFAULT_STATE,
+          settings: {
+            ...DEFAULT_STATE.settings,
+            name: cleanName,
+            theme: prev.settings.theme,
+          },
         }));
         return { ok: true };
       } catch {
@@ -1558,14 +1441,75 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     return { ok: true };
   }, []);
 
+  const requestPasswordReset = useCallback(
+    async (email: string): Promise<{ ok: boolean; error?: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !cleanEmail.includes("@")) {
+        return { ok: false, error: "Please enter a valid email address." };
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      if (!supabase) {
+        return {
+          ok: false,
+          error: "Password reset emails require Supabase to be configured.",
+        };
+      }
+
+      const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+        redirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}/auth/callback?next=/reset-password`
+            : undefined,
+      });
+
+      if (error) {
+        return { ok: false, error: error.message };
+      }
+      return { ok: true };
+    },
+    []
+  );
+
+  const updatePassword = useCallback(
+    async (newPassword: string): Promise<{ ok: boolean; error?: string }> => {
+      if (newPassword.length < 6) {
+        return { ok: false, error: "Password must be at least 6 characters." };
+      }
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { error } = await supabase.auth.updateUser({ password: newPassword });
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        return { ok: true };
+      }
+
+      return {
+        ok: false,
+        error: "Password updates require an active Supabase recovery session.",
+      };
+    },
+    []
+  );
+
   const logout = useCallback(async () => {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut().catch(() => undefined);
     }
     setUser(null);
+    setState((prev) => ({
+      ...DEFAULT_STATE,
+      settings: {
+        ...DEFAULT_STATE.settings,
+        theme: prev.settings.theme,
+      },
+    }));
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -1606,8 +1550,6 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         toggleReminder,
         addReminder,
         deleteReminder,
-        incrementWater,
-        toggleMovedToday,
         setMood,
         saveDailyClosure,
         saveRhythmReflection,
@@ -1652,6 +1594,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         login,
         signup,
         loginWithGoogle,
+        requestPasswordReset,
+        updatePassword,
         logout,
       }}
     >

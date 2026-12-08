@@ -14,9 +14,11 @@ interface AuthViewProps {
 
 export function AuthView({ mode }: AuthViewProps) {
   const router = useRouter();
-  const { state, user, login, signup, loginWithGoogle, logout, toggleTheme } = useUntangle();
+  const { state, user, login, signup, loginWithGoogle, requestPasswordReset, logout, toggleTheme } =
+    useUntangle();
 
   const isSignup = mode === "signup";
+  const [isForgot, setIsForgot] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,6 +34,16 @@ export function AuthView({ mode }: AuthViewProps) {
     setSubmitting(true);
 
     try {
+      if (isForgot) {
+        const result = await requestPasswordReset(email);
+        if (!result.ok) {
+          setError(result.error ?? "Unable to send reset link. Please try again.");
+          return;
+        }
+        setNotice("Check your inbox — we sent a password reset link if that email is registered.");
+        return;
+      }
+
       if (isSignup) {
         const result = await signup(name, email, password);
         if (!result.ok) {
@@ -108,10 +120,16 @@ export function AuthView({ mode }: AuthViewProps) {
             </div>
 
             <h1 className="font-serif text-3xl font-normal tracking-tight text-[var(--text-primary)]">
-              {isSignup ? "Create your calm space" : "Welcome back"}
+              {isForgot
+                ? "Reset your password"
+                : isSignup
+                ? "Create your calm space"
+                : "Welcome back"}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              {isSignup
+              {isForgot
+                ? "Enter your email and we’ll send you a quiet link to choose a new password."
+                : isSignup
                 ? "Save your daily anchors, life tracks, and energy rhythm."
                 : "Sign in to pick up your rhythm where you left off."}
             </p>
@@ -139,24 +157,26 @@ export function AuthView({ mode }: AuthViewProps) {
               </div>
             )}
 
-            <div className="mt-6">
-              <button
-                type="button"
-                onClick={handleGoogleSignIn}
-                className="btn-tactile flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                <span>Continue with Google</span>
-              </button>
+            {!isForgot && (
+              <div className="mt-6">
+                <button
+                  type="button"
+                  onClick={handleGoogleSignIn}
+                  className="btn-tactile flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <span>Continue with Google</span>
+                </button>
 
-              <div className="my-4 flex items-center gap-3">
-                <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-                <span className="text-[11px] text-[var(--text-secondary)]">or with email</span>
-                <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+                <div className="my-4 flex items-center gap-3">
+                  <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+                  <span className="text-[11px] text-[var(--text-secondary)]">or with email</span>
+                  <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+                </div>
               </div>
-            </div>
+            )}
 
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              {isSignup && (
+            <form onSubmit={handleSubmit} className={isForgot ? "mt-6 space-y-4" : "space-y-4"} noValidate>
+              {isSignup && !isForgot && (
                 <div>
                   <label
                     htmlFor="auth-name"
@@ -170,8 +190,8 @@ export function AuthView({ mode }: AuthViewProps) {
                     autoComplete="name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="Kanha"
-                    className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                    placeholder="Your name"
+                    className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                     required
                   />
                 </div>
@@ -191,48 +211,65 @@ export function AuthView({ mode }: AuthViewProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                   required
                 />
               </div>
 
-              <div>
-                <label
-                  htmlFor="auth-password"
-                  className="mb-1.5 block text-xs font-medium text-[var(--text-secondary)]"
-                >
-                  Password
-                </label>
-                <div className="relative">
-                  <input
-                    id="auth-password"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={isSignup ? "new-password" : "current-password"}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
-                    className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-2.5 pl-3.5 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
-                    required
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="size-4" />
-                    ) : (
-                      <Eye className="size-4" />
+              {!isForgot && (
+                <div>
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <label
+                      htmlFor="auth-password"
+                      className="block text-xs font-medium text-[var(--text-secondary)]"
+                    >
+                      Password
+                    </label>
+                    {!isSignup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsForgot(true);
+                          setError(null);
+                          setNotice(null);
+                        }}
+                        className="text-xs text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
+                      >
+                        Forgot password?
+                      </button>
                     )}
-                  </button>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="auth-password"
+                      type={showPassword ? "text" : "password"}
+                      autoComplete={isSignup ? "new-password" : "current-password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
+                      className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-4 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                      required
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      aria-label={showPassword ? "Hide password" : "Show password"}
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              )}
 
               {notice && (
                 <p
                   role="status"
-                  className="rounded-xl border border-[var(--accent-sage)]/30 bg-[var(--accent-sage)]/10 px-3.5 py-2 text-xs text-[var(--accent-sage)]"
+                  className="rounded-2xl border border-[var(--accent-sage)]/30 bg-[var(--accent-sage)]/10 px-4 py-2.5 text-xs text-[var(--accent-sage)]"
                 >
                   {notice}
                 </p>
@@ -241,7 +278,7 @@ export function AuthView({ mode }: AuthViewProps) {
               {error && (
                 <p
                   role="alert"
-                  className="rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-3.5 py-2 text-xs text-[var(--accent-terracotta)]"
+                  className="rounded-2xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-4 py-2.5 text-xs text-[var(--accent-terracotta)]"
                 >
                   {error}
                 </p>
@@ -254,9 +291,13 @@ export function AuthView({ mode }: AuthViewProps) {
               >
                 <span>
                   {submitting
-                    ? isSignup
+                    ? isForgot
+                      ? "Sending link..."
+                      : isSignup
                       ? "Creating account..."
                       : "Signing in..."
+                    : isForgot
+                    ? "Send reset link"
                     : isSignup
                     ? "Create account"
                     : "Log in"}
@@ -266,7 +307,19 @@ export function AuthView({ mode }: AuthViewProps) {
             </form>
 
             <div className="mt-6 border-t border-[var(--border-hairline)] pt-5 text-center text-xs text-[var(--text-secondary)]">
-              {isSignup ? (
+              {isForgot ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsForgot(false);
+                    setError(null);
+                    setNotice(null);
+                  }}
+                  className="font-medium text-[var(--text-primary)] underline-offset-4 hover:underline"
+                >
+                  ← Back to log in
+                </button>
+              ) : isSignup ? (
                 <>
                   Already have an account?{" "}
                   <Link

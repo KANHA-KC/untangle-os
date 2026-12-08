@@ -6,8 +6,6 @@ import { useGSAP } from "@gsap/react";
 import {
   Check,
   Clock,
-  Droplets,
-  Footprints,
   MoonStar,
   Plus,
   RotateCw,
@@ -28,9 +26,23 @@ gsap.registerPlugin(useGSAP);
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+function getCurrentWeekDates(): Date[] {
+  const now = new Date();
+  const day = now.getDay(); // 0 (Sun) - 6 (Sat)
+  const diffToMonday = (day + 6) % 7;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() - diffToMonday);
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return d;
+  });
+}
+
 export function TodayView() {
   const {
     state,
+    user,
     setEnergyMode,
     setSelectedDayIndex,
     toggleTimestamps,
@@ -46,8 +58,6 @@ export function TodayView() {
     toggleReminder,
     addReminder,
     deleteReminder,
-    incrementWater,
-    toggleMovedToday,
     setMood,
     saveDailyClosure,
     addDumpNote,
@@ -111,21 +121,15 @@ export function TodayView() {
     }
   });
 
-  const handleWaterTap = contextSafe((e: React.MouseEvent<HTMLButtonElement>) => {
-    incrementWater();
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const icon = e.currentTarget.querySelector(".water-icon");
-    if (icon) {
-      gsap.fromTo(
-        icon,
-        { y: -3, scale: 1.15 },
-        { y: 0, scale: 1, duration: 0.3, ease: "power2.out" }
-      );
-    }
-  });
-
   const energy = state.settings.energyMode;
   const selectedDay = state.settings.selectedDayIndex;
+  const weekDates = getCurrentWeekDates();
+  const selectedDate = weekDates[selectedDay] ?? new Date();
+  const selectedDateLabel = selectedDate.toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
 
   const dayTasks = state.tasks.filter(
     (t) => t.status !== "yesterday" && t.dayIndex === selectedDay
@@ -188,7 +192,10 @@ export function TodayView() {
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h1 className="font-serif text-2xl font-normal tracking-tight text-balance sm:text-3xl">
-                  {timeGreeting}, {state.settings.name}
+                  {timeGreeting},{" "}
+                  {user?.name && (!state.settings.name || state.settings.name === "Alex")
+                    ? user.name
+                    : state.settings.name || user?.name || "friend"}
                 </h1>
                 <span
                   className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors ${
@@ -201,7 +208,7 @@ export function TodayView() {
                 </span>
               </div>
               <p className="text-sm text-[var(--text-secondary)]">
-                {WEEK_DAYS[selectedDay]}, Dec {7 + selectedDay} ·{" "}
+                {selectedDateLabel} ·{" "}
                 {energy === "low"
                   ? "Low-energy mode — only your 3 anchors matter today"
                   : energy === "high"
@@ -353,6 +360,7 @@ export function TodayView() {
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
           {WEEK_DAYS.map((day, idx) => {
             const active = selectedDay === idx;
+            const dateNum = weekDates[idx]?.getDate() ?? idx + 1;
             return (
               <button
                 key={day}
@@ -364,7 +372,7 @@ export function TodayView() {
                     : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
-                {day} {7 + idx}
+                {day} {dateNum}
               </button>
             );
           })}
@@ -521,13 +529,13 @@ export function TodayView() {
               );
             })}
 
-            <form onSubmit={handleAddTask} className="flex gap-1.5 pt-1">
+            <form onSubmit={handleAddTask} className="flex items-center gap-1.5 pt-1">
               <input
                 type="text"
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
                 placeholder="Add to schedule..."
-                className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                className="h-8 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
               <CustomSelect
                 value={newTaskBlock}
@@ -650,41 +658,7 @@ export function TodayView() {
           </div>
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 space-y-4">
-            <h2 className="text-sm font-semibold">Quick Rhythm</h2>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={handleWaterTap}
-                className="btn-tactile flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-left"
-              >
-                <div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">Water</div>
-                  <div className="text-sm font-semibold tabular-nums">
-                    {state.quickTrackers.waterCups} cups
-                  </div>
-                </div>
-                <Droplets className="water-icon size-4 text-[var(--accent-slate)]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={toggleMovedToday}
-                className={`btn-tactile flex items-center justify-between rounded-2xl border p-3 text-left ${
-                  state.quickTrackers.movedToday
-                    ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/10"
-                    : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
-                }`}
-              >
-                <div>
-                  <div className="text-[11px] text-[var(--text-secondary)]">Movement</div>
-                  <div className="text-sm font-semibold">
-                    {state.quickTrackers.movedToday ? "Moved" : "Not yet"}
-                  </div>
-                </div>
-                <Footprints className="size-4 text-[var(--accent-sage)]" />
-              </button>
-            </div>
-
+            <h2 className="text-sm font-semibold">Quick Ritual</h2>
             <div>
               <div className="mb-1.5 text-xs text-[var(--text-secondary)]">How does today feel?</div>
               <div className="flex gap-2">
@@ -708,10 +682,7 @@ export function TodayView() {
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-[var(--accent-terracotta)]" />
-                <h2 className="text-sm font-semibold">Money Reality Check</h2>
-              </div>
+              <h2 className="text-sm font-semibold">Money Reality Check</h2>
               <button
                 type="button"
                 onClick={() => setActiveTab("packs")}
@@ -720,17 +691,23 @@ export function TodayView() {
                 Open Pack →
               </button>
             </div>
-            <div className="mt-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
-              <div className="text-xs text-[var(--text-secondary)]">Safe to spend this week</div>
-              <div className="mt-0.5 text-2xl font-semibold tabular-nums">
-                $
-                {Math.max(
-                  0,
-                  state.packData.weeklyBudget -
-                    state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
-                ).toFixed(2)}
+            {state.packData.weeklyBudget === 0 && state.packData.expenses.length === 0 ? (
+              <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                No weekly cap set yet. Add your budget in Packs when you want to track spending.
+              </p>
+            ) : (
+              <div className="mt-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
+                <div className="text-xs text-[var(--text-secondary)]">Safe to spend this week</div>
+                <div className="mt-0.5 text-2xl font-semibold tabular-nums">
+                  $
+                  {Math.max(
+                    0,
+                    state.packData.weeklyBudget -
+                      state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
+                  ).toFixed(2)}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </section>
 
@@ -748,17 +725,23 @@ export function TodayView() {
               </button>
             </div>
             <div className="mt-3 space-y-2">
-              {state.calendarEvents.slice(0, 3).map((ev) => (
-                <div
-                  key={ev.id}
-                  className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-                >
-                  <span className="truncate font-medium">{ev.title}</span>
-                  <span className="shrink-0 text-[var(--text-secondary)] tabular-nums">
-                    Dec {ev.dayOfMonth}
-                  </span>
-                </div>
-              ))}
+              {state.calendarEvents.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  No upcoming events yet. Sync or add milestones in Calendar.
+                </p>
+              ) : (
+                state.calendarEvents.slice(0, 3).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-medium">{ev.title}</span>
+                    <span className="shrink-0 text-[var(--text-secondary)] tabular-nums">
+                      Dec {ev.dayOfMonth}
+                    </span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
 
@@ -769,7 +752,12 @@ export function TodayView() {
           >
             <h2 className="text-sm font-semibold">Weekly Habit Dots</h2>
             <div className="mt-3 space-y-3">
-              {state.habits.map((habit) => {
+              {state.habits.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  No rituals yet. Add one in Ritual when you&apos;re ready.
+                </p>
+              ) : (
+                state.habits.map((habit) => {
                 const hiddenInLow = energy === "low" && !habit.showInLowEnergy;
                 return (
                   <div
@@ -796,7 +784,8 @@ export function TodayView() {
                     </div>
                   </div>
                 );
-              })}
+                })
+              )}
             </div>
           </div>
 

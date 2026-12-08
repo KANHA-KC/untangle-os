@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { CalendarSync, CheckCircle2, Download, Plus, RefreshCw, Sparkles, Upload, X } from "lucide-react";
+import { CalendarSync, CheckCircle2, Download, Plus, RefreshCw, Upload, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
@@ -476,7 +476,7 @@ export function CalendarView() {
 
           {days.map((d) => {
             const dayEvents = state.calendarEvents.filter((e) => e.dayOfMonth === d);
-            const isToday = d === 7;
+            const isToday = d === new Date().getDate();
             return (
               <div
                 key={d}
@@ -524,10 +524,7 @@ export function CalendarView() {
 
       {/* This Month's Highlights */}
       <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <div className="flex items-center gap-2">
-          <Sparkles className="size-4 text-[var(--accent-terracotta)]" />
-          <h2 className="text-sm font-semibold">This Month’s Highlights</h2>
-        </div>
+        <h2 className="text-sm font-semibold">This Month’s Highlights</h2>
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
           {highlights.map((h) => (
             <div

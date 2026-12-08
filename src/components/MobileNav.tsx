@@ -11,7 +11,7 @@ export function MobileNav() {
 
   const tabs: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: "today", label: "Today", icon: <SunMedium className="size-4" /> },
-    { id: "rhythm", label: "Rhythm", icon: <Flame className="size-4" /> },
+    { id: "rhythm", label: "Ritual", icon: <Flame className="size-4" /> },
     { id: "path", label: "Path", icon: <Compass className="size-4" /> },
     { id: "dump", label: "Dump", icon: <FileText className="size-4" /> },
     { id: "calendar", label: "Cal", icon: <Calendar className="size-4" /> },

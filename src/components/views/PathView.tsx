@@ -12,7 +12,6 @@ import {
   Plus,
   RotateCcw,
   Share2,
-  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -655,10 +654,7 @@ export function PathView() {
         <div className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Sparkles className="size-4 text-[var(--accent-terracotta)]" />
-                <h2 className="text-sm font-semibold">5-Minute Weekly Reset</h2>
-              </div>
+              <h2 className="text-sm font-semibold">5-Minute Weekly Reset</h2>
               <WeeklyResetIllustration className="h-9 w-14 shrink-0" />
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-secondary)] text-pretty">
