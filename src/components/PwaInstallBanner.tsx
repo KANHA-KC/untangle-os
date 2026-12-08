@@ -70,7 +70,7 @@ export function PwaInstallBanner() {
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-1">
           <p className="text-xs font-semibold text-[var(--text-primary)]">
-            Install Untangle OS
+            Install Untangle
           </p>
           <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
             {isIosHint

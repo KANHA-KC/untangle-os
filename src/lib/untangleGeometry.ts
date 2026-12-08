@@ -45,7 +45,8 @@ export interface BallSpec {
   /** Where the straight line runs once untangled. */
   lineFrom: number;
   lineTo: number;
-  lineY: number;
+  /** Line height, or a function giving each thread its own lane. */
+  lineY: number | ((thread: number) => number);
 }
 
 export interface ThreadGeometry {
@@ -79,7 +80,8 @@ export function buildThreads(spec: BallSpec): ThreadGeometry[] {
       ball.push([cx + ex * cosT - ey * sinT, cy + ex * sinT + ey * cosT]);
 
       const t = j / (anchors - 1);
-      straight.push([lineFrom + (lineTo - lineFrom) * t, lineY]);
+      const y = typeof lineY === "function" ? lineY(k) : lineY;
+      straight.push([lineFrom + (lineTo - lineFrom) * t, y]);
     }
 
     out.push({ ball: smoothPath(ball), straight: smoothPath(straight) });

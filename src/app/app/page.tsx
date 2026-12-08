@@ -3,7 +3,7 @@ import { UntangleWorkspace } from "@/components/UntangleWorkspace";
 
 export const metadata: Metadata = {
   title: "Workspace",
-  description: "Your calm, energy-aware daily workspace in Untangle OS.",
+  description: "Your calm, energy-aware daily workspace in Untangle.",
   robots: {
     index: false,
     follow: false,

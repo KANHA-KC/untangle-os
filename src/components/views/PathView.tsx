@@ -676,7 +676,7 @@ export function PathView() {
                     onClick={() => {
                       const reset = state.weeklyResets[0];
                       const activeCount = state.tracks.filter((t) => t.status === "active").length;
-                      const shareText = `Untangle OS · ${reset.weekLabel}\nWin: ${reset.winNote}\nKeeping ${activeCount} clear tracks in focus (zero overdue guilt).\n${window.location.origin}`;
+                      const shareText = `Untangle · ${reset.weekLabel}\nWin: ${reset.winNote}\nKeeping ${activeCount} clear tracks in focus (zero overdue guilt).\n${window.location.origin}`;
                       navigator.clipboard.writeText(shareText);
                       setCopiedWin(true);
                       setTimeout(() => setCopiedWin(false), 2000);

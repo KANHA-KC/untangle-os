@@ -22,22 +22,22 @@ const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://untangleos.app";
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: {
-    default: "Untangle OS — Calm, Energy-Aware Daily Workspace",
-    template: "%s — Untangle OS",
+    default: "Untangle your daily life",
+    template: "%s — Untangle",
   },
   description:
     "Offload mental clutter, pick 2–3 clear life tracks, and build sustainable daily momentum without burnout.",
   openGraph: {
     type: "website",
-    siteName: "Untangle OS",
-    title: "Untangle OS — Calm, Energy-Aware Daily Workspace",
+    siteName: "Untangle",
+    title: "Untangle your daily life",
     description:
       "Turn scattered classes, internships, and money stress into 2–3 clear life tracks in 60 seconds. No red overdue badges, no broken streaks.",
     url: "/",
   },
   twitter: {
     card: "summary_large_image",
-    title: "Untangle OS — Calm, Energy-Aware Daily Workspace",
+    title: "Untangle your daily life",
     description:
       "Turn scattered classes, internships, and money stress into 2–3 clear life tracks in 60 seconds.",
   },
@@ -48,7 +48,7 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Untangle OS",
+    title: "Untangle",
   },
 };
 

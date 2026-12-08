@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Untangle OS — Calm Daily Workspace",
-    short_name: "Untangle OS",
+    name: "Untangle — Calm Daily Workspace",
+    short_name: "Untangle",
     description:
       "Offload mental clutter, pick 2–3 clear life tracks, and build sustainable daily momentum without burnout.",
     start_url: "/app",

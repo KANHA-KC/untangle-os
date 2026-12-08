@@ -85,7 +85,7 @@ export function TopNav() {
             saturate: 1.6,
             fallbackBlur: 24,
           }}
-          className="px-4 py-2.5"
+          className="px-5 py-3.5"
         >
           <div className="flex items-center justify-between gap-4">
             {/* Left: Brand Mark */}
@@ -94,7 +94,7 @@ export function TopNav() {
                 type="button"
                 onClick={handleLogoClick}
                 className="btn-tactile flex shrink-0 items-center rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
-                aria-label="Untangle OS — Go to Today"
+                aria-label="Untangle — Go to Today"
               >
                 <UntangleLogo size="sm" showWordmark={false} className="sm:hidden" />
                 <UntangleLogo size="sm" wordmark="Untangle" className="hidden sm:inline-flex" />

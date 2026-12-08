@@ -126,7 +126,7 @@ export function CalendarView() {
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      "PRODID:-//Untangle OS//Calendar Export//EN",
+      "PRODID:-//Untangle//Calendar Export//EN",
       ...state.calendarEvents.flatMap((ev) => {
         const dd = String(ev.dayOfMonth).padStart(2, "0");
         return [

@@ -35,13 +35,11 @@ const SIZE_MAP = {
     wordmarkClass: "h-7 w-auto",
     monogramClass: "h-5 w-auto",
     badgeClass: "size-8",
-    osText: "text-[11px]",
   },
   md: {
     wordmarkClass: "h-8 w-auto",
     monogramClass: "h-6 w-auto",
     badgeClass: "size-9",
-    osText: "text-xs",
   },
   lg: {
     wordmarkClass: "h-10 w-auto",
@@ -129,7 +127,6 @@ export function UntangleLogo({
   });
 
   const dims = SIZE_MAP[size];
-  const showOsSuffix = showWordmark && wordmark.toLowerCase().includes("os");
 
   const threadWordmark = (
     <svg
@@ -229,16 +226,9 @@ export function UntangleLogo({
     <span
       ref={rootRef}
       onMouseEnter={handleMouseEnter}
-      className={`inline-flex items-center gap-1.5 ${className}`}
+      className={`inline-flex items-center ${className}`}
     >
       {threadWordmark}
-      {showOsSuffix && (
-        <span
-          className={`rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 font-medium text-[var(--text-secondary)] ${dims.osText}`}
-        >
-          OS
-        </span>
-      )}
     </span>
   );
 }

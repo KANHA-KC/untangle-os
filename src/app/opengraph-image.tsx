@@ -6,7 +6,7 @@ import {
   WORDMARK_THREAD_PATH,
 } from "@/lib/untangleGeometry";
 
-export const alt = "Untangle OS — Calm, Energy-Aware Daily Workspace";
+export const alt = "Untangle — Calm, Energy-Aware Daily Workspace";
 export const size = {
   width: 1200,
   height: 630,

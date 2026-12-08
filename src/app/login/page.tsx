@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import { AuthView } from "@/components/views/AuthView";
 
 export const metadata: Metadata = {
-  title: "Log in — Untangle OS",
-  description: "Sign in to your Untangle OS workspace.",
+  title: "Log in — Untangle",
+  description: "Sign in to your Untangle workspace.",
 };
 
 export default function LoginPage() {

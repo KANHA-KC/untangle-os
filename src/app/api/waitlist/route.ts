@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "fs";
 import path from "path";
 import crypto from "crypto";
+import { getSupabaseServerClient } from "@/lib/supabase/server";
 
 export interface WaitlistEntry {
   id: string;
@@ -44,9 +45,20 @@ function isValidEmail(email: string): boolean {
 }
 
 export async function GET() {
+  const supabase = await getSupabaseServerClient();
+  if (supabase) {
+    const { count, error } = await supabase
+      .from("waitlist")
+      .select("*", { count: "exact", head: true });
+    if (!error) {
+      return NextResponse.json({ totalSignups: count ?? 0, backend: "supabase" });
+    }
+  }
+
   const entries = await readEntries();
   return NextResponse.json({
     totalSignups: entries.length,
+    backend: "local",
   });
 }
 
@@ -65,6 +77,44 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const referralCode = crypto.createHash("sha256").update(email + Date.now()).digest("hex").slice(0, 8);
+
+    const supabase = await getSupabaseServerClient();
+    if (supabase) {
+      const { data: existingRow } = await supabase
+        .from("waitlist")
+        .select("referral_code")
+        .eq("email", email)
+        .maybeSingle();
+
+      if (existingRow) {
+        return NextResponse.json({
+          alreadyRegistered: true,
+          referralCode: existingRow.referral_code,
+          message: "You are already on the Founding Beta waitlist.",
+        });
+      }
+
+      const { error: insertError } = await supabase.from("waitlist").insert({
+        email,
+        segment,
+        wtp_tier: wtpTier,
+        referred_by: referredBy || null,
+        referral_code: referralCode,
+      });
+
+      if (!insertError) {
+        return NextResponse.json(
+          {
+            alreadyRegistered: false,
+            referralCode,
+            message: "Spot reserved. Welcome to the Untangle Founding Beta.",
+          },
+          { status: 201 }
+        );
+      }
+    }
+
     const entries = await readEntries();
     const existing = entries.find((e) => e.email === email);
     if (existing) {
@@ -76,7 +126,6 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const referralCode = crypto.createHash("sha256").update(email + Date.now()).digest("hex").slice(0, 8);
     const entry: WaitlistEntry = {
       id: crypto.randomUUID(),
       email,
@@ -95,7 +144,7 @@ export async function POST(req: NextRequest) {
         alreadyRegistered: false,
         referralCode: entry.referralCode,
         totalSignups: entries.length,
-        message: "Spot reserved. Welcome to the Untangle OS Founding Beta.",
+        message: "Spot reserved. Welcome to the Untangle Founding Beta.",
       },
       { status: 201 }
     );

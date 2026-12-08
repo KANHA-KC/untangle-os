@@ -265,11 +265,14 @@ export function RiverStonesGraphic({
   labels: string[];
 }) {
   return (
-    <div className="flex items-end justify-center gap-3 py-2" aria-label="7-day consistency stones">
+    <div
+      className="flex w-full items-end justify-between gap-1.5 py-2"
+      aria-label="7-day consistency stones"
+    >
       {days.map((balanced, i) => (
-        <div key={i} className="stone-item flex flex-col items-center gap-1.5">
+        <div key={i} className="stone-item flex min-w-0 flex-1 flex-col items-center gap-1.5">
           <svg
-            className="w-8 h-7 overflow-visible"
+            className="h-6 w-full max-w-7 overflow-visible"
             viewBox="0 0 36 28"
             fill="none"
             aria-hidden="true"

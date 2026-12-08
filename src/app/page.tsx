@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LandingPage } from "@/components/LandingPage";
 
 export const metadata: Metadata = {
-  title: "Untangle OS — Calm, Energy-Aware Daily Workspace for Students & Young Adults",
+  title: "Untangle your daily life",
   description:
     "Turn scattered classes, internships, and money stress into 2–3 clear life tracks in 60 seconds. No red overdue badges, no broken streaks.",
   alternates: {
@@ -14,7 +14,7 @@ export default function HomePage() {
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "SoftwareApplication",
-    name: "Untangle OS",
+    name: "Untangle",
     applicationCategory: "ProductivityApplication",
     operatingSystem: "Web",
     description:

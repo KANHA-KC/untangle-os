@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
   AuthUser,
   CustomPack,
@@ -388,9 +389,17 @@ interface UntangleContextValue {
 
   // Auth
   user: AuthUser | null;
-  login: (email: string, password: string) => { ok: boolean; error?: string };
-  signup: (name: string, email: string, password: string) => { ok: boolean; error?: string };
-  logout: () => void;
+  login: (
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string }>;
+  signup: (
+    name: string,
+    email: string,
+    password: string
+  ) => Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }>;
+  loginWithGoogle: () => Promise<{ ok: boolean; error?: string }>;
+  logout: () => Promise<void>;
 }
 
 const UntangleContext = createContext<UntangleContextValue | null>(null);
@@ -407,14 +416,17 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const [isQuickDumpOpen, setIsQuickDumpOpen] = useState(false);
   const [isFreshStartOpen, setIsFreshStartOpen] = useState(false);
 
-  // Hydrate from localStorage asynchronously to avoid synchronous setState in effect
+  // Hydrate from localStorage + Supabase (if configured & signed in)
   useEffect(() => {
-    const id = setTimeout(() => {
+    let active = true;
+    const supabase = getSupabaseBrowserClient();
+
+    const hydrate = async () => {
       try {
         const currentWeek = getCurrentWeekKey();
         const storedWeek = localStorage.getItem(RITUAL_WEEK_KEY);
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
+        if (saved && active) {
           const parsed = JSON.parse(saved) as UntangleState;
           if (storedWeek && storedWeek !== currentWeek) {
             parsed.habits = (parsed.habits ?? []).map((h) => ({
@@ -428,20 +440,76 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         if (storedWeek !== currentWeek) {
           localStorage.setItem(RITUAL_WEEK_KEY, currentWeek);
         }
-        const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
-        if (savedSession) {
-          const parsedUser = JSON.parse(savedSession) as AuthUser;
-          setUser(parsedUser);
+
+        if (supabase) {
+          const {
+            data: { user: sbUser },
+          } = await supabase.auth.getUser();
+          if (sbUser && active) {
+            const authUser: AuthUser = {
+              id: sbUser.id,
+              name:
+                (sbUser.user_metadata?.name as string) ||
+                (sbUser.user_metadata?.full_name as string) ||
+                sbUser.email?.split("@")[0] ||
+                "Friend",
+              email: sbUser.email || "",
+              createdAt: sbUser.created_at,
+            };
+            setUser(authUser);
+            const res = await fetch("/api/workspace");
+            if (res.ok && active) {
+              const data = await res.json();
+              if (data?.state) {
+                setState(data.state as UntangleState);
+              }
+            }
+          }
+        } else {
+          const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
+          if (savedSession && active) {
+            const parsedUser = JSON.parse(savedSession) as AuthUser;
+            setUser(parsedUser);
+          }
         }
       } catch {
-        // ignore storage errors
+        // ignore storage/network errors (offline-first fallback)
       }
-      setHydrated(true);
+      if (active) setHydrated(true);
+    };
+
+    const id = setTimeout(() => {
+      void hydrate();
     }, 0);
-    return () => clearTimeout(id);
+
+    const authSub = supabase
+      ? supabase.auth.onAuthStateChange((_event, session) => {
+          if (!active) return;
+          if (session?.user) {
+            setUser({
+              id: session.user.id,
+              name:
+                (session.user.user_metadata?.name as string) ||
+                (session.user.user_metadata?.full_name as string) ||
+                session.user.email?.split("@")[0] ||
+                "Friend",
+              email: session.user.email || "",
+              createdAt: session.user.created_at,
+            });
+          } else {
+            setUser(null);
+          }
+        })
+      : null;
+
+    return () => {
+      active = false;
+      clearTimeout(id);
+      authSub?.data.subscription.unsubscribe();
+    };
   }, []);
 
-  // Persist & apply theme attribute
+  // Persist locally (offline-first) & sync to Supabase when signed in
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.setAttribute("data-theme", state.settings.theme);
@@ -452,10 +520,22 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore
       }
-      setSyncStatus("Synced");
-    }, 240);
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase && user) {
+        fetch("/api/workspace", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ state }),
+        })
+          .catch(() => undefined)
+          .finally(() => setSyncStatus("Synced"));
+      } else {
+        setSyncStatus("Synced");
+      }
+    }, 350);
     return () => clearTimeout(t);
-  }, [state, hydrated]);
+  }, [state, hydrated, user]);
 
   const triggerThreadTransition = useCallback(
     (message: string, durationMs = 1350, onComplete?: () => void) => {
@@ -1303,41 +1383,77 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     });
   }, [triggerThreadTransition]);
 
-  const login = useCallback((email: string, password: string): { ok: boolean; error?: string } => {
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !password) {
-      return { ok: false, error: "Please enter both your email and password." };
-    }
-    try {
-      const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
-      const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
-      const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
-      if (!found) {
-        return { ok: false, error: "No account found with that email. Try signing up first." };
+  const login = useCallback(
+    async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail || !password) {
+        return { ok: false, error: "Please enter both your email and password." };
       }
-      if (found.password !== password) {
-        return { ok: false, error: "Incorrect password. Please try again." };
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: cleanEmail,
+          password,
+        });
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        if (data.user) {
+          const name =
+            (data.user.user_metadata?.name as string) ||
+            cleanEmail.split("@")[0];
+          setUser({
+            id: data.user.id,
+            name,
+            email: data.user.email || cleanEmail,
+            createdAt: data.user.created_at,
+          });
+          setState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, name },
+          }));
+        }
+        return { ok: true };
       }
-      const sessionUser: AuthUser = {
-        id: found.id,
-        name: found.name,
-        email: found.email,
-        createdAt: found.createdAt,
-      };
-      setUser(sessionUser);
-      localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
-      setState((prev) => ({
-        ...prev,
-        settings: { ...prev.settings, name: found.name },
-      }));
-      return { ok: true };
-    } catch {
-      return { ok: false, error: "Unable to sign in right now. Please try again." };
-    }
-  }, []);
+
+      // Local-first fallback when Supabase env vars are not set yet
+      try {
+        const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
+        const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
+        const found = users.find((u) => u.email.toLowerCase() === cleanEmail);
+        if (!found) {
+          return { ok: false, error: "No account found with that email. Try signing up first." };
+        }
+        if (found.password !== password) {
+          return { ok: false, error: "Incorrect password. Please try again." };
+        }
+        const sessionUser: AuthUser = {
+          id: found.id,
+          name: found.name,
+          email: found.email,
+          createdAt: found.createdAt,
+        };
+        setUser(sessionUser);
+        localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(sessionUser));
+        setState((prev) => ({
+          ...prev,
+          settings: { ...prev.settings, name: found.name },
+        }));
+        return { ok: true };
+      } catch {
+        return { ok: false, error: "Unable to sign in right now. Please try again." };
+      }
+    },
+    []
+  );
 
   const signup = useCallback(
-    (name: string, email: string, password: string): { ok: boolean; error?: string } => {
+    async (
+      name: string,
+      email: string,
+      password: string
+    ): Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }> => {
       const cleanName = name.trim();
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanName) {
@@ -1349,6 +1465,42 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       if (password.length < 6) {
         return { ok: false, error: "Password must be at least 6 characters." };
       }
+
+      const supabase = getSupabaseBrowserClient();
+      if (supabase) {
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: { name: cleanName },
+            emailRedirectTo:
+              typeof window !== "undefined"
+                ? `${window.location.origin}/auth/callback`
+                : undefined,
+          },
+        });
+        if (error) {
+          return { ok: false, error: error.message };
+        }
+        if (!data.session) {
+          return { ok: true, needsEmailConfirmation: true };
+        }
+        if (data.user) {
+          setUser({
+            id: data.user.id,
+            name: cleanName,
+            email: data.user.email || cleanEmail,
+            createdAt: data.user.created_at,
+          });
+          setState((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, name: cleanName },
+          }));
+        }
+        return { ok: true };
+      }
+
+      // Local-first fallback when Supabase env vars are not set yet
       try {
         const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
         const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
@@ -1383,7 +1535,34 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const logout = useCallback(() => {
+  const loginWithGoogle = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) {
+      return {
+        ok: false,
+        error: "Google sign-in requires Supabase environment variables to be configured.",
+      };
+    }
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}/auth/callback`
+            : undefined,
+      },
+    });
+    if (error) {
+      return { ok: false, error: error.message };
+    }
+    return { ok: true };
+  }, []);
+
+  const logout = useCallback(async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      await supabase.auth.signOut().catch(() => undefined);
+    }
     setUser(null);
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
@@ -1472,6 +1651,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         user,
         login,
         signup,
+        loginWithGoogle,
         logout,
       }}
     >

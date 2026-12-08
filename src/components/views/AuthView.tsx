@@ -14,29 +14,55 @@ interface AuthViewProps {
 
 export function AuthView({ mode }: AuthViewProps) {
   const router = useRouter();
-  const { state, user, login, signup, logout, toggleTheme } = useUntangle();
+  const { state, user, login, signup, loginWithGoogle, logout, toggleTheme } = useUntangle();
 
   const isSignup = mode === "signup";
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
+    setSubmitting(true);
 
-    const result = isSignup
-      ? signup(name, email, password)
-      : login(email, password);
+    try {
+      if (isSignup) {
+        const result = await signup(name, email, password);
+        if (!result.ok) {
+          setError(result.error ?? "Something went wrong. Please try again.");
+          return;
+        }
+        if (result.needsEmailConfirmation) {
+          setNotice("Check your inbox to confirm your email, then come right back.");
+          return;
+        }
+      } else {
+        const result = await login(email, password);
+        if (!result.ok) {
+          setError(result.error ?? "Something went wrong. Please try again.");
+          return;
+        }
+      }
 
-    if (!result.ok) {
-      setError(result.error ?? "Something went wrong. Please try again.");
-      return;
+      router.push("/app");
+    } finally {
+      setSubmitting(false);
     }
+  };
 
-    router.push("/");
+  const handleGoogleSignIn = async () => {
+    setError(null);
+    setNotice(null);
+    const result = await loginWithGoogle();
+    if (!result.ok) {
+      setError(result.error ?? "Google sign-in failed.");
+    }
   };
 
   return (
@@ -44,7 +70,7 @@ export function AuthView({ mode }: AuthViewProps) {
       {/* Top minimal bar */}
       <header className="mx-auto flex w-full max-w-5xl items-center justify-between">
         <Link
-          href="/"
+          href="/app"
           className="btn-tactile inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="size-3.5" />
@@ -97,7 +123,7 @@ export function AuthView({ mode }: AuthViewProps) {
                 </p>
                 <div className="mt-2.5 flex items-center gap-3">
                   <Link
-                    href="/"
+                    href="/app"
                     className="font-medium text-[var(--accent-terracotta)] hover:underline"
                   >
                     Go to Today →
@@ -113,7 +139,23 @@ export function AuthView({ mode }: AuthViewProps) {
               </div>
             )}
 
-            <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+            <div className="mt-6">
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="btn-tactile flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                <span>Continue with Google</span>
+              </button>
+
+              <div className="my-4 flex items-center gap-3">
+                <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+                <span className="text-[11px] text-[var(--text-secondary)]">or with email</span>
+                <div className="h-px flex-1 bg-[var(--border-hairline)]" />
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               {isSignup && (
                 <div>
                   <label
@@ -187,6 +229,15 @@ export function AuthView({ mode }: AuthViewProps) {
                 </div>
               </div>
 
+              {notice && (
+                <p
+                  role="status"
+                  className="rounded-xl border border-[var(--accent-sage)]/30 bg-[var(--accent-sage)]/10 px-3.5 py-2 text-xs text-[var(--accent-sage)]"
+                >
+                  {notice}
+                </p>
+              )}
+
               {error && (
                 <p
                   role="alert"
@@ -198,9 +249,18 @@ export function AuthView({ mode }: AuthViewProps) {
 
               <button
                 type="submit"
-                className="btn-tactile mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
+                disabled={submitting}
+                className="btn-tactile mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60"
               >
-                <span>{isSignup ? "Create account" : "Log in"}</span>
+                <span>
+                  {submitting
+                    ? isSignup
+                      ? "Creating account..."
+                      : "Signing in..."
+                    : isSignup
+                    ? "Create account"
+                    : "Log in"}
+                </span>
                 <ArrowRight className="size-4" />
               </button>
             </form>
