@@ -652,7 +652,7 @@ export function PathView() {
         </div>
 
         {/* Right: Weekly Reset Card */}
-        <LiquidGlass variant="card" className="path-card flex flex-col justify-between p-5 lg:col-span-5">
+        <div className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-5">
           <div>
             <div className="flex items-start justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -702,7 +702,7 @@ export function PathView() {
           >
             Start Weekly Reset
           </button>
-        </LiquidGlass>
+        </div>
       </section>
 
       {/* Weekly Reset Modal */}

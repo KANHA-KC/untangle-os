@@ -6,7 +6,6 @@ import { useGSAP } from "@gsap/react";
 import { Check, Plus, Trash2, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor } from "@/types/untangle";
-import { LiquidGlass } from "@/components/LiquidGlass";
 import { RitualGardenIllustration } from "@/components/Illustrations";
 
 gsap.registerPlugin(useGSAP);
@@ -229,7 +228,7 @@ export function RhythmView() {
       )}
 
       {/* Hero Summary Card */}
-      <LiquidGlass variant="card" className="rhythm-card p-6">
+      <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 space-y-2.5">
             <p className="text-xs font-medium text-[var(--text-secondary)]">
@@ -259,7 +258,7 @@ export function RhythmView() {
             <RitualGardenIllustration ratio={todayRatio} className="h-24 w-36" />
           </div>
         </div>
-      </LiquidGlass>
+      </div>
 
       {/* Daily Rituals Grid */}
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">

@@ -260,15 +260,7 @@ export function LandingPage() {
         <div className="mx-auto max-w-5xl">
           <LiquidGlass
             variant="pill"
-            options={{
-              scale: -85,
-              chroma: 4.5,
-              border: 0.09,
-              blur: 3,
-              saturate: 1.5,
-              fallbackBlur: 18,
-            }}
-            className="flex min-h-[64px] items-center px-6 py-4"
+            className="nav-pill-contrast flex min-h-[64px] items-center px-6 py-4"
           >
             <div className="flex w-full items-center justify-between gap-4">
               <Link
@@ -302,7 +294,7 @@ export function LandingPage() {
                 </Link>
                 <Link
                   href="/app"
-                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-5 py-2 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
+                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-5 py-2 text-sm font-medium text-[var(--nav-cta-text)] hover:opacity-90"
                 >
                   Open Desk
                 </Link>
@@ -353,7 +345,7 @@ export function LandingPage() {
         {/* INTERACTIVE MINIATURE UNTANGLE DESK */}
         <section className="mx-auto max-w-5xl px-4 pb-20 sm:px-6 sm:pb-28">
           <div className="hero-stagger">
-            <LiquidGlass variant="card" className="p-5 sm:p-7">
+            <div className="rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-7">
               {/* Top Bar of Desk */}
               <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
                 <div className="flex items-center gap-4">
@@ -380,9 +372,10 @@ export function LandingPage() {
                   </div>
                 </div>
 
-                {/* Energy Mode Switcher */}
-                <div
-                  className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1"
+                {/* Energy Mode Switcher (Liquid Glass Control Pill) */}
+                <LiquidGlass
+                  variant="pill"
+                  className="inline-flex p-1"
                   role="group"
                   aria-label="Try Energy Mode"
                 >
@@ -411,7 +404,7 @@ export function LandingPage() {
                       </button>
                     );
                   })}
-                </div>
+                </LiquidGlass>
               </div>
 
               {/* Clickable Anchors + Quick Dump + 7-Day Stones */}
@@ -500,7 +493,7 @@ export function LandingPage() {
                   </p>
                 </div>
               </div>
-            </LiquidGlass>
+            </div>
           </div>
         </section>
 

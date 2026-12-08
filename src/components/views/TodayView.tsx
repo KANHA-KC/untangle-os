@@ -22,7 +22,6 @@ import {
   QuietSpaceIllustration,
   RiverStonesGraphic,
 } from "@/components/Illustrations";
-import { LiquidGlass } from "@/components/LiquidGlass";
 import { CustomSelect } from "@/components/CustomSelect";
 
 gsap.registerPlugin(useGSAP);
@@ -183,8 +182,8 @@ export function TodayView() {
     >
       {/* HERO HEADER */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Greeting + Rule of 3 (Liquid Glass Card) */}
-        <LiquidGlass variant="card" className="bento-card p-6 sm:p-7 lg:col-span-8">
+        {/* Greeting + Rule of 3 (Content Surface) */}
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
@@ -318,13 +317,10 @@ export function TodayView() {
               })
             )}
           </div>
-        </LiquidGlass>
+        </div>
 
         {/* 7-Day Stacked-Stone Graphic */}
-        <LiquidGlass
-          variant="card"
-          className="bento-card flex flex-col justify-between p-6 sm:p-7 lg:col-span-4"
-        >
+        <div className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-4">
           <div className="flex items-start justify-between">
             <div>
               <h2 className="text-sm font-semibold">7-Day Stones</h2>
@@ -349,7 +345,7 @@ export function TodayView() {
               View Path →
             </button>
           </div>
-        </LiquidGlass>
+        </div>
       </section>
 
       {/* WEEKLY STRIP */}

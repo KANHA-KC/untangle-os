@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { Download, X } from "lucide-react";
+import { LiquidGlass } from "@/components/LiquidGlass";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -66,38 +67,40 @@ export function PwaInstallBanner() {
   };
 
   return (
-    <div className="fixed bottom-20 right-4 z-40 max-w-xs rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 shadow-sm md:bottom-5">
-      <div className="flex items-start justify-between gap-2">
-        <div className="space-y-1">
-          <p className="text-xs font-semibold text-[var(--text-primary)]">
-            Install Untangle
-          </p>
-          <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
-            {isIosHint
-              ? "Tap Share in Safari, then “Add to Home Screen” for offline access."
-              : "Keep your desk one tap away with offline support."}
-          </p>
+    <div className="fixed bottom-20 right-4 z-40 max-w-xs md:bottom-5">
+      <LiquidGlass variant="panel" className="p-3.5">
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-1">
+            <p className="text-xs font-semibold text-[var(--text-primary)]">
+              Install Untangle
+            </p>
+            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+              {isIosHint
+                ? "Tap Share in Safari, then “Add to Home Screen” for offline access."
+                : "Keep your desk one tap away with offline support."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleDismiss}
+            aria-label="Dismiss install prompt"
+            className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+          >
+            <X className="size-3.5" />
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={handleDismiss}
-          aria-label="Dismiss install prompt"
-          className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-        >
-          <X className="size-3.5" />
-        </button>
-      </div>
 
-      {deferredPrompt && (
-        <button
-          type="button"
-          onClick={handleInstall}
-          className="btn-tactile mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
-        >
-          <Download className="size-3.5" />
-          <span>Install App</span>
-        </button>
-      )}
+        {deferredPrompt && (
+          <button
+            type="button"
+            onClick={handleInstall}
+            className="btn-tactile mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+          >
+            <Download className="size-3.5" />
+            <span>Install App</span>
+          </button>
+        )}
+      </LiquidGlass>
     </div>
   );
 }
