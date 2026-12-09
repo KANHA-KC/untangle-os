@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
+import { CustomDatePicker, formatIsoToDdMmYyyy } from "@/components/CustomDatePicker";
 import {
   PmosCareCheck,
   PmosCravings,
@@ -76,6 +77,7 @@ export function PmosPackCard() {
     logPmosPeriodStart,
     removePmosPeriodStart,
     upsertPmosLog,
+    removePmosLog,
   } = useUntangle();
 
   const todayIso = getTodayIso();
@@ -149,7 +151,7 @@ export function PmosPackCard() {
         logPmosPeriodStart(logDate);
       }
     }
-    setSavedToast(`Saved for ${logDate}`);
+    setSavedToast(`Saved for ${formatIsoToDdMmYyyy(logDate)}`);
     trackEvent("pmos_checkin_saved", { step });
     setTimeout(() => setSavedToast(""), 2400);
   };
@@ -234,29 +236,56 @@ export function PmosPackCard() {
               Polyendocrine Metabolic Ovarian Syndrome
             </span>
           </div>
-          <p className="text-xs text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
             {insights.cycleDay !== null ? (
               <>
-                <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                  Cycle Day {insights.cycleDay}
-                </span>{" "}
-                · {insights.phaseLabel}
+                <span>
+                  <span className="font-semibold text-[var(--text-primary)] tabular-nums">
+                    Cycle Day {insights.cycleDay}
+                  </span>{" "}
+                  · {insights.phaseLabel}
+                </span>
+                {insights.latestStart && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] tabular-nums">
+                    Started {formatIsoToDdMmYyyy(insights.latestStart)}
+                    <button
+                      type="button"
+                      onClick={() => removePmosPeriodStart(insights.latestStart!)}
+                      aria-label={`Remove cycle start ${formatIsoToDdMmYyyy(insights.latestStart)}`}
+                      title="Remove this cycle start date"
+                      className="text-[var(--text-secondary)] hover:text-[var(--accent-terracotta)]"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                )}
               </>
             ) : (
-              "Symptom-first tracking · Log a check-in or period start date anytime."
+              <span>Symptom-first tracking · Log a check-in or period start date anytime.</span>
             )}
-          </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => logPmosPeriodStart(todayIso)}
-            className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1.5 text-xs font-medium text-white"
-          >
-            <Plus className="size-3.5" />
-            <span>Period started today</span>
-          </button>
+          {periodStarts.includes(todayIso) ? (
+            <button
+              type="button"
+              onClick={() => removePmosPeriodStart(todayIso)}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-terracotta)]/40 bg-[var(--accent-terracotta)]/12 px-3.5 py-1.5 text-xs font-medium text-[var(--accent-terracotta)]"
+            >
+              <Check className="size-3.5" />
+              <span>Started today · Remove</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => logPmosPeriodStart(todayIso)}
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1.5 text-xs font-medium text-white"
+            >
+              <Plus className="size-3.5" />
+              <span>Period started today</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowPastPicker((v) => !v)}
@@ -271,13 +300,13 @@ export function PmosPackCard() {
       {showPastPicker && (
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 space-y-3">
           <div className="flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              max={todayIso}
+            <CustomDatePicker
               value={pastStartInput}
-              onChange={(e) => setPastStartInput(e.target.value)}
-              aria-label="Past period start date"
-              className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+              onChange={setPastStartInput}
+              maxDate={todayIso}
+              align="left"
+              placeholder="Pick DD/MM/YYYY"
+              ariaLabel="Past period start date"
             />
             <button
               type="button"
@@ -300,12 +329,12 @@ export function PmosPackCard() {
                   key={d}
                   className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] tabular-nums"
                 >
-                  {d}
+                  {formatIsoToDdMmYyyy(d)}
                   <button
                     type="button"
                     onClick={() => removePmosPeriodStart(d)}
-                    aria-label={`Remove ${d}`}
-                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    aria-label={`Remove ${formatIsoToDdMmYyyy(d)}`}
+                    className="text-[var(--text-secondary)] hover:text-[var(--accent-terracotta)]"
                   >
                     <X className="size-3" />
                   </button>
@@ -325,13 +354,12 @@ export function PmosPackCard() {
                 Log symptoms, energy, or flow—no rigid cycle required.
               </p>
             </div>
-            <input
-              type="date"
-              max={todayIso}
+            <CustomDatePicker
               value={logDate}
-              onChange={(e) => loadDateIntoForm(e.target.value)}
-              aria-label="Check-in date"
-              className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+              onChange={loadDateIntoForm}
+              maxDate={todayIso}
+              align="right"
+              ariaLabel="Check-in date"
             />
           </div>
 
@@ -591,6 +619,45 @@ export function PmosPackCard() {
                     Save check-in
                   </button>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {logs.length > 0 && (
+            <div className="border-t border-[var(--border-hairline)] pt-3">
+              <div className="mb-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                Logged check-ins (click to edit, × to delete)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {[...logs]
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .slice(0, 7)
+                  .map((l) => (
+                    <span
+                      key={l.date}
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] tabular-nums ${
+                        l.date === logDate
+                          ? "border-[var(--text-primary)] bg-[var(--bg-surface)] font-medium"
+                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => loadDateIntoForm(l.date)}
+                        className="hover:text-[var(--text-primary)]"
+                      >
+                        {formatIsoToDdMmYyyy(l.date)} · E{l.energy}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => removePmosLog(l.date)}
+                        aria-label={`Delete check-in for ${formatIsoToDdMmYyyy(l.date)}`}
+                        className="text-[var(--text-secondary)] hover:text-[var(--accent-terracotta)]"
+                      >
+                        <X className="size-3" />
+                      </button>
+                    </span>
+                  ))}
               </div>
             </div>
           )}

@@ -247,6 +247,7 @@ interface UntangleContextValue {
   logPmosPeriodStart: (date: string) => void;
   removePmosPeriodStart: (date: string) => void;
   upsertPmosLog: (log: PmosDailyLog) => void;
+  removePmosLog: (date: string) => void;
   setPmosExperiment: (exp: PmosExperiment | null) => void;
 
   // Onboarding & Fresh Start
@@ -1329,6 +1330,35 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const removePmosLog = useCallback(
+    (date: string) => {
+      setState((prev) => {
+        const target = (prev.packData.pmosLogs ?? []).find((l) => l.date === date);
+        if (target) {
+          pushUndoToast("Check-in removed", () =>
+            setState((curr) => ({
+              ...curr,
+              packData: {
+                ...curr.packData,
+                pmosLogs: [...(curr.packData.pmosLogs ?? []), target].sort((a, b) =>
+                  a.date.localeCompare(b.date)
+                ),
+              },
+            }))
+          );
+        }
+        return {
+          ...prev,
+          packData: {
+            ...prev.packData,
+            pmosLogs: (prev.packData.pmosLogs ?? []).filter((l) => l.date !== date),
+          },
+        };
+      });
+    },
+    [pushUndoToast]
+  );
+
   const setPmosExperiment = useCallback((exp: PmosExperiment | null) => {
     setState((prev) => ({
       ...prev,
@@ -1804,6 +1834,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         logPmosPeriodStart,
         removePmosPeriodStart,
         upsertPmosLog,
+        removePmosLog,
         setPmosExperiment,
         completeOnboarding,
         skipOnboarding,
