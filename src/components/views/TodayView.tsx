@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useRef, useState } from "react";
+import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
@@ -14,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
+import { trackEvent } from "@/lib/analytics";
 import { EnergyMode, TimeBlock } from "@/types/untangle";
 import {
   DeskAtmosphereIllustration,
@@ -21,6 +23,11 @@ import {
   RiverStonesGraphic,
 } from "@/components/Illustrations";
 import { CustomSelect } from "@/components/CustomSelect";
+import {
+  CalmProgressRing,
+  CalmStackedBar,
+  CalmTrendLine,
+} from "@/components/CalmCharts";
 
 gsap.registerPlugin(useGSAP);
 
@@ -43,7 +50,9 @@ export function TodayView() {
   const {
     state,
     user,
+    loginWithGoogle,
     setEnergyMode,
+    toggleFeatureUnlock,
     setSelectedDayIndex,
     toggleTimestamps,
     toggleTaskStatus,
@@ -67,6 +76,8 @@ export function TodayView() {
   const containerRef = useRef<HTMLDivElement>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskBlock, setNewTaskBlock] = useState<TimeBlock>("morning");
+  const [smartCapture, setSmartCapture] = useState("");
+  const [smartRouteBadge, setSmartRouteBadge] = useState<string | null>(null);
   const [newReminder, setNewReminder] = useState("");
   const [quickNote, setQuickNote] = useState("");
   const [noteSavedToast, setNoteSavedToast] = useState(false);
@@ -74,6 +85,11 @@ export function TodayView() {
   const [closureWin, setClosureWin] = useState("");
   const [closureLetGo, setClosureLetGo] = useState("");
   const [editingClosure, setEditingClosure] = useState(false);
+  const [signupPromptDismissed, setSignupPromptDismissed] = useState(() =>
+    typeof window !== "undefined"
+      ? localStorage.getItem("untangle_signup_nudge_dismissed_v1") === "1"
+      : false
+  );
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const isClosedToday = state.dailyClosure?.date === todayIso && !editingClosure;
@@ -141,7 +157,40 @@ export function TodayView() {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
     addTask(newTaskTitle, { isAnchor: anchors.length < 3, timeBlock: newTaskBlock });
+    trackEvent("capture_created", { source: "schedule" });
     setNewTaskTitle("");
+  };
+
+  const handleSmartCapture = (e: React.FormEvent) => {
+    e.preventDefault();
+    const raw = smartCapture.trim();
+    if (!raw) return;
+
+    if (raw.startsWith("!")) {
+      const clean = raw.slice(1).trim();
+      if (!clean) return;
+      addReminder(clean);
+      trackEvent("capture_created", { source: "unified_reminder" });
+      setSmartRouteBadge("Pinned to Reminders");
+    } else if (/\b(\d{1,2}(:\d{2})?\s?(am|pm)|morning|afternoon|evening)\b/i.test(raw)) {
+      const lower = raw.toLowerCase();
+      const block: TimeBlock =
+        lower.includes("pm") || lower.includes("afternoon")
+          ? "afternoon"
+          : lower.includes("evening")
+          ? "evening"
+          : "morning";
+      addTask(raw, { isAnchor: anchors.length < 3, timeBlock: block });
+      trackEvent("capture_created", { source: "unified_schedule" });
+      setSmartRouteBadge(`Added to ${block}`);
+    } else {
+      addDumpNote("Quick capture", raw, "unsorted");
+      trackEvent("capture_created", { source: "unified_dump" });
+      setSmartRouteBadge("Saved to Dump");
+    }
+
+    setSmartCapture("");
+    setTimeout(() => setSmartRouteBadge(null), 2600);
   };
 
   const handleSaveQuickNote = () => {
@@ -210,7 +259,7 @@ export function TodayView() {
               <p className="text-sm text-[var(--text-secondary)]">
                 {selectedDateLabel} ·{" "}
                 {energy === "low"
-                  ? "Low-energy mode — only your 3 anchors matter today"
+                  ? `Low-energy mode — Today's list: ${anchors.length} ${anchors.length === 1 ? "thing" : "things"}. That's enough.`
                   : energy === "high"
                   ? "High-energy mode — full workspace open"
                   : "Steady rhythm"}
@@ -324,6 +373,46 @@ export function TodayView() {
               })
             )}
           </div>
+
+          {/* Post-First-Win Sign-Up Nudge for Guest Users */}
+          {!user && !signupPromptDismissed && state.tasks.some((t) => t.status === "done") && (
+            <div className="animate-panel-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 px-4 py-3 text-xs">
+              <div className="space-y-0.5">
+                <p className="font-semibold text-[var(--text-primary)]">
+                  Nice, first win logged — save your progress across devices?
+                </p>
+                <p className="text-[11px] text-[var(--text-secondary)]">
+                  Your current anchors and notes stay intact when you sign in.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void loginWithGoogle()}
+                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-[11px] font-medium text-[var(--bg-canvas)]"
+                >
+                  Continue with Google
+                </button>
+                <Link
+                  href="/signup"
+                  className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  Use email
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem("untangle_signup_nudge_dismissed_v1", "1");
+                    setSignupPromptDismissed(true);
+                  }}
+                  aria-label="Dismiss save progress prompt"
+                  className="rounded-full p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* 7-Day Stacked-Stone Graphic */}
@@ -342,7 +431,30 @@ export function TodayView() {
 
           <RiverStonesGraphic days={stones} labels={WEEK_DAYS} />
 
-          <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+          <div className="mt-2 border-t border-[var(--border-hairline)] pt-3">
+            <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+              <span>Weekly task trend</span>
+              <span className="tabular-nums">
+                {state.tasks.filter((t) => t.status === "done").length} done
+              </span>
+            </div>
+            <CalmTrendLine
+              data={WEEK_DAYS.map((d, idx) => {
+                const doneCount = state.tasks.filter(
+                  (t) => t.dayIndex === idx && t.status === "done"
+                ).length;
+                return {
+                  label: d[0],
+                  value: doneCount,
+                  detail: `${doneCount} done`,
+                };
+              })}
+              color="var(--accent-sage)"
+              height={54}
+            />
+          </div>
+
+          <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
             <span>Grace days protected · Zero reset</span>
             <button
               type="button"
@@ -388,6 +500,57 @@ export function TodayView() {
         </button>
       </div>
 
+      {/* UNIFIED SMART CAPTURE BAR + GRADUAL TAB REVEAL */}
+      <div className="space-y-2.5">
+        <form
+          onSubmit={handleSmartCapture}
+          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4"
+        >
+          <input
+            type="text"
+            value={smartCapture}
+            onChange={(e) => setSmartCapture(e.target.value)}
+            placeholder="Capture anything… ('4pm dentist' → Schedule, '! renew card' → Reminder, or any thought → Dump)"
+            className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none sm:text-sm"
+          />
+          {smartRouteBadge && (
+            <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--accent-sage)]">
+              {smartRouteBadge}
+            </span>
+          )}
+          <button
+            type="submit"
+            className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+          >
+            Capture
+          </button>
+        </form>
+
+        {(!state.settings.unlockedCalendar || !state.settings.unlockedPacks) && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
+            <span>Ready for more rooms?</span>
+            {!state.settings.unlockedCalendar && (
+              <button
+                type="button"
+                onClick={() => toggleFeatureUnlock("calendar")}
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                + Enable Calendar tab
+              </button>
+            )}
+            {!state.settings.unlockedPacks && (
+              <button
+                type="button"
+                onClick={() => toggleFeatureUnlock("packs")}
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                + Enable Life Packs tab
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* 3-COLUMN BENTO GRID */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* COLUMN 1: Flexible Schedule */}
@@ -399,6 +562,28 @@ export function TodayView() {
                 {dayTasks.filter((t) => t.status === "done").length}/{dayTasks.length} done
               </span>
             </div>
+
+            {dayTasks.length > 0 && (
+              <CalmStackedBar
+                segments={[
+                  {
+                    label: "AM",
+                    value: dayTasks.filter((t) => t.timeBlock === "morning").length,
+                    color: "var(--accent-ochre)",
+                  },
+                  {
+                    label: "PM",
+                    value: dayTasks.filter((t) => t.timeBlock === "afternoon").length,
+                    color: "var(--accent-terracotta)",
+                  },
+                  {
+                    label: "Eve",
+                    value: dayTasks.filter((t) => t.timeBlock === "evening").length,
+                    color: "var(--accent-slate)",
+                  },
+                ]}
+              />
+            )}
 
             {dayTasks.length === 0 && yesterdayTasks.length === 0 && (
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-canvas)]/70 p-3.5">
@@ -573,7 +758,7 @@ export function TodayView() {
               className="btn-tactile flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)]"
             >
               <RotateCw className="size-3.5" />
-              <span>{rolloverToast || "Wrap up today · Roll remaining to tomorrow"}</span>
+              <span>{rolloverToast || "Carry remaining gently into tomorrow"}</span>
             </button>
           </div>
         </section>
@@ -680,9 +865,10 @@ export function TodayView() {
             </div>
           </div>
 
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Money Reality Check</h2>
+          {state.settings.activePacks.includes("money") && (
+            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+              <div className="flex items-center justify-between">
+                <h2 className="text-sm font-semibold">Money Reality Check</h2>
               <button
                 type="button"
                 onClick={() => setActiveTab("packs")}
@@ -696,19 +882,93 @@ export function TodayView() {
                 No weekly cap set yet. Add your budget in Packs when you want to track spending.
               </p>
             ) : (
-              <div className="mt-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
-                <div className="text-xs text-[var(--text-secondary)]">Safe to spend this week</div>
-                <div className="mt-0.5 text-2xl font-semibold tabular-nums">
-                  $
-                  {Math.max(
-                    0,
-                    state.packData.weeklyBudget -
-                      state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
-                  ).toFixed(2)}
+              <div className="mt-3 space-y-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-xs text-[var(--text-secondary)]">
+                      {state.packData.budgetPeriod === "monthly"
+                        ? "Safe to spend this month"
+                        : "Safe to spend this week"}
+                    </div>
+                    <div className="mt-0.5 text-2xl font-semibold tabular-nums">
+                      $
+                      {Math.max(
+                        0,
+                        state.packData.weeklyBudget -
+                          state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
+                      ).toFixed(2)}
+                    </div>
+                  </div>
+                  <CalmProgressRing
+                    value={state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)}
+                    max={Math.max(state.packData.weeklyBudget, 1)}
+                    size={44}
+                    strokeWidth={4}
+                    color="var(--accent-terracotta)"
+                    label={`${Math.min(
+                      100,
+                      Math.round(
+                        (state.packData.expenses.reduce((sum, e) => sum + e.amount, 0) /
+                          Math.max(state.packData.weeklyBudget, 1)) *
+                          100
+                      )
+                    )}%`}
+                  />
                 </div>
+                <CalmStackedBar
+                  totalOverride={state.packData.weeklyBudget}
+                  emptyLabel="No expenses logged this week"
+                  segments={[
+                    {
+                      label: "Food",
+                      value: state.packData.expenses
+                        .filter((e) => e.category === "Food")
+                        .reduce((s, e) => s + e.amount, 0),
+                      color: "var(--accent-terracotta)",
+                      formatted: `$${state.packData.expenses
+                        .filter((e) => e.category === "Food")
+                        .reduce((s, e) => s + e.amount, 0)
+                        .toFixed(0)}`,
+                    },
+                    {
+                      label: "Transit",
+                      value: state.packData.expenses
+                        .filter((e) => e.category === "Transit")
+                        .reduce((s, e) => s + e.amount, 0),
+                      color: "var(--accent-slate)",
+                      formatted: `$${state.packData.expenses
+                        .filter((e) => e.category === "Transit")
+                        .reduce((s, e) => s + e.amount, 0)
+                        .toFixed(0)}`,
+                    },
+                    {
+                      label: "Bills",
+                      value: state.packData.expenses
+                        .filter((e) => e.category === "Bills")
+                        .reduce((s, e) => s + e.amount, 0),
+                      color: "var(--accent-ochre)",
+                      formatted: `$${state.packData.expenses
+                        .filter((e) => e.category === "Bills")
+                        .reduce((s, e) => s + e.amount, 0)
+                        .toFixed(0)}`,
+                    },
+                    {
+                      label: "Fun",
+                      value: state.packData.expenses
+                        .filter((e) => e.category === "Fun")
+                        .reduce((s, e) => s + e.amount, 0),
+                      color: "var(--accent-sage)",
+                      formatted: `$${state.packData.expenses
+                        .filter((e) => e.category === "Fun")
+                        .reduce((s, e) => s + e.amount, 0)
+                        .toFixed(0)}`,
+                    },
+                  ]}
+                />
               </div>
             )}
-          </div>
+            </div>
+          )}
         </section>
 
         {/* COLUMN 3: Coming Up, Habits & Quick Note */}
@@ -787,6 +1047,30 @@ export function TodayView() {
                 })
               )}
             </div>
+            {state.habits.length > 0 && (
+              <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
+                <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                  <span>7-day habit trend</span>
+                  <span className="tabular-nums">
+                    {state.habits.reduce((s, h) => s + h.weeklyLog.filter(Boolean).length, 0)}/
+                    {state.habits.length * 7}
+                  </span>
+                </div>
+                <CalmTrendLine
+                  data={WEEK_DAYS.map((d, idx) => {
+                    const count = state.habits.filter((h) => h.weeklyLog[idx]).length;
+                    return {
+                      label: d[0],
+                      value: count,
+                      detail: `${count}/${state.habits.length}`,
+                    };
+                  })}
+                  maxValue={Math.max(state.habits.length, 1)}
+                  color="var(--accent-sage)"
+                  height={54}
+                />
+              </div>
+            )}
           </div>
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
@@ -870,10 +1154,11 @@ export function TodayView() {
             </div>
           </div>
 
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <MoonStar className="size-4 text-[var(--accent-ochre)]" />
+          {(hour >= 17 || isClosedToday) && (
+            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MoonStar className="size-4 text-[var(--accent-ochre)]" />
                 <h2 className="text-sm font-semibold">End-of-Day Closure</h2>
               </div>
               {isClosedToday && (
@@ -939,7 +1224,8 @@ export function TodayView() {
                 </div>
               </form>
             )}
-          </div>
+            </div>
+          )}
         </section>
       </div>
     </div>

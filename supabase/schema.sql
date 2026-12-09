@@ -61,3 +61,21 @@ create policy "Anyone can read waitlist referral_code"
   on public.waitlist
   for select
   using (true);
+
+-- 3. Product Funnel & Engagement Analytics Events
+create table if not exists public.analytics_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete set null,
+  event_name text not null,
+  properties jsonb not null default '{}'::jsonb,
+  path text not null default '/',
+  created_at timestamptz not null default now()
+);
+
+alter table public.analytics_events enable row level security;
+
+drop policy if exists "Anyone can insert analytics event" on public.analytics_events;
+create policy "Anyone can insert analytics event"
+  on public.analytics_events
+  for insert
+  with check (true);

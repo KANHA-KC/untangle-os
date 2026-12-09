@@ -1,6 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { parseIcsEvents } from "@/lib/icsParser";
 
+function isBlockedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    host === "::1" ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    return true;
+  }
+  if (/^(127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return true;
+  const match172 = host.match(/^172\.(\d+)\./);
+  if (match172 && Number(match172[1]) >= 16 && Number(match172[1]) <= 31) return true;
+  if (/^(fc|fd|fe80:)/i.test(host)) return true;
+  return false;
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
@@ -37,9 +55,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (isBlockedHost(parsedUrl.hostname)) {
+      return NextResponse.json(
+        { error: "Private or local network calendar URLs are not allowed." },
+        { status: 400 }
+      );
+    }
+
     const res = await fetch(parsedUrl.toString(), {
       headers: { Accept: "text/calendar, text/plain, */*" },
       cache: "no-store",
+      signal: AbortSignal.timeout(8000),
     });
 
     if (!res.ok) {

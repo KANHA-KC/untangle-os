@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import {
+  Activity,
   BookOpen,
   Check,
   Download,
@@ -19,6 +20,13 @@ import {
 import { useUntangle } from "@/context/UntangleContext";
 import { CustomPack, CustomPackBlock, PackId, TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
+import { PmosPackCard } from "@/components/packs/PmosPackCard";
+import {
+  CalmBarChart,
+  CalmProgressRing,
+  CalmStackedBar,
+  CalmTrendLine,
+} from "@/components/CalmCharts";
 
 const COLOR_DOT: Record<TrackColor, string> = {
   terracotta: "bg-[var(--accent-terracotta)]",
@@ -38,6 +46,7 @@ export function PacksView() {
     toggleCustomPack,
     deleteCustomPack,
     updateCustomPackBlock,
+    setMoneyCap,
     addExpense,
     deleteExpense,
     addStudyAssignment,
@@ -71,10 +80,16 @@ export function PacksView() {
   const [assignSubject, setAssignSubject] = useState("");
   const [assignDays, setAssignDays] = useState("3");
 
-  // Money form
+  // Money form & cap editor
   const [expLabel, setExpLabel] = useState("");
   const [expAmount, setExpAmount] = useState("");
   const [expCategory, setExpCategory] = useState<"Food" | "Transit" | "Bills" | "Fun">("Food");
+  const budgetPeriod = state.packData.budgetPeriod ?? "weekly";
+  const [showCapEditor, setShowCapEditor] = useState(false);
+  const [capDraft, setCapDraft] = useState(
+    state.packData.weeklyBudget > 0 ? String(state.packData.weeklyBudget) : ""
+  );
+  const [periodDraft, setPeriodDraft] = useState<"weekly" | "monthly">(budgetPeriod);
 
   useEffect(() => {
     if (!timerRunning) return;
@@ -114,6 +129,12 @@ export function PacksView() {
       title: "Self-Care & Cycling",
       desc: "7-day rotation for routines",
       icon: <Heart className="size-4 text-[var(--accent-ochre)]" />,
+    },
+    {
+      id: "pmos",
+      title: "PMOS & Cycle Companion",
+      desc: "Period, metabolic signals & trendlines",
+      icon: <Activity className="size-4 text-[var(--accent-terracotta)]" />,
     },
   ];
 
@@ -430,39 +451,90 @@ export function PacksView() {
           );
         })}
 
-        {customPacks.map((cp) => (
-          <button
-            key={cp.id}
-            type="button"
-            onClick={() => toggleCustomPack(cp.id)}
-            className={`btn-tactile flex items-start justify-between rounded-2xl border p-4 text-left ${
-              cp.enabled
-                ? "border-[var(--text-primary)] bg-[var(--bg-surface)]"
-                : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] opacity-70"
-            }`}
-          >
-            <div className="min-w-0 space-y-1 pr-2">
-              <div className="flex items-center gap-2">
-                <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[cp.color]}`} />
-                <span className="truncate text-sm font-semibold">{cp.title}</span>
-              </div>
-              <p className="truncate text-xs text-[var(--text-secondary)]">{cp.description}</p>
-            </div>
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+        {customPacks.map((cp) => {
+          const isConfirming = confirmDeletePackId === cp.id;
+          return (
+            <div
+              key={cp.id}
+              className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 transition-colors ${
                 cp.enabled
-                  ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                  ? "border-[var(--text-primary)] bg-[var(--bg-surface)]"
+                  : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] opacity-75"
               }`}
             >
-              {cp.enabled ? "On" : "Off"}
-            </span>
-          </button>
-        ))}
+              <div className="flex items-start justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleCustomPack(cp.id)}
+                  className="min-w-0 flex-1 space-y-1 text-left"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[cp.color]}`} />
+                    <span className="truncate text-sm font-semibold">{cp.title}</span>
+                  </div>
+                  <p className="truncate text-xs text-[var(--text-secondary)]">
+                    {cp.description || "Custom pack"}
+                  </p>
+                </button>
+
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => toggleCustomPack(cp.id)}
+                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      cp.enabled
+                        ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                        : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {cp.enabled ? "On" : "Off"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeletePackId(isConfirming ? null : cp.id)}
+                    aria-label={`Remove ${cp.title}`}
+                    title={`Remove ${cp.title}`}
+                    className="btn-tactile flex size-6 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+                  >
+                    <Trash2 className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              {isConfirming && (
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5 text-[11px]">
+                  <span className="truncate font-medium text-[var(--accent-terracotta)]">
+                    Remove pack?
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        deleteCustomPack(cp.id);
+                        setConfirmDeletePackId(null);
+                      }}
+                      className="rounded-full bg-[var(--accent-terracotta)] px-2.5 py-0.5 font-medium text-white"
+                    >
+                      Delete
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeletePackId(null)}
+                      className="rounded-full px-2 py-0.5 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
       {/* Active Pack Modules */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {state.settings.activePacks.includes("pmos") && <PmosPackCard />}
         {state.settings.activePacks.includes("study") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
@@ -498,6 +570,30 @@ export function PacksView() {
             </div>
 
             <div className="space-y-2">
+              {state.packData.studyAssignments.length > 0 && (
+                <div className="rounded-2xl bg-[var(--bg-canvas)] p-3.5">
+                  <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                    <span>Days until due</span>
+                    <span className="tabular-nums">
+                      {state.packData.studyAssignments.length} active
+                    </span>
+                  </div>
+                  <CalmBarChart
+                    data={state.packData.studyAssignments.slice(0, 5).map((a) => ({
+                      label: a.subject || a.title.slice(0, 8),
+                      value: a.dueInDays,
+                      max: Math.max(14, ...state.packData.studyAssignments.map((x) => x.dueInDays)),
+                      color:
+                        a.dueInDays <= 2
+                          ? "var(--accent-terracotta)"
+                          : "var(--accent-slate)",
+                      hint: `${a.title}: due in ${a.dueInDays}d`,
+                    }))}
+                    height={64}
+                  />
+                </div>
+              )}
+
               <div className="text-xs font-medium text-[var(--text-secondary)]">
                 Upcoming Deadlines
               </div>
@@ -572,18 +668,209 @@ export function PacksView() {
 
         {state.settings.activePacks.includes("money") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Money Reality Check</h2>
-              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                Weekly cap: ${state.packData.weeklyBudget}
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setPeriodDraft(budgetPeriod);
+                  setCapDraft(
+                    state.packData.weeklyBudget > 0 ? String(state.packData.weeklyBudget) : ""
+                  );
+                  setShowCapEditor((s) => !s);
+                }}
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
+              >
+                {state.packData.weeklyBudget > 0
+                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} cap: $${state.packData.weeklyBudget} · Edit`
+                  : "Set weekly / monthly cap"}
+              </button>
             </div>
 
-            <div className="rounded-2xl bg-[var(--bg-canvas)] p-4">
-              <div className="text-xs text-[var(--text-secondary)]">Safe to Spend This Week</div>
-              <div className="mt-0.5 text-3xl font-semibold tabular-nums">
-                ${safeToSpend.toFixed(2)}
+            {showCapEditor && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const parsed = parseFloat(capDraft);
+                  if (Number.isNaN(parsed) || parsed < 0) return;
+                  setMoneyCap(parsed, periodDraft);
+                  setShowCapEditor(false);
+                }}
+                className="animate-panel-in space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-primary)]">
+                    Set spending cap
+                  </span>
+                  <div
+                    className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                    role="group"
+                    aria-label="Cap period"
+                  >
+                    {(["weekly", "monthly"] as const).map((p) => (
+                      <button
+                        key={p}
+                        type="button"
+                        aria-pressed={periodDraft === p}
+                        onClick={() => setPeriodDraft(p)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-colors ${
+                          periodDraft === p
+                            ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative min-w-0 flex-1">
+                    <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-[var(--text-secondary)]">
+                      $
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      step="1"
+                      autoFocus
+                      value={capDraft}
+                      onChange={(e) => setCapDraft(e.target.value)}
+                      placeholder={periodDraft === "monthly" ? "400" : "120"}
+                      aria-label="Spending cap amount"
+                      className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-6 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowCapEditor(false)}
+                    className="rounded-full px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+                  >
+                    Save cap
+                  </button>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-[var(--text-secondary)]">Quick pick:</span>
+                  {(periodDraft === "monthly" ? [200, 400, 800, 1500] : [50, 100, 250, 500]).map(
+                    (amt) => (
+                      <button
+                        key={amt}
+                        type="button"
+                        onClick={() => setCapDraft(String(amt))}
+                        className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
+                      >
+                        ${amt}
+                      </button>
+                    )
+                  )}
+                </div>
+              </form>
+            )}
+
+            <div className="space-y-3 rounded-2xl bg-[var(--bg-canvas)] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-xs text-[var(--text-secondary)]">
+                    {budgetPeriod === "monthly"
+                      ? "Safe to Spend This Month"
+                      : "Safe to Spend This Week"}
+                  </div>
+                  <div className="mt-0.5 text-3xl font-semibold tabular-nums">
+                    ${safeToSpend.toFixed(2)}
+                  </div>
+                </div>
+                <CalmProgressRing
+                  value={totalSpent}
+                  max={Math.max(state.packData.weeklyBudget, 1)}
+                  size={48}
+                  strokeWidth={4.5}
+                  color="var(--accent-terracotta)"
+                  label={`${Math.min(
+                    100,
+                    Math.round((totalSpent / Math.max(state.packData.weeklyBudget, 1)) * 100)
+                  )}%`}
+                />
               </div>
+
+              <CalmStackedBar
+                totalOverride={state.packData.weeklyBudget}
+                emptyLabel="Log an expense below to see category breakdown"
+                segments={[
+                  {
+                    label: "Food",
+                    value: state.packData.expenses
+                      .filter((e) => e.category === "Food")
+                      .reduce((s, e) => s + e.amount, 0),
+                    color: "var(--accent-terracotta)",
+                    formatted: `$${state.packData.expenses
+                      .filter((e) => e.category === "Food")
+                      .reduce((s, e) => s + e.amount, 0)
+                      .toFixed(2)}`,
+                  },
+                  {
+                    label: "Transit",
+                    value: state.packData.expenses
+                      .filter((e) => e.category === "Transit")
+                      .reduce((s, e) => s + e.amount, 0),
+                    color: "var(--accent-slate)",
+                    formatted: `$${state.packData.expenses
+                      .filter((e) => e.category === "Transit")
+                      .reduce((s, e) => s + e.amount, 0)
+                      .toFixed(2)}`,
+                  },
+                  {
+                    label: "Bills",
+                    value: state.packData.expenses
+                      .filter((e) => e.category === "Bills")
+                      .reduce((s, e) => s + e.amount, 0),
+                    color: "var(--accent-ochre)",
+                    formatted: `$${state.packData.expenses
+                      .filter((e) => e.category === "Bills")
+                      .reduce((s, e) => s + e.amount, 0)
+                      .toFixed(2)}`,
+                  },
+                  {
+                    label: "Fun",
+                    value: state.packData.expenses
+                      .filter((e) => e.category === "Fun")
+                      .reduce((s, e) => s + e.amount, 0),
+                    color: "var(--accent-sage)",
+                    formatted: `$${state.packData.expenses
+                      .filter((e) => e.category === "Fun")
+                      .reduce((s, e) => s + e.amount, 0)
+                      .toFixed(2)}`,
+                  },
+                ]}
+              />
+
+              {state.packData.expenses.length > 1 && (
+                <div className="border-t border-[var(--border-hairline)] pt-2.5">
+                  <div className="mb-1 text-[11px] text-[var(--text-secondary)]">
+                    Recent spend trend
+                  </div>
+                  <CalmTrendLine
+                    data={state.packData.expenses
+                      .slice(0, 7)
+                      .reverse()
+                      .map((ex) => ({
+                        label: ex.label.slice(0, 6),
+                        value: ex.amount,
+                        detail: `${ex.label}: $${ex.amount.toFixed(2)}`,
+                      }))}
+                    color="var(--accent-terracotta)"
+                    height={56}
+                    unit="$"
+                  />
+                </div>
+              )}
             </div>
 
             <form onSubmit={handleAddExpense} className="flex flex-wrap gap-2">

@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { ThreadLoader } from "@/components/ThreadLoader";
 import { LiquidGlass } from "@/components/LiquidGlass";
@@ -12,13 +12,19 @@ import { UntangleLogo } from "@/components/UntangleLogo";
 
 gsap.registerPlugin(useGSAP);
 
+const EXAMPLE_CHIPS = [
+  "Pay rent",
+  "Email professor",
+  "20m walk",
+  "Finish reading",
+  "Prep slides",
+];
+
 export function OnboardingFlow() {
-  const { state, completeOnboarding, skipOnboarding } = useUntangle();
-  const [step, setStep] = useState<1 | "loading" | 2 | 3>(1);
-  const [name, setName] = useState(state.settings.name || "");
+  const { state, user, completeOnboarding, skipOnboarding } = useUntangle();
+  const [step, setStep] = useState<1 | "loading" | 2>(1);
+  const [name, setName] = useState(state.settings.name || user?.name || "");
   const [dumpText, setDumpText] = useState("");
-  const [selectedTracks, setSelectedTracks] = useState<string[]>([]);
-  const [customTrack, setCustomTrack] = useState("");
   const [selectedAnchors, setSelectedAnchors] = useState<string[]>([]);
 
   const cardRef = useRef<HTMLDivElement>(null);
@@ -42,30 +48,26 @@ export function OnboardingFlow() {
     .map((l) => l.trim())
     .filter(Boolean);
 
+  const toggleExampleChip = (chip: string) => {
+    const exists = dumpLines.some((l) => l.toLowerCase() === chip.toLowerCase());
+    if (exists) {
+      setDumpText(
+        dumpLines.filter((l) => l.toLowerCase() !== chip.toLowerCase()).join("\n")
+      );
+    } else {
+      setDumpText((prev) => (prev.trim() ? `${prev.trim()}\n${chip}` : chip));
+    }
+  };
+
   const handleStep1Continue = () => {
     setStep("loading");
     setTimeout(() => {
-      if (selectedAnchors.length === 0) {
-        setSelectedAnchors(dumpLines.slice(0, 3));
+      // Pre-select 1 clear anchor so the user has zero decision paralysis
+      if (dumpLines.length > 0 && selectedAnchors.length === 0) {
+        setSelectedAnchors([dumpLines[0]]);
       }
       setStep(2);
-    }, 2800);
-  };
-
-  const toggleTrack = (title: string) => {
-    setSelectedTracks((prev) => {
-      if (prev.includes(title)) return prev.filter((t) => t !== title);
-      if (prev.length >= 3) return prev;
-      return [...prev, title];
-    });
-  };
-
-  const addCustomTrack = (e: React.FormEvent) => {
-    e.preventDefault();
-    const clean = customTrack.trim();
-    if (!clean || selectedTracks.length >= 3 || selectedTracks.includes(clean)) return;
-    setSelectedTracks((prev) => [...prev, clean]);
-    setCustomTrack("");
+    }, 1800);
   };
 
   const toggleAnchor = (line: string) => {
@@ -78,7 +80,7 @@ export function OnboardingFlow() {
 
   const handleFinish = () => {
     const leftover = dumpLines.filter((l) => !selectedAnchors.includes(l));
-    completeOnboarding(name, selectedTracks, selectedAnchors, leftover);
+    completeOnboarding(name, [], selectedAnchors, leftover);
   };
 
   return (
@@ -89,9 +91,9 @@ export function OnboardingFlow() {
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
               <UntangleLogo size="sm" showWordmark={false} badge={false} />
-              <span>3-Minute Untangle</span>
+              <span>Quick Untangle</span>
               {step !== "loading" && (
-                <span className="tabular-nums">· Step {step} of 3</span>
+                <span className="tabular-nums">· Step {step} of 2</span>
               )}
             </div>
             <button
@@ -99,7 +101,7 @@ export function OnboardingFlow() {
               onClick={skipOnboarding}
               className="text-xs text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
             >
-              Skip to sample workspace
+              Skip to workspace
             </button>
           </div>
 
@@ -108,40 +110,77 @@ export function OnboardingFlow() {
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
                   <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
-                    Let’s clear your desk first.
+                    Let&apos;s clear your desk first.
                   </h1>
                   <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                    Write down everything currently weighing on your mind—school, work, errands, random ideas. One thought per line.
+                    Tap a few quick ideas or type whatever is on your mind—one line each.
                   </p>
                 </div>
                 <DeskAtmosphereIllustration className="hidden h-16 w-24 shrink-0 sm:block" />
               </div>
 
+              {!user?.name && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="onb-name"
+                    className="text-xs font-medium text-[var(--text-secondary)]"
+                  >
+                    Your name (optional)
+                  </label>
+                  <input
+                    id="onb-name"
+                    type="text"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                    placeholder="Alex"
+                  />
+                </div>
+              )}
+
+              {/* Tappable example chips — start without typing */}
               <div className="space-y-1.5">
-                <label htmlFor="onb-name" className="text-xs font-medium text-[var(--text-secondary)]">
-                  Your name
-                </label>
-                <input
-                  id="onb-name"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                  placeholder="Your name"
-                />
+                <span className="text-xs font-medium text-[var(--text-secondary)]">
+                  Tap to add examples
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {EXAMPLE_CHIPS.map((chip) => {
+                    const active = dumpLines.some(
+                      (l) => l.toLowerCase() === chip.toLowerCase()
+                    );
+                    return (
+                      <button
+                        key={chip}
+                        type="button"
+                        onClick={() => toggleExampleChip(chip)}
+                        className={`btn-tactile inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                          active
+                            ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        }`}
+                      >
+                        <Plus className="size-3" />
+                        <span>{chip}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               <div className="space-y-1.5">
-                <label htmlFor="onb-dump" className="text-xs font-medium text-[var(--text-secondary)]">
+                <label
+                  htmlFor="onb-dump"
+                  className="text-xs font-medium text-[var(--text-secondary)]"
+                >
                   Brain dump (one per line)
                 </label>
                 <textarea
                   id="onb-dump"
-                  rows={5}
+                  rows={4}
                   value={dumpText}
                   onChange={(e) => setDumpText(e.target.value)}
                   className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 p-4 text-sm leading-relaxed focus:border-[var(--text-primary)] focus:outline-none"
-                  placeholder="Write anything on your mind..."
+                  placeholder="Write anything weighing on you..."
                 />
               </div>
 
@@ -159,8 +198,8 @@ export function OnboardingFlow() {
           )}
 
           {step === "loading" && (
-            <div className="onb-step flex min-h-[280px] flex-col items-center justify-center">
-              <ThreadLoader />
+            <div className="onb-step flex min-h-[260px] flex-col items-center justify-center">
+              <ThreadLoader message="Untangling your thoughts..." />
             </div>
           )}
 
@@ -168,120 +207,46 @@ export function OnboardingFlow() {
             <div className="onb-step space-y-6">
               <div className="space-y-2">
                 <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
-                  Pick up to 3 active life tracks.
+                  Pick your one thing for today.
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Keeping your lanes capped at 3 protects your focus. Everything else safely waits in your Parking Lot.
+                  Start with 1 clear anchor (or up to 3). Everything else goes safely to your Dump.
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2">
-                {[
-                  "Design Portfolio",
-                  "Fall Semester Studio",
-                  "Steady Movement",
-                  "Money & Bills",
-                  "Side Project",
-                  "Rest & Reading",
-                ].map((preset) => {
-                  const active = selectedTracks.includes(preset);
-                  return (
-                    <button
-                      key={preset}
-                      type="button"
-                      onClick={() => toggleTrack(preset)}
-                      className={`btn-tactile inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm ${
-                        active
-                          ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                      }`}
-                    >
-                      {active && <Check className="size-3.5" />}
-                      <span>{preset}</span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <form onSubmit={addCustomTrack} className="flex gap-2">
-                <input
-                  type="text"
-                  value={customTrack}
-                  onChange={(e) => setCustomTrack(e.target.value)}
-                  placeholder="Or add a custom track..."
-                  className="flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-4 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={selectedTracks.length >= 3}
-                  className="btn-tactile rounded-full border border-[var(--border-hairline)] px-4 py-2 text-sm font-medium disabled:opacity-40"
-                >
-                  Add
-                </button>
-              </form>
-
-              <p className="text-xs text-[var(--text-secondary)] tabular-nums">
-                {selectedTracks.length} / 3 tracks selected
-              </p>
+              {dumpLines.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 text-xs text-[var(--text-secondary)]">
+                  Your desk is completely open. You can add your first anchor right on Today.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {dumpLines.map((line, i) => {
+                    const chosen = selectedAnchors.includes(line);
+                    return (
+                      <button
+                        key={`${line}-${i}`}
+                        type="button"
+                        onClick={() => toggleAnchor(line)}
+                        className={`btn-tactile flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-left text-sm ${
+                          chosen
+                            ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)]/12 font-medium"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:bg-[var(--bg-subtle)]"
+                        }`}
+                      >
+                        <span className="truncate pr-3">{line}</span>
+                        <span className="shrink-0 text-xs text-[var(--text-secondary)]">
+                          {chosen ? "Today's Anchor" : "Save to Dump"}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
 
               <div className="flex items-center justify-between pt-2">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                  Back
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setStep(3)}
-                  className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--bg-canvas)]"
-                >
-                  <span>Choose 3 anchors</span>
-                  <ArrowRight className="size-4" />
-                </button>
-              </div>
-            </div>
-          )}
-
-          {step === 3 && (
-            <div className="onb-step space-y-6">
-              <div className="space-y-2">
-                <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
-                  Set today’s 3 anchors.
-                </h1>
-                <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Pick 3 small, realistic actions that would make today feel enough.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                {dumpLines.map((line, i) => {
-                  const chosen = selectedAnchors.includes(line);
-                  return (
-                    <button
-                      key={`${line}-${i}`}
-                      type="button"
-                      onClick={() => toggleAnchor(line)}
-                      className={`btn-tactile flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-left text-sm ${
-                        chosen
-                          ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)]/12 font-medium"
-                          : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:bg-[var(--bg-subtle)]"
-                      }`}
-                    >
-                      <span className="truncate pr-3">{line}</span>
-                      <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-                        {chosen ? "Anchor" : "Park"}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center justify-between pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStep(2)}
                   className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   Back

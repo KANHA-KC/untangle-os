@@ -3,7 +3,46 @@ export type EnergyMode = "low" | "mid" | "high";
 export type NavTab = "today" | "rhythm" | "path" | "dump" | "calendar" | "packs";
 export type TimeBlock = "morning" | "afternoon" | "evening";
 export type TrackColor = "terracotta" | "sage" | "ochre" | "slate";
-export type PackId = "study" | "money" | "meals" | "cycling";
+export type PackId = "study" | "money" | "meals" | "cycling" | "pmos";
+
+export type PmosFlow = "none" | "spotting" | "light" | "medium" | "heavy";
+export type PmosCravings = "none" | "mild" | "strong";
+export type PmosMoodTag =
+  | "calm"
+  | "overwhelmed"
+  | "anxious"
+  | "irritable"
+  | "foggy"
+  | "rested";
+export type PmosSymptom =
+  | "bloating"
+  | "cramps"
+  | "acne"
+  | "hair_shedding"
+  | "fatigue"
+  | "headache";
+export type PmosCareCheck =
+  | "protein_breakfast"
+  | "post_meal_walk"
+  | "meds_supplements"
+  | "hydrated";
+
+export interface PmosDailyLog {
+  date: string; // YYYY-MM-DD
+  flow: PmosFlow;
+  energy: 1 | 2 | 3 | 4 | 5;
+  cravings: PmosCravings;
+  moodTags: PmosMoodTag[];
+  symptoms: PmosSymptom[];
+  careChecks: PmosCareCheck[];
+  note?: string;
+}
+
+export interface PmosExperiment {
+  title: string;
+  startDate: string; // YYYY-MM-DD
+  targetWeeks: number;
+}
 
 export interface AuthUser {
   id: string;
@@ -163,9 +202,13 @@ export interface UntangleState {
   customPacks?: CustomPack[];
   packData: {
     weeklyBudget: number;
+    budgetPeriod?: "weekly" | "monthly";
     expenses: ExpenseEntry[];
     studyAssignments: { id: string; title: string; dueInDays: number; subject: string }[];
     mealsByDay: Record<string, string>;
     cycleRoutines: CycleDay[];
+    pmosPeriodStarts?: string[];
+    pmosLogs?: PmosDailyLog[];
+    pmosExperiment?: PmosExperiment | null;
   };
 }

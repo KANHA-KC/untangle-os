@@ -7,6 +7,7 @@ import { Check, Plus, Trash2, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor } from "@/types/untangle";
 import { RitualGardenIllustration } from "@/components/Illustrations";
+import { CalmBarChart, CalmTrendLine } from "@/components/CalmCharts";
 
 gsap.registerPlugin(useGSAP);
 
@@ -259,6 +260,73 @@ export function RhythmView() {
           </div>
         </div>
       </div>
+
+      {/* Weekly Ritual Trendline & Daily Check-ins */}
+      {habits.length > 0 && (
+        <section className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold">7-Day Ritual Trend</h3>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Daily completion rate across the week
+                </p>
+              </div>
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-sage)] tabular-nums">
+                {weeklyPossibleTotal > 0
+                  ? Math.round((weeklyDoneTotal / weeklyPossibleTotal) * 100)
+                  : 0}
+                % avg
+              </span>
+            </div>
+            <CalmTrendLine
+              data={DAY_NAMES.map((name, idx) => {
+                const count = habits.filter((h) => h.weeklyLog[idx]).length;
+                const pct = totalCount > 0 ? Math.round((count / totalCount) * 100) : 0;
+                return {
+                  label: name,
+                  value: pct,
+                  detail: `${count}/${totalCount} (${pct}%)`,
+                };
+              })}
+              maxValue={100}
+              unit="%"
+              color="var(--accent-sage)"
+              height={88}
+            />
+          </div>
+
+          <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+            <div className="mb-3 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-semibold">Daily Check-Ins</h3>
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Rituals completed per day
+                </p>
+              </div>
+              <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                {weeklyDoneTotal} total
+              </span>
+            </div>
+            <CalmBarChart
+              data={DAY_NAMES.map((name, idx) => {
+                const count = habits.filter((h) => h.weeklyLog[idx]).length;
+                return {
+                  label: name,
+                  value: count,
+                  max: Math.max(totalCount, 1),
+                  color:
+                    idx === selectedDayIndex
+                      ? "var(--accent-terracotta)"
+                      : "var(--accent-sage)",
+                  hint: `${name}: ${count} of ${totalCount}`,
+                };
+              })}
+              height={88}
+            />
+          </div>
+        </section>
+      )}
 
       {/* Daily Rituals Grid */}
       <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">

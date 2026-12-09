@@ -1,29 +1,132 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
-import { CalendarSync, CheckCircle2, Download, Plus, RefreshCw, Upload, X } from "lucide-react";
+import React, { useEffect, useMemo, useState } from "react";
+import {
+  CalendarSync,
+  Check,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Download,
+  Plus,
+  RefreshCw,
+  Sparkles,
+  Upload,
+  X,
+} from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { TrackColor } from "@/types/untangle";
+import { TimeBlock, TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
 import { LiquidGlass } from "@/components/LiquidGlass";
+import { CalmBarChart } from "@/components/CalmCharts";
 import { parseIcsEvents } from "@/lib/icsParser";
 
-const PILL_STYLES: Record<TrackColor, string> = {
-  terracotta: "bg-[var(--accent-terracotta)]/15 text-[var(--accent-terracotta)]",
-  sage: "bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]",
-  ochre: "bg-[var(--accent-ochre)]/20 text-[var(--text-primary)]",
-  slate: "bg-[var(--accent-slate)]/15 text-[var(--accent-slate)]",
+type CalendarViewMode = "month" | "week" | "day";
+
+const WEEKDAYS_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+const WEEKDAYS_FULL = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
+] as const;
+
+const TRACK_LABELS: Record<TrackColor, string> = {
+  terracotta: "Priority",
+  sage: "Growth",
+  ochre: "Focus",
+  slate: "Life",
 };
+
+const TRACK_DOTS: Record<TrackColor, string> = {
+  terracotta: "bg-[var(--accent-terracotta)]",
+  sage: "bg-[var(--accent-sage)]",
+  ochre: "bg-[var(--accent-ochre)]",
+  slate: "bg-[var(--accent-slate)]",
+};
+
+const PILL_STYLES: Record<TrackColor, string> = {
+  terracotta:
+    "bg-[var(--accent-terracotta)]/12 text-[var(--accent-terracotta)] border-[var(--accent-terracotta)]/25",
+  sage: "bg-[var(--accent-sage)]/12 text-[var(--accent-sage)] border-[var(--accent-sage)]/25",
+  ochre: "bg-[var(--accent-ochre)]/16 text-[var(--text-primary)] border-[var(--accent-ochre)]/30",
+  slate: "bg-[var(--accent-slate)]/12 text-[var(--accent-slate)] border-[var(--accent-slate)]/25",
+};
+
+const TIME_BLOCKS: { id: TimeBlock; label: string; range: string }[] = [
+  { id: "morning", label: "Morning", range: "08:00 – 12:00" },
+  { id: "afternoon", label: "Afternoon", range: "12:00 – 17:00" },
+  { id: "evening", label: "Evening", range: "17:00 – 21:00" },
+];
 
 const FEED_URL_STORAGE_KEY = "untangle_calendar_feed_url";
 
+function getWeekdayIndex(dayOfMonth: number): number {
+  // Dec 1, 2026 is Tuesday (index 1 when Mon = 0)
+  return dayOfMonth % 7;
+}
+
 export function CalendarView() {
-  const { state, addCalendarEvent, deleteCalendarEvent } = useUntangle();
+  const { state, addCalendarEvent, deleteCalendarEvent, toggleTaskStatus } = useUntangle();
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
+  const [colorFilter, setColorFilter] = useState<"all" | TrackColor>("all");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isSyncOpen, setIsSyncOpen] = useState(false);
   const [title, setTitle] = useState("");
-  const [day, setDay] = useState(12);
+  const [inlineTitle, setInlineTitle] = useState("");
+  const [inlineColor, setInlineColor] = useState<TrackColor>("terracotta");
+  const todayDate = (() => {
+    const now = new Date();
+    return now.getFullYear() === 2026 && now.getMonth() === 11 ? now.getDate() : 9;
+  })();
+  const [day, setDay] = useState(todayDate);
   const [color, setColor] = useState<TrackColor>("terracotta");
+
+  const filteredEvents = useMemo(() => {
+    if (colorFilter === "all") return state.calendarEvents;
+    return state.calendarEvents.filter((e) => e.color === colorFilter);
+  }, [state.calendarEvents, colorFilter]);
+
+  const weeklyDensityData = useMemo(() => {
+    const ranges = [
+      { label: "W1", min: 1, max: 6 },
+      { label: "W2", min: 7, max: 13 },
+      { label: "W3", min: 14, max: 20 },
+      { label: "W4", min: 21, max: 27 },
+      { label: "W5", min: 28, max: 31 },
+    ];
+    return ranges.map((r) => ({
+      label: r.label,
+      value: filteredEvents.filter((e) => e.dayOfMonth >= r.min && e.dayOfMonth <= r.max).length,
+      accent: "var(--accent-terracotta)",
+    }));
+  }, [filteredEvents]);
+
+  const selectedWeekdayIdx = getWeekdayIndex(day);
+  const weekStartDay = day - selectedWeekdayIdx;
+  const weekDays = Array.from({ length: 7 }, (_, idx) => weekStartDay + idx);
+
+  const getTasksForDay = (d: number) => {
+    if (d < 7 || d > 13) return [];
+    const weekday = getWeekdayIndex(d);
+    return state.tasks.filter((t) => t.dayIndex === weekday);
+  };
+
+  const stepDate = (direction: -1 | 1) => {
+    const delta = viewMode === "week" ? 7 * direction : direction;
+    setDay((prev) => Math.min(31, Math.max(1, prev + delta)));
+  };
+
+  const handleInlineAdd = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!inlineTitle.trim()) return;
+    addCalendarEvent(inlineTitle.trim(), day, inlineColor);
+    setInlineTitle("");
+  };
 
   // Calendar Sync state
   const [feedUrl, setFeedUrl] = useState(() =>
@@ -156,15 +259,27 @@ export function CalendarView() {
     setIsAddOpen(false);
   };
 
+  const selectedDayEvents = filteredEvents.filter((e) => e.dayOfMonth === day);
+  const selectedDayTasks = getTasksForDay(day);
+  const weekRangeLabel = (() => {
+    const validDays = weekDays.filter((d) => d >= 1 && d <= 31);
+    const first = validDays[0] ?? 1;
+    const last = validDays[validDays.length - 1] ?? 31;
+    return `Dec ${first} – ${last}, 2026`;
+  })();
+
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+      {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
-            December 2026
-          </h1>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
+              December 2026
+            </h1>
+          </div>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            A calm monthly view—only milestones and commitments that matter.
+            A calm planner—milestones, commitments, and daily anchors in one rhythm.
           </p>
         </div>
 
@@ -188,8 +303,105 @@ export function CalendarView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Plus className="size-3.5" />
-            <span>Add</span>
+            <span>Add milestone</span>
           </button>
+        </div>
+      </div>
+
+      {/* Modern Toolbar: Date Nav + View Switcher + Color Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5">
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
+            <button
+              type="button"
+              onClick={() => stepDate(-1)}
+              disabled={day <= 1}
+              aria-label="Previous"
+              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
+            >
+              <ChevronLeft className="size-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDay(todayDate)}
+              className="btn-tactile rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              onClick={() => stepDate(1)}
+              disabled={day >= 31}
+              aria-label="Next"
+              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
+            >
+              <ChevronRight className="size-3.5" />
+            </button>
+          </div>
+          <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+            {viewMode === "day"
+              ? `${WEEKDAYS_FULL[selectedWeekdayIdx]}, Dec ${day}`
+              : viewMode === "week"
+                ? weekRangeLabel
+                : `Selected: Dec ${day}`}
+          </span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Track Color Filter */}
+          <div className="hidden items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 sm:inline-flex">
+            <button
+              type="button"
+              onClick={() => setColorFilter("all")}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                colorFilter === "all"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                  : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              }`}
+            >
+              All
+            </button>
+            {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setColorFilter(c)}
+                title={TRACK_LABELS[c]}
+                aria-label={`Filter ${TRACK_LABELS[c]}`}
+                className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+                  colorFilter === c
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                <span className={`size-2 rounded-full ${TRACK_DOTS[c]}`} />
+              </button>
+            ))}
+          </div>
+
+          {/* Day / Week / Month Segmented Switcher */}
+          <div
+            role="tablist"
+            aria-label="Calendar view mode"
+            className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5"
+          >
+            {(["day", "week", "month"] as CalendarViewMode[]).map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                role="tab"
+                aria-selected={viewMode === mode}
+                onClick={() => setViewMode(mode)}
+                className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition-all ${
+                  viewMode === mode
+                    ? "bg-[var(--text-primary)] text-[var(--bg-canvas)] shadow-xs"
+                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                }`}
+              >
+                {mode}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -460,85 +672,641 @@ export function CalendarView() {
         </div>
       )}
 
-      {/* 7-Column Monthly Grid */}
-      <div className="overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        <div className="grid grid-cols-7 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 text-center text-[11px] font-medium text-[var(--text-secondary)]">
-          {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-            <div key={d} className="py-2.5">
-              {d}
+      {/* Main Calendar Canvas */}
+      {viewMode === "month" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* 7-Column Monthly Grid */}
+          <div className="overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:col-span-8">
+            <div className="grid grid-cols-7 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 text-center text-[11px] font-medium text-[var(--text-secondary)]">
+              {WEEKDAYS_SHORT.map((d) => (
+                <div key={d} className="py-2.5">
+                  {d}
+                </div>
+              ))}
             </div>
-          ))}
+
+            <div className="grid grid-cols-7">
+              {/* Dec 1, 2026 is Tuesday -> 1 leading spacer */}
+              <div className="min-h-[96px] border-r border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40" />
+
+              {days.map((d) => {
+                const dayEvents = filteredEvents.filter((e) => e.dayOfMonth === d);
+                const dayTasks = getTasksForDay(d);
+                const isToday = d === todayDate;
+                const isSelected = d === day;
+                const visibleEvents = dayEvents.slice(0, 2);
+                const overflowCount = dayEvents.length - visibleEvents.length;
+
+                return (
+                  <div
+                    key={d}
+                    onClick={() => setDay(d)}
+                    className={`group relative min-h-[96px] cursor-pointer border-r border-b border-[var(--border-hairline)] p-2 transition-colors last:border-r-0 hover:bg-[var(--bg-subtle)]/40 ${
+                      isSelected ? "bg-[var(--bg-subtle)]/55 ring-1 ring-inset ring-[var(--text-primary)]/20" : ""
+                    }`}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={`inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums transition-colors ${
+                          isToday
+                            ? "bg-[var(--text-primary)] font-semibold text-[var(--bg-canvas)]"
+                            : isSelected
+                              ? "bg-[var(--text-primary)]/10 font-semibold text-[var(--text-primary)]"
+                              : "text-[var(--text-secondary)]"
+                        }`}
+                      >
+                        {d}
+                      </span>
+
+                      <div className="flex items-center gap-1">
+                        {dayTasks.length > 0 && (
+                          <span
+                            title={`${dayTasks.length} daily task(s)`}
+                            className="size-1.5 rounded-full bg-[var(--accent-sage)]/70"
+                          />
+                        )}
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDay(d);
+                            setIsAddOpen(true);
+                          }}
+                          aria-label={`Quick add on Dec ${d}`}
+                          className="flex size-5 items-center justify-center rounded-full text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
+                        >
+                          <Plus className="size-3" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="mt-1.5 space-y-1">
+                      {visibleEvents.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className={`group/ev flex items-center justify-between gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-medium ${PILL_STYLES[ev.color]}`}
+                          title={ev.title}
+                        >
+                          <span className="flex items-center gap-1 truncate">
+                            <span className={`size-1.5 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
+                            <span className="truncate">{ev.title}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteCalendarEvent(ev.id);
+                            }}
+                            aria-label={`Delete ${ev.title}`}
+                            className="shrink-0 opacity-0 transition-opacity group-hover/ev:opacity-80 hover:opacity-100"
+                          >
+                            <X className="size-2.5" />
+                          </button>
+                        </div>
+                      ))}
+                      {overflowCount > 0 && (
+                        <div className="px-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                          +{overflowCount} more
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Selected Day Agenda Panel */}
+          <aside className="flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+            <div>
+              <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
+                <div>
+                  <p className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)] uppercase">
+                    Selected Day
+                  </p>
+                  <h2 className="mt-0.5 font-serif text-xl font-normal tracking-tight">
+                    {WEEKDAYS_FULL[selectedWeekdayIdx]}, Dec {day}
+                  </h2>
+                </div>
+                {day === todayDate && (
+                  <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--bg-canvas)]">
+                    Today
+                  </span>
+                )}
+              </div>
+
+              {/* Milestones for Selected Day */}
+              <div className="mt-4 space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Milestones ({selectedDayEvents.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("day")}
+                    className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Open day view →
+                  </button>
+                </div>
+
+                {selectedDayEvents.length === 0 ? (
+                  <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 px-3.5 py-4 text-center text-xs text-[var(--text-secondary)]">
+                    No milestones placed on Dec {day}. Add one below or keep the day clear.
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {selectedDayEvents.map((ev) => (
+                      <div
+                        key={ev.id}
+                        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${PILL_STYLES[ev.color]}`}
+                      >
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
+                          <div className="min-w-0">
+                            <p className="truncate font-medium">{ev.title}</p>
+                            <p className="text-[10px] opacity-75">{TRACK_LABELS[ev.color]}</p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteCalendarEvent(ev.id)}
+                          aria-label={`Delete ${ev.title}`}
+                          className="shrink-0 rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/60 hover:opacity-100"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Linked Daily Tasks (if within active week Dec 7-13) */}
+              {selectedDayTasks.length > 0 && (
+                <div className="mt-5 space-y-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Scheduled Tasks ({selectedDayTasks.length})
+                  </span>
+                  <div className="space-y-1.5">
+                    {selectedDayTasks.map((task) => (
+                      <button
+                        key={task.id}
+                        type="button"
+                        onClick={() => toggleTaskStatus(task.id)}
+                        className="flex w-full items-center justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-left text-xs transition-colors hover:bg-[var(--bg-subtle)]/60"
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span
+                            className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                              task.status === "done"
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                : "border-[var(--border-hairline)]"
+                            }`}
+                          >
+                            {task.status === "done" && <Check className="size-2.5" />}
+                          </span>
+                          <span
+                            className={`truncate ${
+                              task.status === "done"
+                                ? "text-[var(--text-secondary)] line-through"
+                                : "text-[var(--text-primary)]"
+                            }`}
+                          >
+                            {task.title}
+                          </span>
+                        </span>
+                        <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] capitalize">
+                          {task.timeBlock}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Inline Quick-Add Form */}
+            <form onSubmit={handleInlineAdd} className="mt-5 border-t border-[var(--border-hairline)] pt-4">
+              <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+                Quick add to Dec {day}
+              </label>
+              <div className="mt-2 flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={inlineTitle}
+                  onChange={(e) => setInlineTitle(e.target.value)}
+                  placeholder="Milestone title..."
+                  className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!inlineTitle.trim()}
+                  aria-label="Quick add milestone"
+                  className="btn-tactile flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] disabled:opacity-35"
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              </div>
+              <div className="mt-2 flex items-center gap-1.5">
+                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setInlineColor(c)}
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                      inlineColor === c
+                        ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                        : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/60"
+                    }`}
+                  >
+                    <span className={`size-1.5 rounded-full ${TRACK_DOTS[c]}`} />
+                    <span>{TRACK_LABELS[c]}</span>
+                  </button>
+                ))}
+              </div>
+            </form>
+          </aside>
         </div>
+      )}
 
-        <div className="grid grid-cols-7">
-          {/* Dec 1, 2026 is Tuesday -> 1 leading spacer */}
-          <div className="min-h-[84px] border-r border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40" />
+      {viewMode === "week" && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
+          {weekDays.map((d, idx) => {
+            const inMonth = d >= 1 && d <= 31;
+            const isToday = inMonth && d === todayDate;
+            const isSelected = inMonth && d === day;
+            const dayEvents = inMonth ? filteredEvents.filter((e) => e.dayOfMonth === d) : [];
+            const dayTasks = inMonth ? getTasksForDay(d) : [];
 
-          {days.map((d) => {
-            const dayEvents = state.calendarEvents.filter((e) => e.dayOfMonth === d);
-            const isToday = d === new Date().getDate();
             return (
               <div
-                key={d}
-                onClick={() => setDay(d)}
-                className={`min-h-[84px] cursor-pointer border-r border-b border-[var(--border-hairline)] p-2 last:border-r-0 transition-colors hover:bg-[var(--bg-subtle)]/40 ${day === d ? "bg-[var(--bg-subtle)]/30" : ""
-                  }`}
+                key={`${d}-${idx}`}
+                onClick={() => inMonth && setDay(d)}
+                className={`flex min-h-[280px] flex-col justify-between rounded-3xl border p-3 transition-colors ${
+                  !inMonth
+                    ? "border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40 opacity-50"
+                    : isSelected
+                      ? "cursor-pointer border-[var(--text-primary)]/35 bg-[var(--bg-surface)]"
+                      : "cursor-pointer border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)]/30"
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums ${isToday
-                      ? "bg-[var(--text-primary)] font-semibold text-[var(--bg-canvas)]"
-                      : "text-[var(--text-secondary)]"
-                      }`}
+                <div>
+                  {/* Day Column Header */}
+                  <div
+                    className={`flex items-center justify-between rounded-2xl px-3 py-2 ${
+                      isToday
+                        ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                        : "bg-[var(--bg-subtle)]/60 text-[var(--text-primary)]"
+                    }`}
                   >
-                    {d}
-                  </span>
-                </div>
-                <div className="mt-1.5 space-y-1">
-                  {dayEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className={`group flex items-center justify-between gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium ${PILL_STYLES[ev.color]}`}
-                      title={ev.title}
-                    >
-                      <span className="truncate">{ev.title}</span>
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          deleteCalendarEvent(ev.id);
-                        }}
-                        aria-label={`Delete ${ev.title}`}
-                        className="shrink-0 opacity-60 hover:opacity-100"
+                    <div className="flex flex-col">
+                      <span
+                        className={`text-[10px] font-semibold tracking-wider uppercase ${
+                          isToday ? "opacity-80" : "text-[var(--text-secondary)]"
+                        }`}
                       >
-                        <X className="size-2.5" />
-                      </button>
+                        {WEEKDAYS_SHORT[idx]}
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums">
+                        {inMonth ? `Dec ${d}` : "—"}
+                      </span>
                     </div>
-                  ))}
+                    {isToday && (
+                      <span className="rounded-full bg-[var(--bg-canvas)]/15 px-2 py-0.5 text-[10px] font-medium">
+                        Today
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Milestones & Tasks */}
+                  {inMonth && (
+                    <div className="mt-3 space-y-2">
+                      {dayEvents.map((ev) => (
+                        <div
+                          key={ev.id}
+                          className={`group rounded-2xl border p-2.5 text-xs ${PILL_STYLES[ev.color]}`}
+                        >
+                          <div className="flex items-start justify-between gap-1">
+                            <span className="font-medium leading-snug">{ev.title}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                deleteCalendarEvent(ev.id);
+                              }}
+                              aria-label={`Delete ${ev.title}`}
+                              className="shrink-0 opacity-0 transition-opacity group-hover:opacity-80 hover:opacity-100"
+                            >
+                              <X className="size-3" />
+                            </button>
+                          </div>
+                          <div className="mt-1.5 flex items-center gap-1 text-[10px] opacity-80">
+                            <span className={`size-1.5 rounded-full ${TRACK_DOTS[ev.color]}`} />
+                            <span>{TRACK_LABELS[ev.color]}</span>
+                          </div>
+                        </div>
+                      ))}
+
+                      {dayTasks.map((task) => (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleTaskStatus(task.id);
+                          }}
+                          className="flex w-full flex-col gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-left text-xs transition-colors hover:bg-[var(--bg-subtle)]/50"
+                        >
+                          <span className="flex items-start gap-1.5">
+                            <span
+                              className={`mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
+                                task.status === "done"
+                                  ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                  : "border-[var(--border-hairline)]"
+                              }`}
+                            >
+                              {task.status === "done" && <Check className="size-2" />}
+                            </span>
+                            <span
+                              className={`leading-snug ${
+                                task.status === "done"
+                                  ? "text-[var(--text-secondary)] line-through"
+                                  : "text-[var(--text-primary)]"
+                              }`}
+                            >
+                              {task.title}
+                            </span>
+                          </span>
+                          <span className="pl-5 text-[10px] text-[var(--text-secondary)] capitalize">
+                            {task.timeBlock}
+                          </span>
+                        </button>
+                      ))}
+
+                      {dayEvents.length === 0 && dayTasks.length === 0 && (
+                        <p className="py-6 text-center text-[11px] text-[var(--text-secondary)]/60">
+                          Open day
+                        </p>
+                      )}
+                    </div>
+                  )}
                 </div>
+
+                {inMonth && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setDay(d);
+                      setIsAddOpen(true);
+                    }}
+                    className="btn-tactile mt-3 flex w-full items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    <Plus className="size-3" />
+                    <span>Add</span>
+                  </button>
+                )}
               </div>
             );
           })}
         </div>
-      </div>
+      )}
 
-      {/* This Month's Highlights */}
-      <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-        <h2 className="text-sm font-semibold">This Month’s Highlights</h2>
-        <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-          {highlights.map((h) => (
-            <div
-              key={h.id}
-              className="card-interactive flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-xs"
-            >
-              <span className="font-medium truncate pr-2">{h.title}</span>
-              <span className="shrink-0 text-[var(--text-secondary)] tabular-nums">
-                Dec {h.dayOfMonth}
-              </span>
+      {viewMode === "day" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Day Timeline */}
+          <div className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
+              <div>
+                <p className="text-[11px] font-medium tracking-wider text-[var(--text-secondary)] uppercase">
+                  Daily Schedule
+                </p>
+                <h2 className="mt-0.5 font-serif text-2xl font-normal tracking-tight">
+                  {WEEKDAYS_FULL[selectedWeekdayIdx]}, December {day}
+                </h2>
+              </div>
+              {day === todayDate && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)]/12 px-3 py-1 text-xs font-medium text-[var(--accent-terracotta)]">
+                  <Clock className="size-3.5" />
+                  <span>Active Today</span>
+                </span>
+              )}
             </div>
-          ))}
+
+            {/* All-Day Milestones */}
+            <div className="space-y-2">
+              <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
+                Milestones
+              </h3>
+              {selectedDayEvents.length === 0 ? (
+                <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-3 text-xs text-[var(--text-secondary)]">
+                  No milestones set for Dec {day}.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {selectedDayEvents.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs ${PILL_STYLES[ev.color]}`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className={`size-2.5 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
+                        <div className="min-w-0">
+                          <p className="truncate font-semibold">{ev.title}</p>
+                          <p className="text-[10px] opacity-80">{TRACK_LABELS[ev.color]}</p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => deleteCalendarEvent(ev.id)}
+                        aria-label={`Delete ${ev.title}`}
+                        className="shrink-0 rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/70 hover:opacity-100"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Time Blocks (Morning / Afternoon / Evening) */}
+            <div className="space-y-3 pt-2">
+              {TIME_BLOCKS.map((block, bIdx) => {
+                const blockTasks = selectedDayTasks.filter((t) => t.timeBlock === block.id);
+                return (
+                  <div key={block.id} className="relative">
+                    {day === todayDate && bIdx === 1 && (
+                      <div className="mb-3 flex items-center gap-2">
+                        <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-[10px] font-semibold text-white">
+                          Now
+                        </span>
+                        <div className="h-px flex-1 border-t border-dashed border-[var(--accent-terracotta)]/60" />
+                      </div>
+                    )}
+                    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-4 sm:flex-row sm:items-start">
+                      <div className="w-36 shrink-0">
+                        <p className="text-xs font-semibold text-[var(--text-primary)]">
+                          {block.label}
+                        </p>
+                        <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                          {block.range}
+                        </p>
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        {blockTasks.length === 0 ? (
+                          <p className="text-xs text-[var(--text-secondary)]/70">
+                            Unscheduled space
+                          </p>
+                        ) : (
+                          blockTasks.map((task) => (
+                            <button
+                              key={task.id}
+                              type="button"
+                              onClick={() => toggleTaskStatus(task.id)}
+                              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-[var(--bg-subtle)]/50"
+                            >
+                              <span className="flex min-w-0 items-center gap-2.5">
+                                <span
+                                  className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                                    task.status === "done"
+                                      ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                      : "border-[var(--border-hairline)]"
+                                  }`}
+                                >
+                                  {task.status === "done" && <Check className="size-2.5" />}
+                                </span>
+                                <span
+                                  className={`truncate font-medium ${
+                                    task.status === "done"
+                                      ? "text-[var(--text-secondary)] line-through"
+                                      : "text-[var(--text-primary)]"
+                                  }`}
+                                >
+                                  {task.title}
+                                </span>
+                              </span>
+                              {task.isAnchor && (
+                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)]">
+                                  <Sparkles className="size-2.5" />
+                                  Anchor
+                                </span>
+                              )}
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Day Quick-Add Sidebar */}
+          <aside className="space-y-4 lg:col-span-4">
+            <form
+              onSubmit={handleInlineAdd}
+              className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+            >
+              <h3 className="text-sm font-semibold">Add to Dec {day}</h3>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                Place a milestone directly onto this day.
+              </p>
+              <input
+                type="text"
+                value={inlineTitle}
+                onChange={(e) => setInlineTitle(e.target.value)}
+                placeholder="e.g., Design review"
+                className="mt-3 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+              />
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    onClick={() => setInlineColor(c)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      inlineColor === c
+                        ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                        : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/50"
+                    }`}
+                  >
+                    <span className={`size-2 rounded-full ${TRACK_DOTS[c]}`} />
+                    <span>{TRACK_LABELS[c]}</span>
+                  </button>
+                ))}
+              </div>
+              <button
+                type="submit"
+                disabled={!inlineTitle.trim()}
+                className="btn-tactile mt-4 flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] py-2 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-35"
+              >
+                <Plus className="size-3.5" />
+                <span>Add Milestone</span>
+              </button>
+            </form>
+          </aside>
         </div>
-      </section>
+      )}
+
+      {/* Bottom Row: This Month's Highlights + Monthly Load */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">This Month’s Highlights</h2>
+            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              {highlights.length} {highlights.length === 1 ? "milestone" : "milestones"}
+            </span>
+          </div>
+          {highlights.length === 0 ? (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-4 text-xs text-[var(--text-secondary)]">
+              <span>No milestones added for December yet.</span>
+              <button
+                type="button"
+                onClick={() => setIsAddOpen(true)}
+                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                <Plus className="size-3" />
+                <span>Add first milestone</span>
+              </button>
+            </div>
+          ) : (
+            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+              {highlights.map((h) => (
+                <button
+                  key={h.id}
+                  type="button"
+                  onClick={() => setDay(h.dayOfMonth)}
+                  className={`card-interactive flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs ${PILL_STYLES[h.color]}`}
+                >
+                  <span className="flex min-w-0 items-center gap-2 pr-2">
+                    <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[h.color]}`} />
+                    <span className="truncate font-medium">{h.title}</span>
+                  </span>
+                  <span className="shrink-0 opacity-80 tabular-nums">Dec {h.dayOfMonth}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Weekly Load</h2>
+            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              {filteredEvents.length} total
+            </span>
+          </div>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+            Milestones spread across December
+          </p>
+          <div className="mt-4">
+            <CalmBarChart data={weeklyDensityData} height={92} />
+          </div>
+        </section>
+      </div>
     </div>
   );
 }

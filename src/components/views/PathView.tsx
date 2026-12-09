@@ -19,6 +19,7 @@ import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { WeeklyResetIllustration } from "@/components/Illustrations";
+import { CalmBarChart } from "@/components/CalmCharts";
 
 gsap.registerPlugin(useGSAP);
 
@@ -378,6 +379,40 @@ export function PathView() {
             ))
           )}
         </section>
+      )}
+
+      {/* Track Progress Chart */}
+      {pathFilter === "active" && activeTracks.length > 0 && (
+        <div className="path-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-semibold">Track Momentum</h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Step completion across your active lanes
+              </p>
+            </div>
+            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+              {activeTracks.length} active · {state.weeklyResets.length} resets logged
+            </span>
+          </div>
+          <CalmBarChart
+            data={activeTracks.map((t) => ({
+              label: t.title,
+              value: t.progress,
+              max: 100,
+              color:
+                t.color === "sage"
+                  ? "var(--accent-sage)"
+                  : t.color === "ochre"
+                  ? "var(--accent-ochre)"
+                  : t.color === "slate"
+                  ? "var(--accent-slate)"
+                  : "var(--accent-terracotta)",
+              hint: `${t.title}: ${t.progress}%`,
+            }))}
+            height={72}
+          />
+        </div>
       )}
 
       {/* Active Tracks Grid */}

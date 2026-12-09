@@ -1,8 +1,9 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { trackEvent } from "@/lib/analytics";
 import {
   AuthUser,
   CustomPack,
@@ -16,13 +17,15 @@ import {
   Task,
   Track,
   DumpNote,
+  PmosDailyLog,
+  PmosExperiment,
 } from "@/types/untangle";
 
 const STORAGE_KEY = "untangle_os_state_v2";
 const LEGACY_SEED_EVENT_IDS = new Set(["c-1", "c-2", "c-3", "c-4", "c-5"]);
 const LEGACY_SEED_HABIT_IDS = new Set(["h-1", "h-2", "h-3", "h-4"]);
 const LEGACY_SEED_REMINDER_IDS = new Set(["r-1", "r-2"]);
-const LEGACY_SEED_EXPENSE_IDS = new Set(["e-1", "e-2"]);
+const LEGACY_SEED_EXPENSE_IDS = new Set(["e-1", "e-2", "e-3", "e-4"]);
 const LEGACY_SEED_TRACK_IDS = new Set(["t-1", "t-2", "t-3", "t-4"]);
 const LEGACY_SEED_TRACK_TITLES = new Set([
   "Design Portfolio",
@@ -54,7 +57,9 @@ function sanitizeRemoteState(raw: UntangleState): UntangleState {
     (e) => !LEGACY_SEED_EXPENSE_IDS.has(e.id)
   );
   const cleanWeeklyBudget =
-    hasLegacyExpenses && raw.packData?.weeklyBudget === 120 && filteredExpenses.length === 0
+    hasLegacyExpenses &&
+    (raw.packData?.weeklyBudget === 120 || raw.packData?.weeklyBudget === 140) &&
+    filteredExpenses.length === 0
       ? 0
       : raw.packData?.weeklyBudget ?? 0;
 
@@ -95,10 +100,14 @@ function sanitizeRemoteState(raw: UntangleState): UntangleState {
     ),
     packData: {
       weeklyBudget: cleanWeeklyBudget,
+      budgetPeriod: raw.packData?.budgetPeriod === "monthly" ? "monthly" : "weekly",
       expenses: filteredExpenses,
       studyAssignments: raw.packData?.studyAssignments ?? [],
       mealsByDay: raw.packData?.mealsByDay ?? {},
       cycleRoutines: raw.packData?.cycleRoutines ?? [],
+      pmosPeriodStarts: raw.packData?.pmosPeriodStarts ?? [],
+      pmosLogs: raw.packData?.pmosLogs ?? [],
+      pmosExperiment: raw.packData?.pmosExperiment ?? null,
     },
   };
 }
@@ -124,8 +133,8 @@ const DEFAULT_STATE: UntangleState = {
     theme: "light",
     energyMode: "mid",
     activePacks: [],
-    unlockedCalendar: true,
-    unlockedPacks: true,
+    unlockedCalendar: false,
+    unlockedPacks: false,
     showTimestamps: false,
     hasCompletedOnboarding: false,
     selectedDayIndex: (new Date().getDay() + 6) % 7,
@@ -142,6 +151,7 @@ const DEFAULT_STATE: UntangleState = {
   },
   packData: {
     weeklyBudget: 0,
+    budgetPeriod: "weekly",
     expenses: [],
     studyAssignments: [],
     mealsByDay: {},
@@ -163,6 +173,9 @@ interface UntangleContextValue {
   setIsQuickDumpOpen: (open: boolean) => void;
   isFreshStartOpen: boolean;
   setIsFreshStartOpen: (open: boolean) => void;
+  undoToast: { id: number; message: string } | null;
+  triggerUndo: () => void;
+  dismissUndoToast: () => void;
 
   // Actions
   toggleTheme: (origin?: { x: number; y: number }) => void;
@@ -223,6 +236,7 @@ interface UntangleContextValue {
     updater: (block: CustomPackBlock) => CustomPackBlock
   ) => void;
   toggleFeatureUnlock: (feature: "calendar" | "packs") => void;
+  setMoneyCap: (amount: number, period?: "weekly" | "monthly") => void;
   addExpense: (label: string, amount: number, category: "Food" | "Transit" | "Bills" | "Fun") => void;
   deleteExpense: (id: string) => void;
   addStudyAssignment: (title: string, subject: string, dueInDays: number) => void;
@@ -230,6 +244,10 @@ interface UntangleContextValue {
   addCalendarEvent: (title: string, dayOfMonth: number, color: TrackColor) => void;
   deleteCalendarEvent: (id: string) => void;
   updateMeal: (day: string, meal: string) => void;
+  logPmosPeriodStart: (date: string) => void;
+  removePmosPeriodStart: (date: string) => void;
+  upsertPmosLog: (log: PmosDailyLog) => void;
+  setPmosExperiment: (exp: PmosExperiment | null) => void;
 
   // Onboarding & Fresh Start
   completeOnboarding: (name: string, trackTitles: string[], anchorTitles: string[], leftoverLines: string[]) => void;
@@ -267,6 +285,34 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const [isCommandOpen, setIsCommandOpen] = useState(false);
   const [isQuickDumpOpen, setIsQuickDumpOpen] = useState(false);
   const [isFreshStartOpen, setIsFreshStartOpen] = useState(false);
+  const [undoToast, setUndoToast] = useState<{ id: number; message: string } | null>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const undoRestoreRef = useRef<(() => void) | null>(null);
+
+  const dismissUndoToast = useCallback(() => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoRestoreRef.current = null;
+    setUndoToast(null);
+  }, []);
+
+  const pushUndoToast = useCallback((message: string, restore: () => void) => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    undoRestoreRef.current = restore;
+    setUndoToast({ id: Date.now(), message });
+    undoTimerRef.current = setTimeout(() => {
+      undoRestoreRef.current = null;
+      setUndoToast(null);
+    }, 5000);
+  }, []);
+
+  const triggerUndo = useCallback(() => {
+    if (undoTimerRef.current) clearTimeout(undoTimerRef.current);
+    const restore = undoRestoreRef.current;
+    undoRestoreRef.current = null;
+    setUndoToast(null);
+    trackEvent("undo_used");
+    restore?.();
+  }, []);
 
   // Hydrate from localStorage + Supabase (if configured & signed in)
   useEffect(() => {
@@ -536,12 +582,23 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const deleteTask = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id),
-    }));
-  }, []);
+  const deleteTask = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.tasks.find((t) => t.id === id);
+        if (target) {
+          pushUndoToast("Task deleted", () =>
+            setState((curr) => ({ ...curr, tasks: [...curr.tasks, target] }))
+          );
+        }
+        return {
+          ...prev,
+          tasks: prev.tasks.filter((t) => t.id !== id),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const addTask = useCallback(
     (title: string, opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string }) => {
@@ -632,12 +689,23 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteHabit = useCallback((habitId: string) => {
-    setState((prev) => ({
-      ...prev,
-      habits: prev.habits.filter((h) => h.id !== habitId),
-    }));
-  }, []);
+  const deleteHabit = useCallback(
+    (habitId: string) => {
+      setState((prev) => {
+        const target = prev.habits.find((h) => h.id === habitId);
+        if (target) {
+          pushUndoToast("Ritual deleted", () =>
+            setState((curr) => ({ ...curr, habits: [...curr.habits, target] }))
+          );
+        }
+        return {
+          ...prev,
+          habits: prev.habits.filter((h) => h.id !== habitId),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const toggleHabitToday = useCallback((habitId: string) => {
     const todayIso = new Date().toISOString().slice(0, 10);
@@ -682,12 +750,23 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const deleteReminder = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      reminders: prev.reminders.filter((r) => r.id !== id),
-    }));
-  }, []);
+  const deleteReminder = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.reminders.find((r) => r.id === id);
+        if (target) {
+          pushUndoToast("Reminder removed", () =>
+            setState((curr) => ({ ...curr, reminders: [...curr.reminders, target] }))
+          );
+        }
+        return {
+          ...prev,
+          reminders: prev.reminders.filter((r) => r.id !== id),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const setMood = useCallback((mood: "calm" | "steady" | "tired") => {
     setState((prev) => ({
@@ -777,12 +856,31 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const deleteTrack = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tracks: prev.tracks.map((tr) => (tr.id === id ? { ...tr, status: "deleted" } : tr)),
-    }));
-  }, []);
+  const deleteTrack = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.tracks.find((tr) => tr.id === id);
+        if (target) {
+          const prevStatus = target.status;
+          pushUndoToast("Track moved to Deleted", () =>
+            setState((curr) => ({
+              ...curr,
+              tracks: curr.tracks.map((tr) =>
+                tr.id === id ? { ...tr, status: prevStatus } : tr
+              ),
+            }))
+          );
+        }
+        return {
+          ...prev,
+          tracks: prev.tracks.map((tr) =>
+            tr.id === id ? { ...tr, status: "deleted" } : tr
+          ),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const permanentlyDeleteTrack = useCallback((id: string) => {
     setState((prev) => ({
@@ -885,12 +983,23 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const deleteDumpNote = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      dumpNotes: prev.dumpNotes.filter((n) => n.id !== id),
-    }));
-  }, []);
+  const deleteDumpNote = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.dumpNotes.find((n) => n.id === id);
+        if (target) {
+          pushUndoToast("Note deleted", () =>
+            setState((curr) => ({ ...curr, dumpNotes: [target, ...curr.dumpNotes] }))
+          );
+        }
+        return {
+          ...prev,
+          dumpNotes: prev.dumpNotes.filter((n) => n.id !== id),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const triageLineToToday = useCallback(
     (line: string, opts?: { isAnchor?: boolean; timeBlock?: TimeBlock }) => {
@@ -1069,6 +1178,21 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setMoneyCap = useCallback(
+    (amount: number, period?: "weekly" | "monthly") => {
+      const clean = Math.max(0, Math.round((Number.isFinite(amount) ? amount : 0) * 100) / 100);
+      setState((prev) => ({
+        ...prev,
+        packData: {
+          ...prev.packData,
+          weeklyBudget: clean,
+          budgetPeriod: period ?? prev.packData.budgetPeriod ?? "weekly",
+        },
+      }));
+    },
+    []
+  );
+
   const addExpense = useCallback(
     (label: string, amount: number, category: "Food" | "Transit" | "Bills" | "Fun") => {
       if (!label.trim() || Number.isNaN(amount) || amount <= 0) return;
@@ -1139,12 +1263,26 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const deleteCalendarEvent = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      calendarEvents: prev.calendarEvents.filter((e) => e.id !== id),
-    }));
-  }, []);
+  const deleteCalendarEvent = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.calendarEvents.find((e) => e.id === id);
+        if (target) {
+          pushUndoToast("Event removed", () =>
+            setState((curr) => ({
+              ...curr,
+              calendarEvents: [...curr.calendarEvents, target],
+            }))
+          );
+        }
+        return {
+          ...prev,
+          calendarEvents: prev.calendarEvents.filter((e) => e.id !== id),
+        };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const updateMeal = useCallback((day: string, meal: string) => {
     setState((prev) => ({
@@ -1153,6 +1291,48 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         ...prev.packData,
         mealsByDay: { ...prev.packData.mealsByDay, [day]: meal },
       },
+    }));
+  }, []);
+
+  const logPmosPeriodStart = useCallback((date: string) => {
+    if (!date) return;
+    setState((prev) => {
+      const existing = prev.packData.pmosPeriodStarts ?? [];
+      if (existing.includes(date)) return prev;
+      const next = [...existing, date].sort();
+      return {
+        ...prev,
+        packData: { ...prev.packData, pmosPeriodStarts: next },
+      };
+    });
+  }, []);
+
+  const removePmosPeriodStart = useCallback((date: string) => {
+    setState((prev) => ({
+      ...prev,
+      packData: {
+        ...prev.packData,
+        pmosPeriodStarts: (prev.packData.pmosPeriodStarts ?? []).filter((d) => d !== date),
+      },
+    }));
+  }, []);
+
+  const upsertPmosLog = useCallback((log: PmosDailyLog) => {
+    setState((prev) => {
+      const existing = prev.packData.pmosLogs ?? [];
+      const filtered = existing.filter((l) => l.date !== log.date);
+      const next = [...filtered, log].sort((a, b) => a.date.localeCompare(b.date));
+      return {
+        ...prev,
+        packData: { ...prev.packData, pmosLogs: next },
+      };
+    });
+  }, []);
+
+  const setPmosExperiment = useCallback((exp: PmosExperiment | null) => {
+    setState((prev) => ({
+      ...prev,
+      packData: { ...prev.packData, pmosExperiment: exp },
     }));
   }, []);
 
@@ -1562,6 +1742,9 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         setIsQuickDumpOpen,
         isFreshStartOpen,
         setIsFreshStartOpen,
+        undoToast,
+        triggerUndo,
+        dismissUndoToast,
         toggleTheme,
         cycleEnergyMode,
         setEnergyMode,
@@ -1610,6 +1793,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         deleteCustomPack,
         updateCustomPackBlock,
         toggleFeatureUnlock,
+        setMoneyCap,
         addExpense,
         deleteExpense,
         addStudyAssignment,
@@ -1617,6 +1801,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         addCalendarEvent,
         deleteCalendarEvent,
         updateMeal,
+        logPmosPeriodStart,
+        removePmosPeriodStart,
+        upsertPmosLog,
+        setPmosExperiment,
         completeOnboarding,
         skipOnboarding,
         reopenOnboarding,
