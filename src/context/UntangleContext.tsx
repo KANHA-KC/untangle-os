@@ -192,6 +192,10 @@ interface UntangleContextValue {
   rollOverRemainingToday: () => number;
   toggleHabitDay: (habitId: string, dayIdx: number) => void;
   addHabit: (title: string, opts?: { cue?: string; color?: TrackColor; showInLowEnergy?: boolean }) => void;
+  updateHabit: (
+    habitId: string,
+    updates: { title: string; cue?: string; color?: TrackColor; showInLowEnergy?: boolean }
+  ) => void;
   deleteHabit: (habitId: string) => void;
   toggleHabitToday: (habitId: string) => void;
   toggleReminder: (id: string) => void;
@@ -200,6 +204,7 @@ interface UntangleContextValue {
   setMood: (mood: "calm" | "steady" | "tired") => void;
   saveDailyClosure: (winNote: string, letGoNote?: string) => void;
   saveRhythmReflection: (note: string, feeling: "light" | "steady" | "stretched") => void;
+  deleteRhythmReflection: (id: string) => void;
 
   // Path Actions
   promoteTrack: (id: string) => void;
@@ -690,6 +695,31 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const updateHabit = useCallback(
+    (
+      habitId: string,
+      updates: { title: string; cue?: string; color?: TrackColor; showInLowEnergy?: boolean }
+    ) => {
+      const clean = updates.title.trim();
+      if (!clean) return;
+      setState((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) =>
+          h.id === habitId
+            ? {
+                ...h,
+                title: clean,
+                cue: updates.cue?.trim() || undefined,
+                color: updates.color ?? h.color,
+                showInLowEnergy: updates.showInLowEnergy ?? h.showInLowEnergy,
+              }
+            : h
+        ),
+      }));
+    },
+    []
+  );
+
   const deleteHabit = useCallback(
     (habitId: string) => {
       setState((prev) => {
@@ -794,17 +824,33 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     (note: string, feeling: "light" | "steady" | "stretched") => {
       const cleanNote = note.trim();
       if (!cleanNote) return;
+      const weekKey = getCurrentWeekKey();
+      const entry = {
+        id: `ref-${Date.now()}`,
+        weekKey,
+        note: cleanNote,
+        feeling,
+        createdAt: new Date().toISOString(),
+      };
       setState((prev) => ({
         ...prev,
         rhythmReflection: {
-          weekKey: getCurrentWeekKey(),
+          weekKey,
           note: cleanNote,
           feeling,
         },
+        rhythmReflections: [entry, ...(prev.rhythmReflections ?? [])],
       }));
     },
     []
   );
+
+  const deleteRhythmReflection = useCallback((id: string) => {
+    setState((prev) => ({
+      ...prev,
+      rhythmReflections: (prev.rhythmReflections ?? []).filter((r) => r.id !== id),
+    }));
+  }, []);
 
   const promoteTrack = useCallback((id: string) => {
     setState((prev) => ({
@@ -1789,6 +1835,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         rollOverRemainingToday,
         toggleHabitDay,
         addHabit,
+        updateHabit,
         deleteHabit,
         toggleHabitToday,
         toggleReminder,
@@ -1797,6 +1844,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         setMood,
         saveDailyClosure,
         saveRhythmReflection,
+        deleteRhythmReflection,
         promoteTrack,
         parkTrack,
         completeTrack,

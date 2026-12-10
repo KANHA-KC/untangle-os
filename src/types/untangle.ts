@@ -177,6 +177,14 @@ export interface UserSettings {
   selectedDayIndex: number; // 0..6
 }
 
+export interface RhythmReflection {
+  id: string;
+  weekKey: string;
+  note: string;
+  feeling: "light" | "steady" | "stretched";
+  createdAt: string;
+}
+
 export interface UntangleState {
   settings: UserSettings;
   tracks: Track[];
@@ -199,6 +207,7 @@ export interface UntangleState {
     note: string;
     feeling: "light" | "steady" | "stretched";
   };
+  rhythmReflections?: RhythmReflection[];
   customPacks?: CustomPack[];
   packData: {
     weeklyBudget: number;

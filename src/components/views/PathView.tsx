@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
   ArrowUpRight,
   Check,
   CheckCircle2,
+  MoreHorizontal,
   Pause,
   Pencil,
   Plus,
@@ -74,7 +75,30 @@ export function PathView() {
   const [editTitle, setEditTitle] = useState("");
   const [editMilestone, setEditMilestone] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [openMenuTrackId, setOpenMenuTrackId] = useState<string | null>(null);
   const [stepDrafts, setStepDrafts] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    if (!openMenuTrackId) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("[data-track-menu]")) return;
+      setOpenMenuTrackId(null);
+      setConfirmDeleteId(null);
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpenMenuTrackId(null);
+        setConfirmDeleteId(null);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [openMenuTrackId]);
 
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [copiedWin, setCopiedWin] = useState(false);
@@ -254,7 +278,7 @@ export function PathView() {
 
       {/* Completed Paths View */}
       {pathFilter === "completed" && (
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <section className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
           {completedTracks.length === 0 ? (
             <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
               <p className="text-sm text-[var(--text-secondary)]">
@@ -269,9 +293,9 @@ export function PathView() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
-                      <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className={`mt-[5px] size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
+                      <h2 className="text-sm font-semibold leading-snug break-words">{track.title}</h2>
                     </div>
                     <span className="shrink-0 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-sage)]">
                       Completed
@@ -324,7 +348,7 @@ export function PathView() {
 
       {/* Deleted Paths View */}
       {pathFilter === "deleted" && (
-        <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <section className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
           {deletedTracks.length === 0 ? (
             <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
               <p className="text-sm text-[var(--text-secondary)]">
@@ -339,9 +363,9 @@ export function PathView() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]} opacity-60`} />
-                      <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                    <div className="flex min-w-0 items-start gap-2">
+                      <span className={`mt-[5px] size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]} opacity-60`} />
+                      <h2 className="text-sm font-semibold leading-snug break-words">{track.title}</h2>
                     </div>
                     <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
                       Deleted
@@ -411,13 +435,14 @@ export function PathView() {
               hint: `${t.title}: ${t.progress}%`,
             }))}
             height={72}
+            compact
           />
         </div>
       )}
 
       {/* Active Tracks Grid */}
       {pathFilter === "active" && (
-      <section className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <section className="grid grid-cols-1 items-start gap-6 md:grid-cols-2 lg:grid-cols-3">
         {activeTracks.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)]">
@@ -428,13 +453,14 @@ export function PathView() {
           activeTracks.map((track) => {
             const isEditing = editingTrackId === track.id;
             const isConfirmingDelete = confirmDeleteId === track.id;
+            const isMenuOpen = openMenuTrackId === track.id;
 
             return (
               <div
                 key={track.id}
-                className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+                className="path-card flex min-w-0 flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
               >
-                <div>
+                <div className="min-w-0">
                   {isEditing ? (
                     <form onSubmit={(e) => handleSaveEdit(e, track.id)} className="space-y-2">
                       <input
@@ -471,75 +497,109 @@ export function PathView() {
                   ) : (
                     <>
                       <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={`size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
-                          <h2 className="truncate text-sm font-semibold">{track.title}</h2>
+                        <div className="flex min-w-0 flex-1 items-start gap-2">
+                          <span className={`mt-[5px] size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
+                          <h2 className="min-w-0 flex-1 text-sm font-semibold leading-snug [overflow-wrap:anywhere]">
+                            {track.title}
+                          </h2>
                         </div>
 
-                        <div className="flex shrink-0 items-center gap-0.5">
+                        <div className="relative -mt-1 -mr-1 shrink-0" data-track-menu>
                           <button
                             type="button"
-                            onClick={() => completeTrack(track.id)}
-                            title="Mark track complete"
-                            aria-label={`Complete ${track.title}`}
-                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-sage)]"
+                            onClick={() => {
+                              setOpenMenuTrackId(isMenuOpen ? null : track.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            title="Track actions"
+                            aria-label={`Actions for ${track.title}`}
+                            aria-expanded={isMenuOpen}
+                            aria-haspopup="menu"
+                            className="rounded-full p-1.5 text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                           >
-                            <CheckCircle2 className="size-3.5" />
+                            <MoreHorizontal className="size-4" />
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => startEditing(track.id, track.title, track.milestone)}
-                            title="Rename track"
-                            aria-label={`Rename ${track.title}`}
-                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          >
-                            <Pencil className="size-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => parkTrack(track.id)}
-                            title="Move to Parking Lot"
-                            aria-label={`Pause ${track.title}`}
-                            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-                          >
-                            <Pause className="size-3.5" />
-                          </button>
-                          {!isConfirmingDelete ? (
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDeleteId(track.id)}
-                              title="Delete track"
-                              aria-label={`Delete ${track.title}`}
-                              className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
+
+                          {isMenuOpen && (
+                            <div
+                              role="menu"
+                              className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-lg backdrop-blur-md"
                             >
-                              <Trash2 className="size-3.5" />
-                            </button>
-                          ) : (
-                            <div className="flex items-center gap-1 rounded-full bg-[var(--accent-terracotta)]/15 px-2 py-0.5">
                               <button
                                 type="button"
+                                role="menuitem"
                                 onClick={() => {
-                                  deleteTrack(track.id);
-                                  setConfirmDeleteId(null);
+                                  completeTrack(track.id);
+                                  setOpenMenuTrackId(null);
                                 }}
-                                className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                               >
-                                Delete
+                                <CheckCircle2 className="size-3.5 text-[var(--accent-sage)]" />
+                                <span>Mark complete</span>
                               </button>
                               <button
                                 type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                aria-label="Cancel delete"
-                                className="text-[var(--text-secondary)]"
+                                role="menuitem"
+                                onClick={() => {
+                                  startEditing(track.id, track.title, track.milestone);
+                                  setOpenMenuTrackId(null);
+                                }}
+                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                               >
-                                <X className="size-3" />
+                                <Pencil className="size-3.5 text-[var(--text-secondary)]" />
+                                <span>Edit track</span>
                               </button>
+                              <button
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  parkTrack(track.id);
+                                  setOpenMenuTrackId(null);
+                                }}
+                                className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
+                              >
+                                <Pause className="size-3.5 text-[var(--text-secondary)]" />
+                                <span>Move to Parking Lot</span>
+                              </button>
+                              <div className="my-1 border-t border-[var(--border-hairline)]" />
+                              {!isConfirmingDelete ? (
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={() => setConfirmDeleteId(track.id)}
+                                  className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--accent-terracotta)] transition-colors hover:bg-[var(--accent-terracotta)]/10"
+                                >
+                                  <Trash2 className="size-3.5" />
+                                  <span>Delete track</span>
+                                </button>
+                              ) : (
+                                <div className="flex items-center justify-between gap-1 rounded-xl bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      deleteTrack(track.id);
+                                      setConfirmDeleteId(null);
+                                      setOpenMenuTrackId(null);
+                                    }}
+                                    className="text-xs font-semibold text-[var(--accent-terracotta)]"
+                                  >
+                                    Confirm delete
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmDeleteId(null)}
+                                    className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                                  >
+                                    Cancel
+                                  </button>
+                                </div>
+                              )}
                             </div>
                           )}
                         </div>
                       </div>
 
-                      <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
+                      <p className="mt-1.5 text-xs text-[var(--text-secondary)] [overflow-wrap:anywhere]">
                         Milestone: {track.milestone}
                       </p>
                     </>

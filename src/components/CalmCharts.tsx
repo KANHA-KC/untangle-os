@@ -213,18 +213,23 @@ export function CalmBarChart({
   data,
   height = 72,
   defaultColor = "var(--accent-terracotta)",
+  compact = false,
 }: {
   data: BarDatum[];
   height?: number;
   defaultColor?: string;
+  compact?: boolean;
 }) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
   const maxVal = Math.max(1, ...data.map((d) => d.max ?? d.value));
+  const itemClass = compact
+    ? "w-24 shrink-0 sm:w-32"
+    : "min-w-0 flex-1";
 
   return (
     <div className="w-full space-y-2">
       <div
-        className="flex items-end justify-between gap-2"
+        className={`flex items-end ${compact ? "justify-start gap-4 sm:gap-6" : "justify-between gap-2"}`}
         style={{ height }}
       >
         {data.map((d, i) => {
@@ -237,7 +242,7 @@ export function CalmBarChart({
               onMouseEnter={() => setHoverIdx(i)}
               onMouseLeave={() => setHoverIdx(null)}
               title={d.hint ?? `${d.label}: ${d.value}`}
-              className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-1"
+              className={`flex h-full flex-col items-center justify-end gap-1 ${itemClass}`}
             >
               <span
                 className={`text-[10px] tabular-nums transition-opacity ${
@@ -262,11 +267,15 @@ export function CalmBarChart({
           );
         })}
       </div>
-      <div className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-secondary)] tabular-nums">
+      <div
+        className={`flex items-center text-[10px] text-[var(--text-secondary)] tabular-nums ${
+          compact ? "justify-start gap-4 sm:gap-6" : "justify-between gap-2"
+        }`}
+      >
         {data.map((d, i) => (
           <span
             key={d.label + i}
-            className={`flex-1 truncate text-center ${
+            className={`truncate text-center ${itemClass} ${
               hoverIdx === i ? "font-semibold text-[var(--text-primary)]" : ""
             }`}
           >

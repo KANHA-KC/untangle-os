@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Check, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor } from "@/types/untangle";
 import { RitualGardenIllustration } from "@/components/Illustrations";
@@ -25,20 +25,27 @@ export function RhythmView() {
   const {
     state,
     addHabit,
+    updateHabit,
     deleteHabit,
     toggleHabitDay,
     toggleHabitToday,
     saveRhythmReflection,
+    deleteRhythmReflection,
   } = useUntangle();
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCue, setEditCue] = useState("");
+  const [editColor, setEditColor] = useState<TrackColor>("sage");
+  const [editLowEnergy, setEditLowEnergy] = useState(false);
   const [newTitle, setNewTitle] = useState("");
   const [newCue, setNewCue] = useState("");
   const [newColor, setNewColor] = useState<TrackColor>("terracotta");
   const [newLowEnergy, setNewLowEnergy] = useState(false);
-  const [reflectionNote, setReflectionNote] = useState(state.rhythmReflection?.note ?? "");
+  const [reflectionNote, setReflectionNote] = useState("");
   const [reflectionFeeling, setReflectionFeeling] = useState<"light" | "steady" | "stretched">(
     state.rhythmReflection?.feeling ?? "steady"
   );
@@ -380,10 +387,29 @@ export function RhythmView() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span className="mr-0.5 text-xs font-medium text-[var(--text-secondary)] tabular-nums">
                         {totalDays}d total
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (editingId === habit.id) {
+                            setEditingId(null);
+                          } else {
+                            setEditingId(habit.id);
+                            setEditTitle(habit.title);
+                            setEditCue(habit.cue ?? "");
+                            setEditColor(color);
+                            setEditLowEnergy(Boolean(habit.showInLowEnergy));
+                            setConfirmDeleteId(null);
+                          }
+                        }}
+                        aria-label={`Edit ${habit.title}`}
+                        className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
                       {!isConfirmingDelete ? (
                         <button
                           type="button"
@@ -417,6 +443,82 @@ export function RhythmView() {
                       )}
                     </div>
                   </div>
+
+                  {/* Inline Edit Form */}
+                  {editingId === habit.id && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (!editTitle.trim()) return;
+                        updateHabit(habit.id, {
+                          title: editTitle,
+                          cue: editCue,
+                          color: editColor,
+                          showInLowEnergy: editLowEnergy,
+                        });
+                        setEditingId(null);
+                      }}
+                      className="mt-4 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5"
+                    >
+                      <input
+                        type="text"
+                        value={editTitle}
+                        onChange={(e) => setEditTitle(e.target.value)}
+                        placeholder="Ritual name"
+                        aria-label="Ritual name"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                      <input
+                        type="text"
+                        value={editCue}
+                        onChange={(e) => setEditCue(e.target.value)}
+                        placeholder="Cue or duration (optional)"
+                        aria-label="Ritual cue"
+                        className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                        <div className="flex items-center gap-1.5">
+                          {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                            <button
+                              key={c}
+                              type="button"
+                              onClick={() => setEditColor(c)}
+                              aria-label={`Set color ${c}`}
+                              className={`size-4 rounded-full ${COLOR_DOT[c]} ${
+                                editColor === c
+                                  ? "ring-2 ring-[var(--text-primary)] ring-offset-2"
+                                  : "opacity-60 hover:opacity-100"
+                              }`}
+                            />
+                          ))}
+                        </div>
+                        <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                          <input
+                            type="checkbox"
+                            checked={editLowEnergy}
+                            onChange={(e) => setEditLowEnergy(e.target.checked)}
+                            className="accent-[var(--text-primary)]"
+                          />
+                          <span>Low-energy</span>
+                        </label>
+                      </div>
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-full px-3 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="submit"
+                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </form>
+                  )}
 
                   {/* 7-Day Interactive Strip */}
                   <div className="mt-5 grid grid-cols-7 gap-1.5">
@@ -487,6 +589,7 @@ export function RhythmView() {
             e.preventDefault();
             if (!reflectionNote.trim()) return;
             saveRhythmReflection(reflectionNote, reflectionFeeling);
+            setReflectionNote("");
             setReflectionSaved(true);
             setTimeout(() => setReflectionSaved(false), 2000);
           }}
@@ -527,6 +630,74 @@ export function RhythmView() {
             Save note
           </button>
         </form>
+
+        {/* All Saved Weekly Reflections in one place */}
+        {(() => {
+          const entries =
+            state.rhythmReflections && state.rhythmReflections.length > 0
+              ? state.rhythmReflections
+              : state.rhythmReflection
+                ? [
+                    {
+                      id: "legacy-latest",
+                      weekKey: state.rhythmReflection.weekKey,
+                      note: state.rhythmReflection.note,
+                      feeling: state.rhythmReflection.feeling,
+                      createdAt: "",
+                    },
+                  ]
+                : [];
+
+          if (entries.length === 0) return null;
+
+          const FEELING_BADGE: Record<"light" | "steady" | "stretched", string> = {
+            light: "bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]",
+            steady: "bg-[var(--accent-slate)]/15 text-[var(--accent-slate)]",
+            stretched: "bg-[var(--accent-terracotta)]/15 text-[var(--accent-terracotta)]",
+          };
+
+          return (
+            <div className="mt-5 border-t border-[var(--border-hairline)] pt-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+                  Saved Reflections ({entries.length})
+                </span>
+              </div>
+              <div className="space-y-2">
+                {entries.map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="group flex items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs"
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize ${FEELING_BADGE[entry.feeling]}`}
+                      >
+                        {entry.feeling}
+                      </span>
+                      <p className="truncate text-[var(--text-primary)]">{entry.note}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                        {entry.weekKey}
+                      </span>
+                      {entry.id !== "legacy-latest" && (
+                        <button
+                          type="button"
+                          onClick={() => deleteRhythmReflection(entry.id)}
+                          aria-label="Delete reflection"
+                          className="rounded-full p-1 text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          );
+        })()}
       </section>
     </div>
   );
