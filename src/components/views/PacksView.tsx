@@ -6,6 +6,7 @@ import {
   BookOpen,
   Check,
   Download,
+  Flag,
   Heart,
   Pause,
   Play,
@@ -37,6 +38,13 @@ const COLOR_DOT: Record<TrackColor, string> = {
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const COLOR_NAME: Record<TrackColor, string> = {
+  terracotta: "orange",
+  sage: "green",
+  ochre: "yellow",
+  slate: "blue",
+};
+
 export function PacksView() {
   const {
     state,
@@ -62,7 +70,7 @@ export function PacksView() {
   const [builderAuthor, setBuilderAuthor] = useState("");
   const [builderColor, setBuilderColor] = useState<TrackColor>("sage");
   const [includeChecklist, setIncludeChecklist] = useState(true);
-  const [checklistSeed, setChecklistSeed] = useState("Define this week's focus\nComplete core session");
+  const [checklistSeed, setChecklistSeed] = useState("Choose your goal for this week\nFinish 1 work session");
   const [includeRotation, setIncludeRotation] = useState(false);
   const [includeCountdown, setIncludeCountdown] = useState(false);
   const [includeNotes, setIncludeNotes] = useState(true);
@@ -74,6 +82,8 @@ export function PacksView() {
   // Pomodoro state
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
   const [timerRunning, setTimerRunning] = useState(false);
+  // Laps store the elapsed seconds at the moment the user selected "Lap"
+  const [laps, setLaps] = useState<number[]>([]);
 
   // Study assignment form
   const [assignTitle, setAssignTitle] = useState("");
@@ -101,6 +111,9 @@ export function PacksView() {
 
   const mins = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
   const secs = String(secondsLeft % 60).padStart(2, "0");
+  const elapsedSeconds = 25 * 60 - secondsLeft;
+  const formatClock = (total: number) =>
+    `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
 
   const totalSpent = state.packData.expenses.reduce((s, e) => s + e.amount, 0);
   const safeToSpend = Math.max(0, state.packData.weeklyBudget - totalSpent);
@@ -108,32 +121,32 @@ export function PacksView() {
   const packMeta: { id: PackId; title: string; desc: string; icon: React.ReactNode }[] = [
     {
       id: "study",
-      title: "Study & Deep Work",
-      desc: "Pomodoro timer & exam countdowns",
+      title: "Study and focus",
+      desc: "A 25-minute focus timer and a list of due dates",
       icon: <BookOpen className="size-4 text-[var(--accent-slate)]" />,
     },
     {
       id: "money",
-      title: "Money Reality Check",
-      desc: "Safe-to-spend & quick expense log",
+      title: "Money",
+      desc: "See how much money you have left. Write down what you spend.",
       icon: <Wallet className="size-4 text-[var(--accent-terracotta)]" />,
     },
     {
       id: "meals",
-      title: "Health & Meals",
-      desc: "Simple weekly meal board",
+      title: "Meals",
+      desc: "Plan a meal for each day of the week",
       icon: <Utensils className="size-4 text-[var(--accent-sage)]" />,
     },
     {
       id: "cycling",
-      title: "Self-Care & Cycling",
-      desc: "7-day rotation for routines",
+      title: "Self-care",
+      desc: "A self-care activity for each day of the week",
       icon: <Heart className="size-4 text-[var(--accent-ochre)]" />,
     },
     {
       id: "pmos",
-      title: "PMOS & Cycle Companion",
-      desc: "Period, metabolic signals & trendlines",
+      title: "Period tracker",
+      desc: "Track your period, symptoms and energy. Optional: extra fields for PMOS.",
       icon: <Activity className="size-4 text-[var(--accent-terracotta)]" />,
     },
   ];
@@ -173,7 +186,7 @@ export function PacksView() {
       blocks.push({
         id: `blk-${now}-rot`,
         type: "rotation",
-        title: "7-Day Rotation",
+        title: "Plan for each day",
         days: WEEK_DAYS.map((day) => ({ day, focus: "" })),
       });
     }
@@ -181,15 +194,15 @@ export function PacksView() {
       blocks.push({
         id: `blk-${now}-cnt`,
         type: "countdown",
-        title: "Upcoming Deadlines",
-        items: [{ id: `cd-${now}-0`, label: "Key milestone", daysLeft: 7 }],
+        title: "Deadlines",
+        items: [{ id: `cd-${now}-0`, label: "First deadline", daysLeft: 7 }],
       });
     }
     if (includeNotes) {
       blocks.push({
         id: `blk-${now}-not`,
         type: "notes",
-        title: "Quick Notes",
+        title: "Notes",
         content: "",
       });
     }
@@ -243,8 +256,8 @@ export function PacksView() {
     setImportNotice({
       ok: res.ok,
       text: res.ok
-        ? `Imported "${res.title}"`
-        : res.error ?? "Could not import pack",
+        ? `Added the pack "${res.title}".`
+        : res.error ?? "Could not import this pack. Select a .untangle-pack.json file.",
     });
     e.target.value = "";
     setTimeout(() => setImportNotice(null), 3500);
@@ -257,10 +270,10 @@ export function PacksView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
-            Modular Life Packs
+            Packs
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Turn on only what fits your current season. Everything else stays out of sight.
+            Turn on only the packs that you need. Packs that are off stay hidden.
           </p>
         </div>
 
@@ -278,7 +291,7 @@ export function PacksView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
           >
             <Upload className="size-3.5" />
-            <span>Import Pack</span>
+            <span>Import pack</span>
           </button>
           <button
             type="button"
@@ -286,7 +299,7 @@ export function PacksView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Plus className="size-3.5" />
-            <span>New Pack</span>
+            <span>Create pack</span>
           </button>
         </div>
       </div>
@@ -311,9 +324,9 @@ export function PacksView() {
           className="animate-panel-in space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6"
         >
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Build a Custom Pack</h2>
+            <h2 className="text-sm font-semibold">Create your own pack</h2>
             <span className="text-xs text-[var(--text-secondary)]">
-              Exportable as .untangle-pack.json
+              You can save it as a .untangle-pack.json file
             </span>
           </div>
 
@@ -322,7 +335,7 @@ export function PacksView() {
               type="text"
               value={builderTitle}
               onChange={(e) => setBuilderTitle(e.target.value)}
-              placeholder="Pack title (e.g., Creator Sprint)"
+              placeholder="Pack name (for example: Garden)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
               required
             />
@@ -337,21 +350,21 @@ export function PacksView() {
               type="text"
               value={builderAuthor}
               onChange={(e) => setBuilderAuthor(e.target.value)}
-              placeholder="Creator name (optional)"
+              placeholder="Your name (optional)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
           </div>
 
           <div className="space-y-2">
             <div className="text-xs font-medium text-[var(--text-secondary)]">
-              Include blocks
+              Select the parts to include
             </div>
             <div className="flex flex-wrap gap-2">
               {[
                 { label: "Checklist", checked: includeChecklist, toggle: () => setIncludeChecklist((v) => !v) },
-                { label: "7-Day Rotation", checked: includeRotation, toggle: () => setIncludeRotation((v) => !v) },
-                { label: "Countdown / Deadlines", checked: includeCountdown, toggle: () => setIncludeCountdown((v) => !v) },
-                { label: "Quick Notes", checked: includeNotes, toggle: () => setIncludeNotes((v) => !v) },
+                { label: "Plan for each day", checked: includeRotation, toggle: () => setIncludeRotation((v) => !v) },
+                { label: "Deadlines", checked: includeCountdown, toggle: () => setIncludeCountdown((v) => !v) },
+                { label: "Notes", checked: includeNotes, toggle: () => setIncludeNotes((v) => !v) },
               ].map((blk) => (
                 <button
                   key={blk.label}
@@ -372,7 +385,7 @@ export function PacksView() {
           {includeChecklist && (
             <div>
               <label className="mb-1 block text-xs text-[var(--text-secondary)]">
-                Starter checklist items (one per line)
+                Checklist items (type 1 item on each line)
               </label>
               <textarea
                 rows={2}
@@ -385,13 +398,13 @@ export function PacksView() {
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <span className="text-xs text-[var(--text-secondary)]">Accent:</span>
+              <span className="text-xs text-[var(--text-secondary)]">Color:</span>
               {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
                 <button
                   key={c}
                   type="button"
                   onClick={() => setBuilderColor(c)}
-                  aria-label={`Select ${c} accent`}
+                  aria-label={`Select the color ${COLOR_NAME[c]}`}
                   className={`size-5 rounded-full ${COLOR_DOT[c]} ${
                     builderColor === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2" : ""
                   }`}
@@ -411,7 +424,7 @@ export function PacksView() {
                 type="submit"
                 className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
               >
-                Create Pack
+                Create pack
               </button>
             </div>
           </div>
@@ -473,7 +486,7 @@ export function PacksView() {
                     <span className="truncate text-sm font-semibold">{cp.title}</span>
                   </div>
                   <p className="truncate text-xs text-[var(--text-secondary)]">
-                    {cp.description || "Custom pack"}
+                    {cp.description || "Your pack"}
                   </p>
                 </button>
 
@@ -492,8 +505,8 @@ export function PacksView() {
                   <button
                     type="button"
                     onClick={() => setConfirmDeletePackId(isConfirming ? null : cp.id)}
-                    aria-label={`Remove ${cp.title}`}
-                    title={`Remove ${cp.title}`}
+                    aria-label={`Delete ${cp.title}`}
+                    title={`Delete ${cp.title}`}
                     className="btn-tactile flex size-6 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
                   >
                     <Trash2 className="size-3.5" />
@@ -504,7 +517,7 @@ export function PacksView() {
               {isConfirming && (
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5 text-[11px]">
                   <span className="truncate font-medium text-[var(--accent-terracotta)]">
-                    Remove pack?
+                    Delete this pack?
                   </span>
                   <div className="flex shrink-0 items-center gap-1.5">
                     <button
@@ -538,8 +551,8 @@ export function PacksView() {
         {state.settings.activePacks.includes("study") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Study & Deep Work</h2>
-              <span className="text-xs text-[var(--text-secondary)]">Pomodoro</span>
+              <h2 className="text-sm font-semibold">Study and focus</h2>
+              <span className="text-xs text-[var(--text-secondary)]">25-minute timer</span>
             </div>
 
             <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)] p-4">
@@ -557,9 +570,20 @@ export function PacksView() {
                 </button>
                 <button
                   type="button"
+                  onClick={() => setLaps((prev) => [...prev, elapsedSeconds])}
+                  disabled={!timerRunning}
+                  aria-label="Add lap"
+                  title="Add lap"
+                  className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Flag className="size-4" />
+                </button>
+                <button
+                  type="button"
                   onClick={() => {
                     setTimerRunning(false);
                     setSecondsLeft(25 * 60);
+                    setLaps([]);
                   }}
                   aria-label="Reset timer"
                   className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
@@ -569,13 +593,39 @@ export function PacksView() {
               </div>
             </div>
 
+            {laps.length > 0 && (
+              <div className="rounded-2xl bg-[var(--bg-canvas)] p-3.5">
+                <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                  <span>Laps</span>
+                  <span className="tabular-nums">
+                    {laps.length} {laps.length === 1 ? "lap" : "laps"}
+                  </span>
+                </div>
+                <ol className="max-h-40 space-y-1 overflow-y-auto text-xs tabular-nums">
+                  {laps
+                    .map((at, i) => ({ at, i, split: at - (i > 0 ? laps[i - 1] : 0) }))
+                    .reverse()
+                    .map(({ at, i, split }) => (
+                      <li
+                        key={i}
+                        className="flex items-center justify-between rounded-lg bg-[var(--bg-surface)] px-2.5 py-1.5"
+                      >
+                        <span className="font-medium">Lap {i + 1}</span>
+                        <span>{formatClock(split)}</span>
+                        <span className="text-[var(--text-secondary)]">Total {formatClock(at)}</span>
+                      </li>
+                    ))}
+                </ol>
+              </div>
+            )}
+
             <div className="space-y-2">
               {state.packData.studyAssignments.length > 0 && (
                 <div className="rounded-2xl bg-[var(--bg-canvas)] p-3.5">
                   <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
                     <span>Days until due</span>
                     <span className="tabular-nums">
-                      {state.packData.studyAssignments.length} active
+                      {state.packData.studyAssignments.length} {state.packData.studyAssignments.length === 1 ? "item" : "items"}
                     </span>
                   </div>
                   <CalmBarChart
@@ -587,7 +637,7 @@ export function PacksView() {
                         a.dueInDays <= 2
                           ? "var(--accent-terracotta)"
                           : "var(--accent-slate)",
-                      hint: `${a.title}: due in ${a.dueInDays}d`,
+                      hint: `${a.title}: due in ${a.dueInDays} ${a.dueInDays === 1 ? "day" : "days"}`,
                     }))}
                     height={64}
                   />
@@ -595,7 +645,7 @@ export function PacksView() {
               )}
 
               <div className="text-xs font-medium text-[var(--text-secondary)]">
-                Upcoming Deadlines
+                Due dates
               </div>
               {state.packData.studyAssignments.map((a) => (
                 <div
@@ -608,7 +658,7 @@ export function PacksView() {
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     <span className="rounded-full bg-[var(--accent-slate)]/15 px-2.5 py-1 font-medium text-[var(--accent-slate)] tabular-nums">
-                      In {a.dueInDays}d
+                      In {a.dueInDays} {a.dueInDays === 1 ? "day" : "days"}
                     </span>
                     <button
                       type="button"
@@ -636,7 +686,7 @@ export function PacksView() {
                   type="text"
                   value={assignTitle}
                   onChange={(e) => setAssignTitle(e.target.value)}
-                  placeholder="Add assignment..."
+                  placeholder="Assignment name"
                   className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <input
@@ -651,7 +701,7 @@ export function PacksView() {
                   min={0}
                   value={assignDays}
                   onChange={(e) => setAssignDays(e.target.value)}
-                  aria-label="Due in days"
+                  aria-label="Days until due"
                   className="w-14 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs tabular-nums"
                 />
                 <button
@@ -669,7 +719,7 @@ export function PacksView() {
         {state.settings.activePacks.includes("money") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">Money Reality Check</h2>
+              <h2 className="text-sm font-semibold">Money</h2>
               <button
                 type="button"
                 onClick={() => {
@@ -682,8 +732,8 @@ export function PacksView() {
                 className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
               >
                 {state.packData.weeklyBudget > 0
-                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} cap: $${state.packData.weeklyBudget} · Edit`
-                  : "Set weekly / monthly cap"}
+                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} limit: $${state.packData.weeklyBudget} · Edit`
+                  : "Set a spending limit"}
               </button>
             </div>
 
@@ -700,12 +750,12 @@ export function PacksView() {
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[var(--text-primary)]">
-                    Set spending cap
+                    Set a spending limit
                   </span>
                   <div
                     className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
                     role="group"
-                    aria-label="Cap period"
+                    aria-label="Limit period"
                   >
                     {(["weekly", "monthly"] as const).map((p) => (
                       <button
@@ -738,7 +788,7 @@ export function PacksView() {
                       value={capDraft}
                       onChange={(e) => setCapDraft(e.target.value)}
                       placeholder={periodDraft === "monthly" ? "400" : "120"}
-                      aria-label="Spending cap amount"
+                      aria-label="Spending limit amount"
                       className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-6 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
                     />
                   </div>
@@ -753,12 +803,12 @@ export function PacksView() {
                     type="submit"
                     className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                   >
-                    Save cap
+                    Save limit
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-[var(--text-secondary)]">Quick pick:</span>
+                  <span className="text-[11px] text-[var(--text-secondary)]">Select an amount:</span>
                   {(periodDraft === "monthly" ? [200, 400, 800, 1500] : [50, 100, 250, 500]).map(
                     (amt) => (
                       <button
@@ -780,8 +830,8 @@ export function PacksView() {
                 <div>
                   <div className="text-xs text-[var(--text-secondary)]">
                     {budgetPeriod === "monthly"
-                      ? "Safe to Spend This Month"
-                      : "Safe to Spend This Week"}
+                      ? "Money left this month"
+                      : "Money left this week"}
                   </div>
                   <div className="mt-0.5 text-3xl font-semibold tabular-nums">
                     ${safeToSpend.toFixed(2)}
@@ -802,7 +852,7 @@ export function PacksView() {
 
               <CalmStackedBar
                 totalOverride={state.packData.weeklyBudget}
-                emptyLabel="Log an expense below to see category breakdown"
+                emptyLabel="Add an expense below to see what you spend money on."
                 segments={[
                   {
                     label: "Food",
@@ -854,7 +904,7 @@ export function PacksView() {
               {state.packData.expenses.length > 1 && (
                 <div className="border-t border-[var(--border-hairline)] pt-2.5">
                   <div className="mb-1 text-[11px] text-[var(--text-secondary)]">
-                    Recent spend trend
+                    Your last expenses
                   </div>
                   <CalmTrendLine
                     data={state.packData.expenses
@@ -878,7 +928,7 @@ export function PacksView() {
                 type="text"
                 value={expLabel}
                 onChange={(e) => setExpLabel(e.target.value)}
-                placeholder="Coffee, metro, etc."
+                placeholder="What did you buy?"
                 className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
               <input
@@ -886,7 +936,8 @@ export function PacksView() {
                 step="0.01"
                 value={expAmount}
                 onChange={(e) => setExpAmount(e.target.value)}
-                placeholder="$"
+                placeholder="$ Amount"
+                aria-label="Amount in dollars"
                 className="w-20 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
               />
               <CustomSelect
@@ -904,7 +955,7 @@ export function PacksView() {
                 type="submit"
                 className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
               >
-                Log
+                Add
               </button>
             </form>
 
@@ -937,7 +988,7 @@ export function PacksView() {
 
         {state.settings.activePacks.includes("meals") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3">
-            <h2 className="text-sm font-semibold">Health & Meals</h2>
+            <h2 className="text-sm font-semibold">Meals</h2>
             <div className="space-y-2">
               {Object.entries(state.packData.mealsByDay).map(([d, meal]) => (
                 <div key={d} className="flex items-center gap-3 text-xs">
@@ -958,7 +1009,7 @@ export function PacksView() {
 
         {state.settings.activePacks.includes("cycling") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-3">
-            <h2 className="text-sm font-semibold">Self-Care & Cycling</h2>
+            <h2 className="text-sm font-semibold">Self-care</h2>
             <div className="space-y-2">
               {state.packData.cycleRoutines.map((c) => (
                 <div
@@ -1000,12 +1051,12 @@ export function PacksView() {
                     <button
                       type="button"
                       onClick={() => handleExportPack(cp)}
-                      title="Export .untangle-pack.json"
-                      aria-label={`Export ${cp.title}`}
+                      title="Download this pack as a .untangle-pack.json file"
+                      aria-label={`Download ${cp.title} as a file`}
                       className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--bg-subtle)]"
                     >
                       <Download className="size-3" />
-                      <span>Export</span>
+                      <span>Download</span>
                     </button>
                     {!isConfirmingDelete ? (
                       <button
@@ -1031,7 +1082,7 @@ export function PacksView() {
                         <button
                           type="button"
                           onClick={() => setConfirmDeletePackId(null)}
-                          aria-label="Cancel delete"
+                          aria-label="Cancel"
                           className="text-[var(--text-secondary)]"
                         >
                           <X className="size-3" />
@@ -1134,7 +1185,7 @@ export function PacksView() {
                             onChange={(e) =>
                               setCheckDrafts((prev) => ({ ...prev, [draftKey]: e.target.value }))
                             }
-                            placeholder="Add item..."
+                            placeholder="Add an item"
                             className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                           />
                           <button
@@ -1178,7 +1229,7 @@ export function PacksView() {
                                         }
                                   )
                                 }
-                                placeholder="Focus for the day..."
+                                placeholder="Plan for this day"
                                 className="flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                               />
                             </div>
@@ -1205,7 +1256,7 @@ export function PacksView() {
                               <span className="truncate font-medium">{item.label}</span>
                               <div className="flex shrink-0 items-center gap-2">
                                 <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] tabular-nums">
-                                  In {item.daysLeft}d
+                                  In {item.daysLeft} {item.daysLeft === 1 ? "day" : "days"}
                                 </span>
                                 <button
                                   type="button"
@@ -1264,13 +1315,14 @@ export function PacksView() {
                                 [draftKey]: { ...draft, label: e.target.value },
                               }))
                             }
-                            placeholder="Add deadline..."
+                            placeholder="Deadline name"
                             className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                           />
                           <input
                             type="number"
                             min={0}
                             value={draft.days}
+                            aria-label="Days left"
                             onChange={(e) =>
                               setCountdownDrafts((prev) => ({
                                 ...prev,
@@ -1304,7 +1356,7 @@ export function PacksView() {
                             b.type !== "notes" ? b : { ...b, content: e.target.value }
                           )
                         }
-                        placeholder="Notes for this pack..."
+                        placeholder="Write notes for this pack"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                       />
                     </div>

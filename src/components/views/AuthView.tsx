@@ -37,27 +37,27 @@ export function AuthView({ mode }: AuthViewProps) {
       if (isForgot) {
         const result = await requestPasswordReset(email);
         if (!result.ok) {
-          setError(result.error ?? "Unable to send reset link. Please try again.");
+          setError(result.error ?? "We could not send the reset link. Try again.");
           return;
         }
-        setNotice("Check your inbox — we sent a password reset link if that email is registered.");
+        setNotice("Look in your email inbox. If this email has an account, we sent you a link to reset your password.");
         return;
       }
 
       if (isSignup) {
         const result = await signup(name, email, password);
         if (!result.ok) {
-          setError(result.error ?? "Something went wrong. Please try again.");
+          setError(result.error ?? "An error occurred. Try again.");
           return;
         }
         if (result.needsEmailConfirmation) {
-          setNotice("Check your inbox to confirm your email, then come right back.");
+          setNotice("Look in your email inbox and select the link to confirm your email. Then come back to this page.");
           return;
         }
       } else {
         const result = await login(email, password);
         if (!result.ok) {
-          setError(result.error ?? "Something went wrong. Please try again.");
+          setError(result.error ?? "An error occurred. Try again.");
           return;
         }
       }
@@ -73,7 +73,7 @@ export function AuthView({ mode }: AuthViewProps) {
     setNotice(null);
     const result = await loginWithGoogle();
     if (!result.ok) {
-      setError(result.error ?? "Google sign-in failed.");
+      setError(result.error ?? "Log in with Google did not work. Try again.");
     }
   };
 
@@ -86,7 +86,7 @@ export function AuthView({ mode }: AuthViewProps) {
           className="btn-tactile inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <ArrowLeft className="size-3.5" />
-          <span>Back to workspace</span>
+          <span>Back to the app</span>
         </Link>
 
         <button
@@ -123,35 +123,35 @@ export function AuthView({ mode }: AuthViewProps) {
               {isForgot
                 ? "Reset your password"
                 : isSignup
-                ? "Create your calm space"
-                : "Welcome back"}
+                ? "Create your account"
+                : "Log in"}
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
               {isForgot
-                ? "Enter your email and we’ll send you a quiet link to choose a new password."
+                ? "Type your email. We send you a link to set a new password."
                 : isSignup
-                ? "Save your daily anchors, life tracks, and energy rhythm."
-                : "Sign in to pick up your rhythm where you left off."}
+                ? "Save your top tasks, projects and energy level on all your devices."
+                : "Log in to see your tasks and continue."}
             </p>
 
             {user && (
               <div className="mt-5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 p-3.5 text-xs">
                 <p className="font-medium text-[var(--text-primary)]">
-                  Currently signed in as {user.name} ({user.email})
+                  You are logged in as {user.name} ({user.email})
                 </p>
                 <div className="mt-2.5 flex items-center gap-3">
                   <Link
                     href="/app"
                     className="font-medium text-[var(--accent-terracotta)] hover:underline"
                   >
-                    Go to Today →
+                    Go to the Today tab →
                   </Link>
                   <button
                     type="button"
                     onClick={logout}
                     className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline"
                   >
-                    Sign out
+                    Log out
                   </button>
                 </div>
               </div>
@@ -164,12 +164,12 @@ export function AuthView({ mode }: AuthViewProps) {
                   onClick={handleGoogleSignIn}
                   className="btn-tactile flex w-full items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
-                  <span>Continue with Google</span>
+                  <span>Log in with Google</span>
                 </button>
 
                 <div className="my-4 flex items-center gap-3">
                   <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-                  <span className="text-[11px] text-[var(--text-secondary)]">or with email</span>
+                  <span className="text-[11px] text-[var(--text-secondary)]">or use your email</span>
                   <div className="h-px flex-1 bg-[var(--border-hairline)]" />
                 </div>
               </div>
@@ -246,7 +246,7 @@ export function AuthView({ mode }: AuthViewProps) {
                       autoComplete={isSignup ? "new-password" : "current-password"}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isSignup ? "At least 6 characters" : "Enter your password"}
+                      placeholder={isSignup ? "Use 6 or more characters" : "Type your password"}
                       className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-4 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                       required
                     />
@@ -295,7 +295,7 @@ export function AuthView({ mode }: AuthViewProps) {
                       ? "Sending link..."
                       : isSignup
                       ? "Creating account..."
-                      : "Signing in..."
+                      : "Logging in..."
                     : isForgot
                     ? "Send reset link"
                     : isSignup

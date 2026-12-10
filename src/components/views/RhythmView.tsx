@@ -21,6 +21,12 @@ const COLOR_DOT: Record<TrackColor, string> = {
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
+const FEELING_LABEL: Record<"light" | "steady" | "stretched", string> = {
+  light: "Easy",
+  steady: "Normal",
+  stretched: "Hard",
+};
+
 export function RhythmView() {
   const {
     state,
@@ -148,10 +154,10 @@ export function RhythmView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
-            Daily Ritual
+            Daily habits
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Repeat what grounds you. Tick daily to see your consistency add up.
+            Do your habits every day. Mark each habit when you do it to see your progress.
           </p>
         </div>
 
@@ -161,7 +167,7 @@ export function RhythmView() {
           className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
         >
           <Plus className="size-3.5" />
-          <span>New Ritual</span>
+          <span>Add habit</span>
         </button>
       </div>
 
@@ -176,14 +182,14 @@ export function RhythmView() {
               type="text"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Ritual name (e.g., Gym)"
+              placeholder="Habit name (example: Gym)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
             <input
               type="text"
               value={newCue}
               onChange={(e) => setNewCue(e.target.value)}
-              placeholder="Cue or timing (e.g., 45 mins)"
+              placeholder="When or how long (example: 45 minutes)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
           </div>
@@ -197,7 +203,7 @@ export function RhythmView() {
                     key={c}
                     type="button"
                     onClick={() => setNewColor(c)}
-                    aria-label={`Select ${c} color`}
+                    aria-label={`Select the color ${c}`}
                     className={`size-5 rounded-full ${COLOR_DOT[c]} ${
                       newColor === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2" : ""
                     }`}
@@ -212,7 +218,7 @@ export function RhythmView() {
                   onChange={(e) => setNewLowEnergy(e.target.checked)}
                   className="size-3.5 accent-[var(--accent-sage)]"
                 />
-                <span>Keep highlighted in Low Energy</span>
+                <span>Show this habit on Low energy days</span>
               </label>
             </div>
 
@@ -228,7 +234,7 @@ export function RhythmView() {
                 type="submit"
                 className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
               >
-                Add Ritual
+                Add habit
               </button>
             </div>
           </div>
@@ -240,13 +246,13 @@ export function RhythmView() {
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 space-y-2.5">
             <p className="text-xs font-medium text-[var(--text-secondary)]">
-              {DAY_NAMES[selectedDayIndex]} Overview
+              {DAY_NAMES[selectedDayIndex]} summary
             </p>
             <h2 className="font-serif text-xl font-normal text-balance sm:text-2xl tabular-nums">
-              {doneTodayCount} of {totalCount} completed today
+              {doneTodayCount} of {totalCount} habits done today
             </h2>
             <p className="text-xs text-[var(--text-secondary)] text-pretty tabular-nums">
-              {lifetimeDaysTotal} total days logged · {weeklyDoneTotal} of {weeklyPossibleTotal} this week
+              {lifetimeDaysTotal} days done in total · {weeklyDoneTotal} of {weeklyPossibleTotal} this week
             </p>
 
             <div className="flex items-center gap-3 pt-1">
@@ -274,16 +280,16 @@ export function RhythmView() {
           <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold">7-Day Ritual Trend</h3>
+                <h3 className="text-sm font-semibold">Habits done in the last 7 days</h3>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Daily completion rate across the week
+                  Percent of habits done each day
                 </p>
               </div>
               <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-sage)] tabular-nums">
                 {weeklyPossibleTotal > 0
                   ? Math.round((weeklyDoneTotal / weeklyPossibleTotal) * 100)
                   : 0}
-                % avg
+                % average
               </span>
             </div>
             <CalmTrendLine
@@ -306,13 +312,13 @@ export function RhythmView() {
           <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold">Daily Check-Ins</h3>
+                <h3 className="text-sm font-semibold">Habits done each day</h3>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Rituals completed per day
+                  Number of habits done each day
                 </p>
               </div>
               <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-                {weeklyDoneTotal} total
+                {weeklyDoneTotal} in total
               </span>
             </div>
             <CalmBarChart
@@ -340,7 +346,7 @@ export function RhythmView() {
         {habits.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)] text-pretty">
-              No daily rituals yet. Start with one habit you want to show up for.
+              No habits yet. Add 1 habit that you want to do every day.
             </p>
             <button
               type="button"
@@ -348,7 +354,7 @@ export function RhythmView() {
               className="btn-tactile mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
             >
               <Plus className="size-3.5" />
-              <span>Add Ritual</span>
+              <span>Add habit</span>
             </button>
           </div>
         ) : (
@@ -389,7 +395,7 @@ export function RhythmView() {
 
                     <div className="flex shrink-0 items-center gap-1">
                       <span className="mr-0.5 text-xs font-medium text-[var(--text-secondary)] tabular-nums">
-                        {totalDays}d total
+                        {totalDays} days in total
                       </span>
                       <button
                         type="button"
@@ -434,7 +440,7 @@ export function RhythmView() {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteId(null)}
-                            aria-label="Cancel delete"
+                            aria-label="Do not delete"
                             className="text-[var(--text-secondary)]"
                           >
                             <X className="size-3" />
@@ -464,16 +470,16 @@ export function RhythmView() {
                         type="text"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        placeholder="Ritual name"
-                        aria-label="Ritual name"
+                        placeholder="Habit name"
+                        aria-label="Habit name"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                       />
                       <input
                         type="text"
                         value={editCue}
                         onChange={(e) => setEditCue(e.target.value)}
-                        placeholder="Cue or duration (optional)"
-                        aria-label="Ritual cue"
+                        placeholder="When or how long (optional)"
+                        aria-label="When or how long"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
@@ -483,7 +489,7 @@ export function RhythmView() {
                               key={c}
                               type="button"
                               onClick={() => setEditColor(c)}
-                              aria-label={`Set color ${c}`}
+                              aria-label={`Select the color ${c}`}
                               className={`size-4 rounded-full ${COLOR_DOT[c]} ${
                                 editColor === c
                                   ? "ring-2 ring-[var(--text-primary)] ring-offset-2"
@@ -499,7 +505,7 @@ export function RhythmView() {
                             onChange={(e) => setEditLowEnergy(e.target.checked)}
                             className="accent-[var(--text-primary)]"
                           />
-                          <span>Low-energy</span>
+                          <span>Show on Low energy days</span>
                         </label>
                       </div>
                       <div className="flex items-center justify-end gap-2 pt-1">
@@ -529,7 +535,7 @@ export function RhythmView() {
                           key={i}
                           type="button"
                           onClick={() => handleTickDay(habit.id, i, done)}
-                          aria-label={`${habit.title} on ${DAY_NAMES[i]}`}
+                          aria-label={`Mark ${habit.title} as done on ${DAY_NAMES[i]}`}
                           aria-pressed={done}
                           className={`btn-tactile flex h-8 items-center justify-center rounded-xl border text-xs font-medium ${
                             done
@@ -548,7 +554,7 @@ export function RhythmView() {
                 <div className="mt-5 flex items-center justify-between gap-2 border-t border-[var(--border-hairline)] pt-4">
                   <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                     {weekCount}/7 this week
-                    {habit.showInLowEnergy ? " · Low-energy" : ""}
+                    {habit.showInLowEnergy ? " · Low energy" : ""}
                   </span>
 
                   <button
@@ -561,7 +567,7 @@ export function RhythmView() {
                     }`}
                   >
                     <Check className="size-3.5" />
-                    <span>{doneToday ? "Done today" : `Mark ${DAY_NAMES[selectedDayIndex]}`}</span>
+                    <span>{doneToday ? "Done today" : `Mark done for ${DAY_NAMES[selectedDayIndex]}`}</span>
                   </button>
                 </div>
               </div>
@@ -574,9 +580,9 @@ export function RhythmView() {
       <section className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 className="text-sm font-semibold">Weekly Reflection</h2>
+            <h2 className="text-sm font-semibold">Weekly note</h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
-              Notice how this week felt alongside the numbers.
+              Write how this week felt for you. Select 1 word and add 1 sentence.
             </p>
           </div>
           {reflectionSaved && (
@@ -595,7 +601,7 @@ export function RhythmView() {
           }}
           className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center"
         >
-          <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="How this week felt">
+          <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="How did this week feel?">
             {(["light", "steady", "stretched"] as const).map((feeling) => {
               const active = reflectionFeeling === feeling;
               return (
@@ -609,7 +615,7 @@ export function RhythmView() {
                       : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
                 >
-                  {feeling}
+                  {FEELING_LABEL[feeling]}
                 </button>
               );
             })}
@@ -619,7 +625,7 @@ export function RhythmView() {
             type="text"
             value={reflectionNote}
             onChange={(e) => setReflectionNote(e.target.value)}
-            placeholder="One line on how this week felt..."
+            placeholder="Type 1 sentence about this week"
             className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
           />
 
@@ -660,7 +666,7 @@ export function RhythmView() {
             <div className="mt-5 border-t border-[var(--border-hairline)] pt-4 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
-                  Saved Reflections ({entries.length})
+                  Saved notes ({entries.length})
                 </span>
               </div>
               <div className="space-y-2">
@@ -673,7 +679,7 @@ export function RhythmView() {
                       <span
                         className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize ${FEELING_BADGE[entry.feeling]}`}
                       >
-                        {entry.feeling}
+                        {FEELING_LABEL[entry.feeling]}
                       </span>
                       <p className="truncate text-[var(--text-primary)]">{entry.note}</p>
                     </div>
@@ -685,7 +691,7 @@ export function RhythmView() {
                         <button
                           type="button"
                           onClick={() => deleteRhythmReflection(entry.id)}
-                          aria-label="Delete reflection"
+                          aria-label="Delete note"
                           className="rounded-full p-1 text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                         >
                           <X className="size-3" />

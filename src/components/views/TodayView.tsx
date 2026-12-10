@@ -46,6 +46,25 @@ function getCurrentWeekDates(): Date[] {
   });
 }
 
+/** Default hours shown for each flexible block when times are visible. */
+const BLOCK_HOURS: Record<TimeBlock, string> = {
+  morning: "6 am – 12 pm",
+  afternoon: "12 – 5 pm",
+  evening: "5 – 11 pm",
+};
+
+/** Finds a clock time like "4pm", "4:30 pm" or "11am" in free text. */
+function parseClockTime(text: string): { label: string; hour24: number } | null {
+  const m = text.match(/\b(\d{1,2})(?::(\d{2}))?\s?(am|pm)\b/i);
+  if (!m) return null;
+  const hour = Number(m[1]);
+  const minutes = m[2] ?? "00";
+  if (hour < 1 || hour > 12 || Number(minutes) > 59) return null;
+  const period = m[3].toLowerCase();
+  const hour24 = (hour % 12) + (period === "pm" ? 12 : 0);
+  return { label: `${hour}:${minutes} ${period}`, hour24 };
+}
+
 export function TodayView() {
   const {
     state,
@@ -77,6 +96,7 @@ export function TodayView() {
   const [newTaskTitle, setNewTaskTitle] = useState("");
   const [newTaskBlock, setNewTaskBlock] = useState<TimeBlock>("morning");
   const [smartCapture, setSmartCapture] = useState("");
+  const smartCaptureRef = useRef<HTMLInputElement>(null);
   const [smartRouteBadge, setSmartRouteBadge] = useState<string | null>(null);
   const [newReminder, setNewReminder] = useState("");
   const [quickNote, setQuickNote] = useState("");
@@ -164,29 +184,46 @@ export function TodayView() {
   const handleSmartCapture = (e: React.FormEvent) => {
     e.preventDefault();
     const raw = smartCapture.trim();
-    if (!raw) return;
+    if (!raw) {
+      // Empty submit: point the user at the field instead of silently doing nothing
+      smartCaptureRef.current?.focus();
+      setSmartRouteBadge("Type something first");
+      setTimeout(() => setSmartRouteBadge(null), 1800);
+      return;
+    }
+
+    const clock = parseClockTime(raw);
 
     if (raw.startsWith("!")) {
       const clean = raw.slice(1).trim();
       if (!clean) return;
       addReminder(clean);
       trackEvent("capture_created", { source: "unified_reminder" });
-      setSmartRouteBadge("Pinned to Reminders");
-    } else if (/\b(\d{1,2}(:\d{2})?\s?(am|pm)|morning|afternoon|evening)\b/i.test(raw)) {
+      setSmartRouteBadge("Added to Reminders");
+    } else if (clock || /\b(morning|afternoon|evening|tonight)\b/i.test(raw)) {
       const lower = raw.toLowerCase();
-      const block: TimeBlock =
-        lower.includes("pm") || lower.includes("afternoon")
+      const block: TimeBlock = clock
+        ? clock.hour24 < 12
+          ? "morning"
+          : clock.hour24 < 17
           ? "afternoon"
-          : lower.includes("evening")
-          ? "evening"
-          : "morning";
-      addTask(raw, { isAnchor: anchors.length < 3, timeBlock: block });
+          : "evening"
+        : lower.includes("evening") || lower.includes("tonight")
+        ? "evening"
+        : lower.includes("afternoon")
+        ? "afternoon"
+        : "morning";
+      addTask(raw, {
+        isAnchor: anchors.length < 3,
+        timeBlock: block,
+        timestamp: clock?.label,
+      });
       trackEvent("capture_created", { source: "unified_schedule" });
-      setSmartRouteBadge(`Added to ${block}`);
+      setSmartRouteBadge(clock ? `Added to ${block} schedule · ${clock.label}` : `Added to ${block} schedule`);
     } else {
       addDumpNote("Quick capture", raw, "unsorted");
       trackEvent("capture_created", { source: "unified_dump" });
-      setSmartRouteBadge("Saved to Dump");
+      setSmartRouteBadge("Saved to the Dump tab");
     }
 
     setSmartCapture("");
@@ -221,12 +258,12 @@ export function TodayView() {
 
   const momentumCopy =
     anchors.length === 0
-      ? "Pick 1–3 anchors to shape your day."
+      ? "Add 1 to 3 top tasks for today."
       : dailyGoalReached
-      ? "Daily goal reached — you did enough today."
+      ? "Goal done. You did all your top tasks today."
       : doneAnchorsCount === 0
-      ? "Start with just one small win."
-      : "Nice momentum — one step at a time.";
+      ? "Start with 1 small task."
+      : "Good progress. Do the next task.";
 
   return (
     <div
@@ -253,22 +290,22 @@ export function TodayView() {
                       : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  {doneAnchorsCount} / {dailyTarget} {energy === "low" ? "anchor goal" : "anchors"}
+                  {doneAnchorsCount} / {dailyTarget} {dailyTarget === 1 ? "top task" : "top tasks"} done
                 </span>
               </div>
               <p className="text-sm text-[var(--text-secondary)]">
                 {selectedDateLabel} ·{" "}
                 {energy === "low"
-                  ? `Low-energy mode — Today's list: ${anchors.length} ${anchors.length === 1 ? "thing" : "things"}. That's enough.`
+                  ? "Low energy. Do only 1 top task today. That is enough."
                   : energy === "high"
-                  ? "High-energy mode — full workspace open"
-                  : "Steady rhythm"}
+                  ? "High energy. All tools are open."
+                  : "Normal energy"}
               </p>
             </div>
             <DeskAtmosphereIllustration className="hidden h-14 w-24 shrink-0 sm:block" />
           </div>
 
-          {/* Segmented Daily Momentum Bar (Duolingo-inspired positive progress) */}
+          {/* Segmented daily progress bar */}
           <div className="mt-4 space-y-1.5">
             <div className="flex items-center justify-between text-xs">
               <span
@@ -283,7 +320,7 @@ export function TodayView() {
               {dailyGoalReached && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-sage)]">
                   <Sparkles className="size-3" />
-                  Enough for today
+                  Goal done
                 </span>
               )}
             </div>
@@ -292,7 +329,7 @@ export function TodayView() {
               style={{
                 gridTemplateColumns: `repeat(${Math.max(1, dailyTarget)}, minmax(0, 1fr))`,
               }}
-              aria-label={`Daily anchor progress: ${doneAnchorsCount} of ${dailyTarget}`}
+              aria-label={`Top tasks done: ${doneAnchorsCount} of ${dailyTarget}`}
             >
               {Array.from({ length: dailyTarget }).map((_, i) => {
                 const filled = i < doneAnchorsCount;
@@ -310,19 +347,19 @@ export function TodayView() {
             </div>
           </div>
 
-          {/* Rule of 3 Anchor Cards */}
+          {/* Top 3 task cards */}
           <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {anchors.length === 0 ? (
               <div className="col-span-full flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:flex-row sm:items-center">
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Pick up to 3 things that would make today feel enough.
+                  Add up to 3 top tasks. These are the most important tasks for today.
                 </p>
                 <button
                   type="button"
-                  onClick={() => addTask("One small anchor for today", { isAnchor: true })}
+                  onClick={() => addTask("My top task for today", { isAnchor: true })}
                   className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                 >
-                  + Add anchor
+                  + Add top task
                 </button>
               </div>
             ) : (
@@ -344,10 +381,10 @@ export function TodayView() {
                   >
                     <div className="flex w-full items-center justify-between">
                       <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
-                        Anchor 0{idx + 1}
+                        Top task {idx + 1}
                         {isUpNext && (
                           <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[var(--accent-terracotta)]">
-                            Up next
+                            Do next
                           </span>
                         )}
                       </span>
@@ -379,10 +416,10 @@ export function TodayView() {
             <div className="animate-panel-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 px-4 py-3 text-xs">
               <div className="space-y-0.5">
                 <p className="font-semibold text-[var(--text-primary)]">
-                  Nice, first win logged — save your progress across devices?
+                  You did your first task. Do you want to save your progress on all your devices?
                 </p>
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Your current anchors and notes stay intact when you sign in.
+                  When you log in, you keep your tasks and notes.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -405,7 +442,7 @@ export function TodayView() {
                     localStorage.setItem("untangle_signup_nudge_dismissed_v1", "1");
                     setSignupPromptDismissed(true);
                   }}
-                  aria-label="Dismiss save progress prompt"
+                  aria-label="Close this message"
                   className="rounded-full p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 >
                   <X className="size-3.5" />
@@ -415,17 +452,17 @@ export function TodayView() {
           )}
         </div>
 
-        {/* 7-Day Stacked-Stone Graphic */}
+        {/* Active days this week */}
         <div className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-4">
           <div className="flex items-start justify-between">
             <div>
-              <h2 className="text-sm font-semibold">7-Day Stones</h2>
+              <h2 className="text-sm font-semibold">Active days this week</h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
-                Missing a day never knocks your stack down.
+                A day is active when you finish a task or a habit.
               </p>
             </div>
             <span className="text-xs font-medium text-[var(--accent-sage)] tabular-nums">
-              {activeDaysCount} of 7 days
+              {activeDaysCount} / 7 days
             </span>
           </div>
 
@@ -433,9 +470,9 @@ export function TodayView() {
 
           <div className="mt-2 border-t border-[var(--border-hairline)] pt-3">
             <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-              <span>Weekly task trend</span>
+              <span>Tasks done each day</span>
               <span className="tabular-nums">
-                {state.tasks.filter((t) => t.status === "done").length} done
+                {state.tasks.filter((t) => t.status === "done").length} done this week
               </span>
             </div>
             <CalmTrendLine
@@ -455,13 +492,13 @@ export function TodayView() {
           </div>
 
           <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>Grace days protected · Zero reset</span>
+            <span>A missed day does not reset your count.</span>
             <button
               type="button"
               onClick={() => setActiveTab("path")}
               className="font-medium text-[var(--text-primary)] hover:underline"
             >
-              View Path →
+              Open Path →
             </button>
           </div>
         </div>
@@ -493,6 +530,7 @@ export function TodayView() {
         <button
           type="button"
           onClick={toggleTimestamps}
+          aria-pressed={state.settings.showTimestamps}
           className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <Clock className="size-3.5" />
@@ -507,10 +545,11 @@ export function TodayView() {
           className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4"
         >
           <input
+            ref={smartCaptureRef}
             type="text"
             value={smartCapture}
             onChange={(e) => setSmartCapture(e.target.value)}
-            placeholder="Capture anything… ('4pm dentist' → Schedule, '! renew card' → Reminder, or any thought → Dump)"
+            placeholder="Type a task or note. Examples: '4pm dentist' adds to schedule. '! pay rent' adds a reminder. Other text goes to Dump."
             className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none sm:text-sm"
           />
           {smartRouteBadge && (
@@ -520,22 +559,25 @@ export function TodayView() {
           )}
           <button
             type="submit"
-            className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+            aria-disabled={!smartCapture.trim()}
+            className={`btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity ${
+              smartCapture.trim() ? "opacity-100 hover:opacity-90" : "opacity-45"
+            }`}
           >
-            Capture
+            Add
           </button>
         </form>
 
         {(!state.settings.unlockedCalendar || !state.settings.unlockedPacks) && (
           <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-            <span>Ready for more rooms?</span>
+            <span>Turn on more tabs:</span>
             {!state.settings.unlockedCalendar && (
               <button
                 type="button"
                 onClick={() => toggleFeatureUnlock("calendar")}
                 className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
-                + Enable Calendar tab
+                + Calendar tab
               </button>
             )}
             {!state.settings.unlockedPacks && (
@@ -544,7 +586,7 @@ export function TodayView() {
                 onClick={() => toggleFeatureUnlock("packs")}
                 className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
-                + Enable Life Packs tab
+                + Packs tab
               </button>
             )}
           </div>
@@ -553,11 +595,11 @@ export function TodayView() {
 
       {/* 3-COLUMN BENTO GRID */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* COLUMN 1: Flexible Schedule */}
+        {/* COLUMN 1: Schedule */}
         <section className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
           <div className="space-y-5">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Flexible Schedule</h2>
+              <h2 className="text-sm font-semibold">Schedule for this day</h2>
               <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                 {dayTasks.filter((t) => t.status === "done").length}/{dayTasks.length} done
               </span>
@@ -567,17 +609,17 @@ export function TodayView() {
               <CalmStackedBar
                 segments={[
                   {
-                    label: "AM",
+                    label: "Morning",
                     value: dayTasks.filter((t) => t.timeBlock === "morning").length,
                     color: "var(--accent-ochre)",
                   },
                   {
-                    label: "PM",
+                    label: "Afternoon",
                     value: dayTasks.filter((t) => t.timeBlock === "afternoon").length,
                     color: "var(--accent-terracotta)",
                   },
                   {
-                    label: "Eve",
+                    label: "Evening",
                     value: dayTasks.filter((t) => t.timeBlock === "evening").length,
                     color: "var(--accent-slate)",
                   },
@@ -589,7 +631,7 @@ export function TodayView() {
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--bg-canvas)]/70 p-3.5">
                 <QuietSpaceIllustration className="h-9 w-12 shrink-0" />
                 <p className="text-xs text-[var(--text-secondary)] text-pretty">
-                  Your day is wide open. Add only what truly needs a spot.
+                  You have no tasks for this day. Add a task below.
                 </p>
               </div>
             )}
@@ -597,7 +639,7 @@ export function TodayView() {
             {yesterdayTasks.length > 0 && (
               <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
                 <p className="text-xs font-medium text-[var(--text-primary)] text-pretty">
-                  {yesterdayTasks.length} {yesterdayTasks.length === 1 ? "item" : "items"} from yesterday — bring forward or let go.
+                  You did not finish {yesterdayTasks.length} {yesterdayTasks.length === 1 ? "task" : "tasks"} yesterday. Move to today or remove.
                 </p>
                 <div className="mt-2.5 space-y-2">
                   {yesterdayTasks.map((yt) => (
@@ -612,14 +654,14 @@ export function TodayView() {
                           onClick={() => bringYesterdayTaskForward(yt.id)}
                           className="btn-tactile rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
                         >
-                          Bring
+                          Move to today
                         </button>
                         <button
                           type="button"
                           onClick={() => letGoYesterdayTask(yt.id)}
                           className="btn-tactile rounded-full px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
-                          Let go
+                          Remove
                         </button>
                       </div>
                     </div>
@@ -632,12 +674,17 @@ export function TodayView() {
               const blockTasks = dayTasks.filter((t) => t.timeBlock === block);
               return (
                 <div key={block} className="space-y-1.5">
-                  <div className="text-xs font-medium capitalize text-[var(--text-secondary)]">
-                    {block}
+                  <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                    <span className="capitalize">{block}</span>
+                    {state.settings.showTimestamps && (
+                      <span className="text-[11px] font-normal tabular-nums text-[var(--text-secondary)]/80">
+                        {BLOCK_HOURS[block]}
+                      </span>
+                    )}
                   </div>
                   {blockTasks.length === 0 ? (
                     <p className="px-1 py-1 text-xs text-[var(--text-secondary)]/70">
-                      Open space
+                      No tasks
                     </p>
                   ) : (
                     <div className="space-y-1.5">
@@ -683,8 +730,8 @@ export function TodayView() {
                               <button
                                 type="button"
                                 onClick={() => toggleTaskAnchor(task.id)}
-                                title={task.isAnchor ? "Remove from Anchors" : "Make Anchor"}
-                                aria-label={task.isAnchor ? "Remove from Anchors" : "Make Anchor"}
+                                title={task.isAnchor ? "Remove from top tasks" : "Make top task"}
+                                aria-label={task.isAnchor ? "Remove from top tasks" : "Make top task"}
                                 className={`rounded p-1 transition-colors ${
                                   task.isAnchor
                                     ? "text-[var(--accent-terracotta)]"
@@ -719,23 +766,23 @@ export function TodayView() {
                 type="text"
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Add to schedule..."
+                placeholder="Type a new task"
                 className="h-8 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
               <CustomSelect
                 value={newTaskBlock}
                 onChange={setNewTaskBlock}
-                ariaLabel="Time block"
+                ariaLabel="Time of day"
                 placement="top"
                 options={[
-                  { value: "morning", label: "AM" },
-                  { value: "afternoon", label: "PM" },
-                  { value: "evening", label: "Eve" },
+                  { value: "morning", label: "Morning" },
+                  { value: "afternoon", label: "Afternoon" },
+                  { value: "evening", label: "Evening" },
                 ]}
               />
               <button
                 type="submit"
-                aria-label="Add scheduled item"
+                aria-label="Add task"
                 className="btn-tactile flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)]"
               >
                 <Plus className="size-3.5" />
@@ -750,15 +797,15 @@ export function TodayView() {
                 const count = rollOverRemainingToday();
                 setRolloverToast(
                   count > 0
-                    ? `Rolled ${count} ${count === 1 ? "item" : "items"} to tomorrow`
-                    : "Everything is already wrapped up"
+                    ? `Moved ${count} ${count === 1 ? "task" : "tasks"} to tomorrow`
+                    : "All tasks are done. Nothing to move."
                 );
                 setTimeout(() => setRolloverToast(null), 2400);
               }}
               className="btn-tactile flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)]"
             >
               <RotateCw className="size-3.5" />
-              <span>{rolloverToast || "Carry remaining gently into tomorrow"}</span>
+              <span>{rolloverToast || "Move tasks that are not done to tomorrow"}</span>
             </button>
           </div>
         </section>
@@ -767,13 +814,13 @@ export function TodayView() {
         <section className="space-y-6">
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Energy Check-In</h2>
+              <h2 className="text-sm font-semibold">Your energy level</h2>
               <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
-                Press E
+                Key: E
               </kbd>
             </div>
             <p className="mt-1 text-xs text-[var(--text-secondary)] text-pretty">
-              Low mode gently dims non-essential tasks so you can protect your energy.
+              Select your energy today. With low energy, only your top tasks stay bright.
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(["low", "mid", "high"] as EnergyMode[]).map((mode) => {
@@ -789,7 +836,7 @@ export function TodayView() {
                         : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     }`}
                   >
-                    {mode}
+                    {mode === "low" ? "Low" : mode === "mid" ? "Normal" : "High"}
                   </button>
                 );
               })}
@@ -798,7 +845,7 @@ export function TodayView() {
             {energy === "low" && (lowEnergyAnchor || lowEnergyRituals.length > 0) && (
               <div className="mt-4 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
                 <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  Low-energy focus — just these today
+                  Low energy: do only these today
                 </div>
                 {lowEnergyAnchor && (
                   <button
@@ -843,9 +890,9 @@ export function TodayView() {
           </div>
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 space-y-4">
-            <h2 className="text-sm font-semibold">Quick Ritual</h2>
+            <h2 className="text-sm font-semibold">Your mood</h2>
             <div>
-              <div className="mb-1.5 text-xs text-[var(--text-secondary)]">How does today feel?</div>
+              <div className="mb-1.5 text-xs text-[var(--text-secondary)]">How do you feel today?</div>
               <div className="flex gap-2">
                 {(["calm", "steady", "tired"] as const).map((m) => (
                   <button
@@ -868,18 +915,18 @@ export function TodayView() {
           {state.settings.activePacks.includes("money") && (
             <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Money Reality Check</h2>
+                <h2 className="text-sm font-semibold">Money this week</h2>
               <button
                 type="button"
                 onClick={() => setActiveTab("packs")}
                 className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
-                Open Pack →
+                Open Packs →
               </button>
             </div>
             {state.packData.weeklyBudget === 0 && state.packData.expenses.length === 0 ? (
               <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                No weekly cap set yet. Add your budget in Packs when you want to track spending.
+                You have no budget. To track your money, add a budget in the Packs tab.
               </p>
             ) : (
               <div className="mt-3 space-y-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
@@ -887,8 +934,8 @@ export function TodayView() {
                   <div>
                     <div className="text-xs text-[var(--text-secondary)]">
                       {state.packData.budgetPeriod === "monthly"
-                        ? "Safe to spend this month"
-                        : "Safe to spend this week"}
+                        ? "Money left this month"
+                        : "Money left this week"}
                     </div>
                     <div className="mt-0.5 text-2xl font-semibold tabular-nums">
                       $
@@ -917,7 +964,7 @@ export function TodayView() {
                 </div>
                 <CalmStackedBar
                   totalOverride={state.packData.weeklyBudget}
-                  emptyLabel="No expenses logged this week"
+                  emptyLabel="No money spent this week"
                   segments={[
                     {
                       label: "Food",
@@ -975,7 +1022,7 @@ export function TodayView() {
         <section className="space-y-4">
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Coming Up</h2>
+              <h2 className="text-sm font-semibold">Next events</h2>
               <button
                 type="button"
                 onClick={() => setActiveTab("calendar")}
@@ -987,7 +1034,7 @@ export function TodayView() {
             <div className="mt-3 space-y-2">
               {state.calendarEvents.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  No upcoming events yet. Sync or add milestones in Calendar.
+                  You have no events. Add events in the Calendar tab.
                 </p>
               ) : (
                 state.calendarEvents.slice(0, 3).map((ev) => (
@@ -1010,11 +1057,11 @@ export function TodayView() {
               energy === "low" ? "opacity-65" : "opacity-100"
             }`}
           >
-            <h2 className="text-sm font-semibold">Weekly Habit Dots</h2>
+            <h2 className="text-sm font-semibold">Habits this week</h2>
             <div className="mt-3 space-y-3">
               {state.habits.length === 0 ? (
                 <p className="text-xs text-[var(--text-secondary)]">
-                  No rituals yet. Add one in Ritual when you&apos;re ready.
+                  You have no habits. Add a habit in the Ritual tab.
                 </p>
               ) : (
                 state.habits.map((habit) => {
@@ -1050,7 +1097,7 @@ export function TodayView() {
             {state.habits.length > 0 && (
               <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
                 <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                  <span>7-day habit trend</span>
+                  <span>Habits done each day</span>
                   <span className="tabular-nums">
                     {state.habits.reduce((s, h) => s + h.weeklyLog.filter(Boolean).length, 0)}/
                     {state.habits.length * 7}
@@ -1074,7 +1121,7 @@ export function TodayView() {
           </div>
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <h2 className="text-sm font-semibold">Persistent Reminders</h2>
+            <h2 className="text-sm font-semibold">Reminders</h2>
             <div className="mt-2.5 space-y-1.5">
               {state.reminders.map((r) => (
                 <div
@@ -1123,7 +1170,7 @@ export function TodayView() {
                 type="text"
                 value={newReminder}
                 onChange={(e) => setNewReminder(e.target.value)}
-                placeholder="Pin a reminder..."
+                placeholder="Type a reminder and push Enter"
                 className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
             </form>
@@ -1131,16 +1178,16 @@ export function TodayView() {
 
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Quick Note</h2>
+              <h2 className="text-sm font-semibold">Note</h2>
               {noteSavedToast && (
-                <span className="text-[11px] text-[var(--accent-sage)]">Sent to Dump</span>
+                <span className="text-[11px] text-[var(--accent-sage)]">Saved to the Dump tab</span>
               )}
             </div>
             <textarea
               rows={2}
               value={quickNote}
               onChange={(e) => setQuickNote(e.target.value)}
-              placeholder="Jot a stray thought — syncs to Dump..."
+              placeholder="Write a note. It goes to the Dump tab."
               className="mt-2.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
             />
             <div className="mt-2 flex justify-end">
@@ -1149,7 +1196,7 @@ export function TodayView() {
                 onClick={handleSaveQuickNote}
                 className="btn-tactile rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
               >
-                Save to Dump
+                Save note
               </button>
             </div>
           </div>
@@ -1159,7 +1206,7 @@ export function TodayView() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <MoonStar className="size-4 text-[var(--accent-ochre)]" />
-                <h2 className="text-sm font-semibold">End-of-Day Closure</h2>
+                <h2 className="text-sm font-semibold">End your day</h2>
               </div>
               {isClosedToday && (
                 <button
@@ -1179,15 +1226,15 @@ export function TodayView() {
             {isClosedToday ? (
               <div className="mt-3 space-y-2 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 p-3.5">
                 <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Win: {state.dailyClosure?.winNote}
+                  Done today: {state.dailyClosure?.winNote}
                 </p>
                 {state.dailyClosure?.letGoNote && (
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Set aside: {state.dailyClosure.letGoNote}
+                    For tomorrow: {state.dailyClosure.letGoNote}
                   </p>
                 )}
                 <p className="text-[11px] text-[var(--text-secondary)]">
-                  Rest well — tomorrow starts fresh.
+                  Your day is closed. Tomorrow is a new day.
                 </p>
               </div>
             ) : (
@@ -1204,14 +1251,14 @@ export function TodayView() {
                   type="text"
                   value={closureWin}
                   onChange={(e) => setClosureWin(e.target.value)}
-                  placeholder="One small win from today..."
+                  placeholder="Write 1 thing you did today"
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <input
                   type="text"
                   value={closureLetGo}
                   onChange={(e) => setClosureLetGo(e.target.value)}
-                  placeholder="Leave for tomorrow (optional)..."
+                  placeholder="Write 1 thing for tomorrow (optional)"
                   className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <div className="flex justify-end">
@@ -1219,7 +1266,7 @@ export function TodayView() {
                     type="submit"
                     className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                   >
-                    Close today
+                    End my day
                   </button>
                 </div>
               </form>

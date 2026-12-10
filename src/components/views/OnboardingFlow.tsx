@@ -91,7 +91,7 @@ export function OnboardingFlow() {
           <div className="mb-6 flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
               <UntangleLogo size="sm" showWordmark={false} badge={false} />
-              <span>Quick Untangle</span>
+              <span>Quick setup</span>
               {step !== "loading" && (
                 <span className="tabular-nums">· Step {step} of 2</span>
               )}
@@ -101,7 +101,7 @@ export function OnboardingFlow() {
               onClick={skipOnboarding}
               className="text-xs text-[var(--text-secondary)] underline-offset-4 hover:text-[var(--text-primary)] hover:underline"
             >
-              Skip to workspace
+              Skip setup
             </button>
           </div>
 
@@ -110,10 +110,10 @@ export function OnboardingFlow() {
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
                   <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
-                    Let&apos;s clear your desk first.
+                    Write down your tasks
                   </h1>
                   <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                    Tap a few quick ideas or type whatever is on your mind—one line each.
+                    Select an example or type your tasks. Write 1 task on each line.
                   </p>
                 </div>
                 <DeskAtmosphereIllustration className="hidden h-16 w-24 shrink-0 sm:block" />
@@ -141,7 +141,7 @@ export function OnboardingFlow() {
               {/* Tappable example chips — start without typing */}
               <div className="space-y-1.5">
                 <span className="text-xs font-medium text-[var(--text-secondary)]">
-                  Tap to add examples
+                  Select to add an example
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                   {EXAMPLE_CHIPS.map((chip) => {
@@ -172,7 +172,7 @@ export function OnboardingFlow() {
                   htmlFor="onb-dump"
                   className="text-xs font-medium text-[var(--text-secondary)]"
                 >
-                  Brain dump (one per line)
+                  Your tasks (1 on each line)
                 </label>
                 <textarea
                   id="onb-dump"
@@ -180,7 +180,7 @@ export function OnboardingFlow() {
                   value={dumpText}
                   onChange={(e) => setDumpText(e.target.value)}
                   className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 p-4 text-sm leading-relaxed focus:border-[var(--text-primary)] focus:outline-none"
-                  placeholder="Write anything weighing on you..."
+                  placeholder="Type a task, for example: Pay rent"
                 />
               </div>
 
@@ -190,7 +190,7 @@ export function OnboardingFlow() {
                   onClick={handleStep1Continue}
                   className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--bg-canvas)]"
                 >
-                  <span>Untangle this</span>
+                  <span>Next</span>
                   <ArrowRight className="size-4" />
                 </button>
               </div>
@@ -199,7 +199,7 @@ export function OnboardingFlow() {
 
           {step === "loading" && (
             <div className="onb-step flex min-h-[260px] flex-col items-center justify-center">
-              <ThreadLoader message="Untangling your thoughts..." />
+              <ThreadLoader message="Sorting your tasks..." />
             </div>
           )}
 
@@ -207,16 +207,16 @@ export function OnboardingFlow() {
             <div className="onb-step space-y-6">
               <div className="space-y-2">
                 <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
-                  Pick your one thing for today.
+                  Select your top tasks for today
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Start with 1 clear anchor (or up to 3). Everything else goes safely to your Dump.
+                  Select 1 to 3 top tasks. We save all other tasks as notes in the Dump tab.
                 </p>
               </div>
 
               {dumpLines.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 text-xs text-[var(--text-secondary)]">
-                  Your desk is completely open. You can add your first anchor right on Today.
+                  You did not write any tasks. You can add your first top task in the Today tab.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -235,7 +235,7 @@ export function OnboardingFlow() {
                       >
                         <span className="truncate pr-3">{line}</span>
                         <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-                          {chosen ? "Today's Anchor" : "Save to Dump"}
+                          {chosen ? "Top task" : "Save to Dump tab"}
                         </span>
                       </button>
                     );
@@ -256,7 +256,7 @@ export function OnboardingFlow() {
                   onClick={handleFinish}
                   className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--accent-terracotta)] px-5 py-2.5 text-sm font-medium text-white"
                 >
-                  <span>Open Today</span>
+                  <span>Go to Today</span>
                   <ArrowRight className="size-4" />
                 </button>
               </div>

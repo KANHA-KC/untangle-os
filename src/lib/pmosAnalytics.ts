@@ -273,7 +273,7 @@ export function buildDoctorSummaryText(
   experiment?: PmosExperiment | null
 ): string {
   const lines = [
-    "Untangle OS — PMOS & Cycle Summary",
+    "Untangle — Period and symptom summary",
     `Generated: ${getTodayIso()}`,
     `Logged daily check-ins: ${logs.length}`,
     insights.avgCycleLength !== null

@@ -37,9 +37,9 @@ const FLOW_OPTIONS: { id: PmosFlow; label: string }[] = [
 ];
 
 const CRAVING_OPTIONS: { id: PmosCravings; label: string }[] = [
-  { id: "none", label: "Steady" },
+  { id: "none", label: "No cravings" },
   { id: "mild", label: "Mild cravings" },
-  { id: "strong", label: "Strong dips" },
+  { id: "strong", label: "Strong cravings" },
 ];
 
 const MOOD_OPTIONS: { id: PmosMoodTag; label: string }[] = [
@@ -51,20 +51,20 @@ const MOOD_OPTIONS: { id: PmosMoodTag; label: string }[] = [
   { id: "foggy", label: "Brain fog" },
 ];
 
-const SYMPTOM_OPTIONS: { id: PmosSymptom; label: string }[] = [
+const SYMPTOM_OPTIONS: { id: PmosSymptom; label: string; pmosOnly?: boolean }[] = [
   { id: "bloating", label: "Bloating" },
   { id: "cramps", label: "Cramps" },
-  { id: "acne", label: "Breakout" },
-  { id: "hair_shedding", label: "Hair shedding" },
-  { id: "fatigue", label: "Fatigue" },
+  { id: "acne", label: "Acne", pmosOnly: true },
+  { id: "hair_shedding", label: "Hair shedding", pmosOnly: true },
+  { id: "fatigue", label: "Tired" },
   { id: "headache", label: "Headache" },
 ];
 
-const CARE_OPTIONS: { id: PmosCareCheck; label: string }[] = [
-  { id: "protein_breakfast", label: "Protein-first breakfast" },
-  { id: "post_meal_walk", label: "10m post-meal walk" },
-  { id: "meds_supplements", label: "Supplements / meds" },
-  { id: "hydrated", label: "Hydrated" },
+const CARE_OPTIONS: { id: PmosCareCheck; label: string; pmosOnly?: boolean }[] = [
+  { id: "protein_breakfast", label: "Ate protein at breakfast", pmosOnly: true },
+  { id: "post_meal_walk", label: "Walked 10 minutes after a meal", pmosOnly: true },
+  { id: "meds_supplements", label: "Took medicine or supplements" },
+  { id: "hydrated", label: "Drank enough water" },
 ];
 
 function toggleInList<T>(list: T[], item: T): T[] {
@@ -78,7 +78,9 @@ export function PmosPackCard() {
     removePmosPeriodStart,
     upsertPmosLog,
     removePmosLog,
+    setPmosEnabled,
   } = useUntangle();
+  const pmosEnabled = state.packData.pmosEnabled ?? false;
 
   const todayIso = getTodayIso();
   const periodStarts = useMemo(
@@ -151,7 +153,7 @@ export function PmosPackCard() {
         logPmosPeriodStart(logDate);
       }
     }
-    setSavedToast(`Saved for ${formatIsoToDdMmYyyy(logDate)}`);
+    setSavedToast(`Saved for ${formatIsoToDdMmYyyy(logDate)}.`);
     trackEvent("pmos_checkin_saved", { step });
     setTimeout(() => setSavedToast(""), 2400);
   };
@@ -230,29 +232,45 @@ export function PmosPackCard() {
           <div className="flex flex-wrap items-center gap-2">
             <Activity className="size-4 text-[var(--accent-terracotta)]" />
             <h2 className="font-serif text-xl font-normal tracking-tight">
-              PMOS &amp; Cycle Companion
+              Period tracker
             </h2>
-            <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-              Polyendocrine Metabolic Ovarian Syndrome
-            </span>
+            {pmosEnabled && (
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                PMOS fields on
+              </span>
+            )}
           </div>
+          <label className="flex w-fit cursor-pointer items-center gap-2 py-1 text-xs text-[var(--text-primary)]">
+            <input
+              type="checkbox"
+              checked={pmosEnabled}
+              onChange={(e) => setPmosEnabled(e.target.checked)}
+              className="size-4 cursor-pointer accent-[var(--accent-terracotta)]"
+            />
+            <span>
+              I have PMOS{" "}
+              <span className="text-[var(--text-secondary)]">
+                (Polyendocrine Metabolic Ovarian Syndrome). Shows extra fields for PMOS.
+              </span>
+            </span>
+          </label>
           <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
             {insights.cycleDay !== null ? (
               <>
                 <span>
                   <span className="font-semibold text-[var(--text-primary)] tabular-nums">
-                    Cycle Day {insights.cycleDay}
+                    Day {insights.cycleDay} of your cycle
                   </span>{" "}
                   · {insights.phaseLabel}
                 </span>
                 {insights.latestStart && (
                   <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] tabular-nums">
-                    Started {formatIsoToDdMmYyyy(insights.latestStart)}
+                    Period started {formatIsoToDdMmYyyy(insights.latestStart)}
                     <button
                       type="button"
                       onClick={() => removePmosPeriodStart(insights.latestStart!)}
-                      aria-label={`Remove cycle start ${formatIsoToDdMmYyyy(insights.latestStart)}`}
-                      title="Remove this cycle start date"
+                      aria-label={`Remove period start date ${formatIsoToDdMmYyyy(insights.latestStart)}`}
+                      title="Remove this period start date"
                       className="text-[var(--text-secondary)] hover:text-[var(--accent-terracotta)]"
                     >
                       <X className="size-3" />
@@ -261,7 +279,7 @@ export function PmosPackCard() {
                 )}
               </>
             ) : (
-              <span>Symptom-first tracking · Log a check-in or period start date anytime.</span>
+              <span>Add a daily check-in or the date your period started. You can do this at any time.</span>
             )}
           </div>
         </div>
@@ -274,7 +292,7 @@ export function PmosPackCard() {
               className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--accent-terracotta)]/40 bg-[var(--accent-terracotta)]/12 px-3.5 py-1.5 text-xs font-medium text-[var(--accent-terracotta)]"
             >
               <Check className="size-3.5" />
-              <span>Started today · Remove</span>
+              <span>Period started today · Remove</span>
             </button>
           ) : (
             <button
@@ -283,7 +301,7 @@ export function PmosPackCard() {
               className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1.5 text-xs font-medium text-white"
             >
               <Plus className="size-3.5" />
-              <span>Period started today</span>
+              <span>My period started today</span>
             </button>
           )}
           <button
@@ -291,7 +309,7 @@ export function PmosPackCard() {
             onClick={() => setShowPastPicker((v) => !v)}
             className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
           >
-            {showPastPicker ? "Hide dates" : "Log past start"}
+            {showPastPicker ? "Hide dates" : "Add an earlier start date"}
           </button>
         </div>
       </div>
@@ -305,7 +323,7 @@ export function PmosPackCard() {
               onChange={setPastStartInput}
               maxDate={todayIso}
               align="left"
-              placeholder="Pick DD/MM/YYYY"
+              placeholder="Select a date (DD/MM/YYYY)"
               ariaLabel="Past period start date"
             />
             <button
@@ -318,12 +336,12 @@ export function PmosPackCard() {
               }}
               className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
             >
-              Add Day 1
+              Add start date
             </button>
           </div>
           {periodStarts.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[var(--text-secondary)]">Logged starts:</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">Period start dates:</span>
               {periodStarts.map((d) => (
                 <span
                   key={d}
@@ -349,9 +367,9 @@ export function PmosPackCard() {
       <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold">15-Second Check-In</h3>
+              <h3 className="text-sm font-semibold">Daily check-in</h3>
               <p className="text-[11px] text-[var(--text-secondary)]">
-                Log symptoms, energy, or flow—no rigid cycle required.
+                Record your bleeding, energy and symptoms. Your cycle does not have to be regular.
               </p>
             </div>
             <CustomDatePicker
@@ -359,16 +377,16 @@ export function PmosPackCard() {
               onChange={loadDateIntoForm}
               maxDate={todayIso}
               align="right"
-              ariaLabel="Check-in date"
+              ariaLabel="Date of the check-in"
             />
           </div>
 
           {/* Stepper Pills */}
           <div className="grid grid-cols-3 gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1">
             {[
-              { id: 1 as const, label: "1. Flow" },
-              { id: 2 as const, label: "2. Signals" },
-              { id: 3 as const, label: "3. Care" },
+              { id: 1 as const, label: "1. Bleeding" },
+              { id: 2 as const, label: "2. Symptoms" },
+              { id: 3 as const, label: "3. Self-care" },
             ].map((s) => (
               <button
                 key={s.id}
@@ -390,7 +408,7 @@ export function PmosPackCard() {
             <div className="space-y-4 pt-1">
               <div>
                 <div className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
-                  Flow today
+                  Bleeding today
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {FLOW_OPTIONS.map((opt) => (
@@ -412,7 +430,7 @@ export function PmosPackCard() {
 
               <div>
                 <div className="mb-2 text-xs font-medium text-[var(--text-secondary)]">
-                  Energy level (1 = drained · 5 = steady)
+                  Your energy level (1 = very low, 5 = high)
                 </div>
                 <div className="grid grid-cols-5 gap-2">
                   {([1, 2, 3, 4, 5] as const).map((lvl) => (
@@ -439,7 +457,7 @@ export function PmosPackCard() {
                     onClick={handleSaveCheckIn}
                     className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                   >
-                    Save now (15s)
+                    Save
                   </button>
                   {savedToast && (
                     <span className="text-xs font-medium text-[var(--accent-sage)]">
@@ -452,7 +470,7 @@ export function PmosPackCard() {
                   onClick={() => setStep(2)}
                   className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
-                  Add details →
+                  Add more details →
                 </button>
               </div>
             </div>
@@ -461,9 +479,10 @@ export function PmosPackCard() {
           {/* Step 2: Metabolic, Mood & Endocrine Signals */}
           {step === 2 && (
             <div className="space-y-4 pt-1">
+              {pmosEnabled && (
               <div>
                 <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                  Glucose &amp; cravings
+                  Food and sugar cravings
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {CRAVING_OPTIONS.map((opt) => (
@@ -482,10 +501,11 @@ export function PmosPackCard() {
                   ))}
                 </div>
               </div>
+              )}
 
               <div>
                 <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                  Emotional texture
+                  Mood
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {MOOD_OPTIONS.map((m) => {
@@ -510,10 +530,10 @@ export function PmosPackCard() {
 
               <div>
                 <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                  Physical &amp; hormonal signs
+                  Body symptoms
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {SYMPTOM_OPTIONS.map((s) => {
+                  {SYMPTOM_OPTIONS.filter((o) => pmosEnabled || !o.pmosOnly).map((s) => {
                     const active = symptoms.includes(s.id);
                     return (
                       <button
@@ -546,7 +566,7 @@ export function PmosPackCard() {
                   onClick={() => setStep(3)}
                   className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                 >
-                  Next: Care →
+                  Next: Self-care →
                 </button>
               </div>
             </div>
@@ -557,10 +577,10 @@ export function PmosPackCard() {
             <div className="space-y-4 pt-1">
               <div>
                 <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                  Supportive micro-habits (no grades, just awareness)
+                  Healthy habits today (select all that you did)
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {CARE_OPTIONS.map((c) => {
+                  {CARE_OPTIONS.filter((o) => pmosEnabled || !o.pmosOnly).map((c) => {
                     const checked = careChecks.includes(c.id);
                     return (
                       <button
@@ -593,7 +613,7 @@ export function PmosPackCard() {
                 type="text"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Optional note (sleep, stress trigger, lab reminder)..."
+                placeholder="Note (optional). For example: sleep, stress or a lab test"
                 className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
 
@@ -626,7 +646,7 @@ export function PmosPackCard() {
           {logs.length > 0 && (
             <div className="border-t border-[var(--border-hairline)] pt-3">
               <div className="mb-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                Logged check-ins (click to edit, × to delete)
+                Saved check-ins. Select a date to change it. Select × to delete it.
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {[...logs]
@@ -646,7 +666,7 @@ export function PmosPackCard() {
                         onClick={() => loadDateIntoForm(l.date)}
                         className="hover:text-[var(--text-primary)]"
                       >
-                        {formatIsoToDdMmYyyy(l.date)} · E{l.energy}
+                        {formatIsoToDdMmYyyy(l.date)} · Energy {l.energy}
                       </button>
                       <button
                         type="button"
@@ -670,21 +690,21 @@ export function PmosPackCard() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <TrendingUp className="size-4 text-[var(--accent-sage)]" />
-              <h3 className="text-sm font-semibold">Energy vs. Symptom &amp; Craving Load</h3>
+              <h3 className="text-sm font-semibold">Energy and symptoms over time</h3>
             </div>
             <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1">
                 <span className="size-2 rounded-full bg-[var(--accent-sage)]" /> Energy
               </span>
               <span className="inline-flex items-center gap-1">
-                <span className="size-2 rounded-full bg-[var(--accent-terracotta)]" /> Symptom load
+                <span className="size-2 rounded-full bg-[var(--accent-terracotta)]" /> Symptoms
               </span>
             </div>
           </div>
 
           {series.length < 2 ? (
             <p className="py-8 text-center text-xs text-[var(--text-secondary)]">
-              Log at least 2 daily check-ins to reveal your Energy vs. Symptom trendline.
+              Add 2 or more daily check-ins to see this chart.
             </p>
           ) : (
             <div>
@@ -692,7 +712,7 @@ export function PmosPackCard() {
                 viewBox={`0 0 ${chartW} ${chartH}`}
                 className="h-36 w-full overflow-visible"
                 role="img"
-                aria-label="Energy versus symptom load trendline"
+                aria-label="Chart of energy and symptoms over time"
               >
                 {[1, 3, 5].map((tick) => (
                   <line
@@ -739,10 +759,10 @@ export function PmosPackCard() {
               <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
                 <span>
                   {activeHover
-                    ? `${activeHover.shortLabel}: Energy ${activeHover.energy}/5 · Load ${activeHover.loadScore}/5 · Flow ${activeHover.flow}`
+                    ? `${activeHover.shortLabel}: Energy ${activeHover.energy}/5 · Symptoms ${activeHover.loadScore}/5 · Bleeding: ${FLOW_OPTIONS.find((f) => f.id === activeHover.flow)?.label ?? activeHover.flow}`
                     : `${series[0].shortLabel} → ${series[series.length - 1].shortLabel} (${series.length} days)`}
                 </span>
-                {insights.avgEnergy !== null && <span>Avg energy {insights.avgEnergy}/5</span>}
+                {insights.avgEnergy !== null && <span>Average energy {insights.avgEnergy}/5</span>}
               </div>
             </div>
           )}
@@ -752,18 +772,17 @@ export function PmosPackCard() {
         <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-5 lg:col-span-5 flex flex-col justify-between space-y-4">
           <div className="space-y-2.5">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Cycle Length Spread</h3>
+              <h3 className="text-sm font-semibold">Length of your cycles</h3>
               {insights.avgCycleLength !== null && (
                 <span className="text-xs font-medium text-[var(--accent-slate)] tabular-nums">
-                  Avg {insights.avgCycleLength}d
+                  Average {insights.avgCycleLength} days
                 </span>
               )}
             </div>
 
             {cLengths.length < 2 ? (
               <p className="py-4 text-xs text-[var(--text-secondary)]">
-                Log 3 period start dates (2 completed cycles) to plot your cycle variability
-                trendline.
+                Add 3 period start dates to see this chart. 3 dates give 2 full cycles.
               </p>
             ) : (
               <svg viewBox={`0 0 ${cycW} ${cycH}`} className="h-28 w-full overflow-visible">
@@ -800,7 +819,7 @@ export function PmosPackCard() {
             {insights.topSignals.length > 0 && (
               <div className="space-y-1.5 pt-1">
                 <div className="text-[11px] font-medium text-[var(--text-secondary)]">
-                  Top recurring signals
+                  Most common symptoms
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {insights.topSignals.map((sig) => (
@@ -808,7 +827,7 @@ export function PmosPackCard() {
                       key={sig.label}
                       className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] tabular-nums"
                     >
-                      {sig.label} · {sig.count}d
+                      {sig.label} · {sig.count} {sig.count === 1 ? "day" : "days"}
                     </span>
                   ))}
                 </div>
@@ -824,7 +843,7 @@ export function PmosPackCard() {
                 className="btn-tactile inline-flex flex-1 items-center justify-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
               >
                 <Copy className="size-3.5" />
-                <span>{copiedSummary ? "Copied Summary" : "Doctor Summary"}</span>
+                <span>{copiedSummary ? "Summary copied" : "Copy summary for your doctor"}</span>
               </button>
               <button
                 type="button"
@@ -833,11 +852,11 @@ export function PmosPackCard() {
                 className="btn-tactile inline-flex items-center justify-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)] disabled:opacity-40"
               >
                 <Download className="size-3.5" />
-                <span>CSV</span>
+                <span>Download CSV</span>
               </button>
             </div>
             <p className="text-[10px] text-[var(--text-secondary)]">
-              Self-tracking &amp; educational insights only — not a substitute for medical advice.
+              This is for your own records only. It is not medical advice. Talk to a doctor about your health.
             </p>
           </div>
         </div>

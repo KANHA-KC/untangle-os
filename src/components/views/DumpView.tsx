@@ -25,6 +25,12 @@ const COLOR_DOT: Record<TrackColor, string> = {
   slate: "bg-[var(--accent-slate)]",
 };
 
+const TIME_BLOCK_LABEL: Record<string, string> = {
+  morning: "Morning",
+  afternoon: "Afternoon",
+  evening: "Evening",
+};
+
 type ActivePopover = {
   lineIndex: number;
   kind: "today" | "track" | "calendar";
@@ -80,17 +86,17 @@ export function DumpView() {
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
-            Brain Dump
+            Notes
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Drop stray thoughts anytime with ⌘D, then choose exactly where each line belongs.
+            Write a note at any time with ⌘D. Then select where each line goes.
           </p>
         </div>
 
         <button
           type="button"
           onClick={() => {
-            const id = addDumpNote("New brain dump", "", "unsorted");
+            const id = addDumpNote("New note", "", "unsorted");
             setFolder("unsorted");
             setSelectedNoteId(id);
             setConfirmDeleteNote(false);
@@ -98,7 +104,7 @@ export function DumpView() {
           className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
         >
           <Plus className="size-3.5" />
-          <span>New Note</span>
+          <span>Add note</span>
         </button>
       </div>
 
@@ -136,7 +142,7 @@ export function DumpView() {
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[var(--border-hairline)] p-5 text-center">
                 <CalmThreadSpoolIllustration className="h-12 w-16" />
                 <p className="text-xs text-[var(--text-secondary)] text-pretty">
-                  Mind feels clear. Drop a stray thought anytime with ⌘D.
+                  No notes here. Press ⌘D at any time to write a note.
                 </p>
               </div>
             ) : (
@@ -175,7 +181,7 @@ export function DumpView() {
           {!activeNote ? (
             <div className="flex min-h-[280px] flex-col items-center justify-center text-center">
               <p className="text-sm text-[var(--text-secondary)]">
-                Select a note or create a new brain dump to start untangling.
+                Select a note, or select Add note to write a new note.
               </p>
             </div>
           ) : (
@@ -210,7 +216,7 @@ export function DumpView() {
                         activeNote.folder === "pinned" ? "unsorted" : "pinned"
                       )
                     }
-                    title={activeNote.folder === "pinned" ? "Unpin" : "Pin note"}
+                    title={activeNote.folder === "pinned" ? "Unpin note" : "Pin note"}
                     aria-label={activeNote.folder === "pinned" ? "Unpin note" : "Pin note"}
                     className={`btn-tactile rounded-full border border-[var(--border-hairline)] p-2 text-xs ${activeNote.folder === "pinned"
                       ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
@@ -273,18 +279,18 @@ export function DumpView() {
                 rows={5}
                 value={activeNote.content}
                 onChange={(e) => updateDumpNote(activeNote.id, e.target.value)}
-                placeholder="Write freely — one thought per line makes organizing effortless..."
+                placeholder="Type your note. Write 1 idea on each line. Then you can send each line to a different place."
                 className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 text-sm leading-relaxed focus:border-[var(--text-primary)] focus:outline-none"
               />
 
               {/* One-Click Line Organization with Explicit Destination Pickers */}
               <div className="space-y-2.5">
                 <div className="text-xs font-medium text-[var(--text-secondary)]">
-                  Send each line where it belongs
+                  Send each line to a place
                 </div>
                 {lines.length === 0 ? (
                   <p className="text-xs text-[var(--text-secondary)]">
-                    Add lines above to send them to Today, a specific Path Track, Parking Lot, or Calendar.
+                    Type lines in the note above. Then send each line to the Today tab, a project in the Path tab, the Later list, or the Calendar tab.
                   </p>
                 ) : (
                   <div className="space-y-2">
@@ -336,17 +342,17 @@ export function DumpView() {
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-40">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-1.5">
                                     <div className="px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-                                      Send to Today as…
+                                      Add to Today as
                                     </div>
                                     <button
                                       type="button"
                                       onClick={() => {
                                         triageLineToToday(line, { isAnchor: true, timeBlock: "morning" });
-                                        showToast("Added as Today Anchor", lineKey, "Anchor");
+                                        showToast("Added as a top task for today", lineKey, "Top task");
                                       }}
                                       className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]"
                                     >
-                                      Top 3 Anchor
+                                      Top task
                                     </button>
                                     {(["morning", "afternoon", "evening"] as TimeBlock[]).map((b) => (
                                       <button
@@ -354,11 +360,11 @@ export function DumpView() {
                                         type="button"
                                         onClick={() => {
                                           triageLineToToday(line, { isAnchor: false, timeBlock: b });
-                                          showToast(`Sent to ${b}`, lineKey, `Today · ${b}`);
+                                          showToast(`Added to Today: ${TIME_BLOCK_LABEL[b] ?? b}`, lineKey, `Today · ${TIME_BLOCK_LABEL[b] ?? b}`);
                                         }}
                                         className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs capitalize hover:bg-[var(--bg-subtle)]"
                                       >
-                                        {b}
+                                        {TIME_BLOCK_LABEL[b] ?? b}
                                       </button>
                                     ))}
                                   </LiquidGlass>
@@ -378,7 +384,7 @@ export function DumpView() {
                                 className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
                               >
                                 <Compass className="size-3" />
-                                <span>Track</span>
+                                <span>Project</span>
                                 <ChevronDown className="size-2.5 text-[var(--text-secondary)]" />
                               </button>
 
@@ -386,11 +392,11 @@ export function DumpView() {
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-56">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-1.5">
                                     <div className="px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
-                                      Choose Path Track
+                                      Select a project
                                     </div>
                                     {activeTracks.length === 0 ? (
                                       <p className="px-2.5 py-2 text-xs text-[var(--text-secondary)]">
-                                        No active tracks yet.
+                                        No active projects. Add a project in the Path tab.
                                       </p>
                                     ) : (
                                       activeTracks.map((tr) => (
@@ -420,11 +426,11 @@ export function DumpView() {
                               type="button"
                               onClick={() => {
                                 triageLineToParkingLot(line);
-                                showToast("Parked for later", lineKey, "Parked");
+                                showToast("Moved to the Later list", lineKey, "Later");
                               }}
                               className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
                             >
-                              Park
+                              Later
                             </button>
 
                             {/* Calendar Date Picker */}
@@ -439,7 +445,7 @@ export function DumpView() {
                                 className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
                               >
                                 <Calendar className="size-3" />
-                                <span>Schedule</span>
+                                <span>Calendar</span>
                                 <ChevronDown className="size-2.5 text-[var(--text-secondary)]" />
                               </button>
 
@@ -447,11 +453,12 @@ export function DumpView() {
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-48">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-2 space-y-2">
                                     <div className="text-[10px] font-medium text-[var(--text-secondary)]">
-                                      Pick December day
+                                      Select a day in December
                                     </div>
                                     <div className="flex items-center gap-2">
                                       <input
                                         type="number"
+                                        aria-label="Day in December"
                                         min={1}
                                         max={31}
                                         value={calendarDay}
@@ -467,14 +474,14 @@ export function DumpView() {
                                         onClick={() => {
                                           triageLineToCalendar(line, calendarDay);
                                           showToast(
-                                            `Scheduled for Dec ${calendarDay}`,
+                                            `Added to the Calendar tab on Dec ${calendarDay}`,
                                             lineKey,
                                             `Dec ${calendarDay}`
                                           );
                                         }}
                                         className="btn-tactile flex-1 rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-xs font-medium text-[var(--bg-canvas)]"
                                       >
-                                        Set
+                                        Add
                                       </button>
                                     </div>
                                   </LiquidGlass>

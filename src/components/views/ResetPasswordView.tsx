@@ -25,11 +25,11 @@ export function ResetPasswordView() {
     setNotice(null);
 
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError("Use 6 or more characters for your password.");
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords do not match. Please try again.");
+      setError("The 2 passwords are not the same. Type them again.");
       return;
     }
 
@@ -37,10 +37,10 @@ export function ResetPasswordView() {
     try {
       const result = await updatePassword(password);
       if (!result.ok) {
-        setError(result.error ?? "Unable to update password. Please request a new reset link.");
+        setError(result.error ?? "We could not change your password. Ask for a new reset link.");
         return;
       }
-      setNotice("Password updated. Taking you to your desk...");
+      setNotice("Your password is changed. Opening the app...");
       setTimeout(() => {
         router.push("/app");
       }, 900);
@@ -63,7 +63,7 @@ export function ResetPasswordView() {
         <button
           type="button"
           onClick={(e) => toggleTheme({ x: e.clientX, y: e.clientY })}
-          aria-label="Toggle color theme"
+          aria-label="Change between light mode and dark mode"
           className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           {state.settings.theme === "light" ? (
@@ -82,10 +82,10 @@ export function ResetPasswordView() {
             </div>
 
             <h1 className="font-serif text-3xl font-normal tracking-tight text-[var(--text-primary)]">
-              Choose a new password
+              Set a new password
             </h1>
             <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-              Set a fresh password for your Untangle workspace.
+              Type a new password for your Untangle account.
             </p>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
@@ -104,7 +104,7 @@ export function ResetPasswordView() {
                     autoFocus
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 6 characters"
+                    placeholder="Use 6 or more characters"
                     className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-4 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                     required
                   />
@@ -136,7 +136,7 @@ export function ResetPasswordView() {
                   autoComplete="new-password"
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="Re-enter your new password"
+                  placeholder="Type your new password again"
                   className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                   required
                 />
@@ -165,7 +165,7 @@ export function ResetPasswordView() {
                 disabled={submitting}
                 className="btn-tactile mt-2 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] px-4 py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60"
               >
-                <span>{submitting ? "Updating password..." : "Update password"}</span>
+                <span>{submitting ? "Changing password..." : "Change password"}</span>
                 <ArrowRight className="size-4" />
               </button>
             </form>

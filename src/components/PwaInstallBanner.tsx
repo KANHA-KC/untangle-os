@@ -72,18 +72,18 @@ export function PwaInstallBanner() {
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
             <p className="text-xs font-semibold text-[var(--text-primary)]">
-              Install Untangle
+              Add Untangle to your device
             </p>
             <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
               {isIosHint
-                ? "Tap Share in Safari, then “Add to Home Screen” for offline access."
-                : "Keep your desk one tap away with offline support."}
+                ? "In Safari, tap Share. Then tap “Add to Home Screen”. You can then use the app offline."
+                : "Open Untangle with 1 tap. You can use the app offline."}
             </p>
           </div>
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Dismiss install prompt"
+            aria-label="Close this message"
             className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
           >
             <X className="size-3.5" />
@@ -97,7 +97,7 @@ export function PwaInstallBanner() {
             className="btn-tactile mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Download className="size-3.5" />
-            <span>Install App</span>
+            <span>Install app</span>
           </button>
         )}
       </LiquidGlass>

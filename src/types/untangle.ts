@@ -219,5 +219,7 @@ export interface UntangleState {
     pmosPeriodStarts?: string[];
     pmosLogs?: PmosDailyLog[];
     pmosExperiment?: PmosExperiment | null;
+    /** User ticked "I have PMOS": shows PMOS-only fields in the period tracker. */
+    pmosEnabled?: boolean;
   };
 }

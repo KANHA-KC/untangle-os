@@ -45,7 +45,7 @@ export function TopNav() {
     }
     if (logoClicksRef.current >= 4) {
       logoClicksRef.current = 0;
-      triggerThreadTransition("Untangling your workspace...", 4500);
+      triggerThreadTransition("Loading the app...", 4500);
       return;
     }
     logoClickResetRef.current = setTimeout(() => {
@@ -142,7 +142,7 @@ export function TopNav() {
                 type="button"
                 onClick={() => setProfileOpen((o) => !o)}
                 className="btn-tactile flex size-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]/45"
-                aria-label={user ? `Profile menu (${user.name})` : "Account and workspace menu"}
+                aria-label={user ? `Account menu (${user.name})` : "Account and settings menu"}
                 aria-expanded={profileOpen}
               >
                 <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
@@ -189,21 +189,21 @@ export function TopNav() {
                     </div>
                   ) : (
                     <p className="truncate text-xs text-[var(--text-secondary)]">
-                      Local guest workspace
+                      Guest. Your data is saved on this device only.
                     </p>
                   )}
                 </div>
               </div>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                Workspace Modules
+                Turn on more tabs
               </div>
               <button
                 type="button"
                 onClick={() => toggleFeatureUnlock("calendar")}
                 className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
-                <span>Show Calendar tab</span>
+                <span>Show the Calendar tab</span>
                 <span className="text-xs text-[var(--text-secondary)]">
                   {state.settings.unlockedCalendar ? "On" : "Off"}
                 </span>
@@ -213,7 +213,7 @@ export function TopNav() {
                 onClick={() => toggleFeatureUnlock("packs")}
                 className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
-                <span>Show Life Packs tab</span>
+                <span>Show the Packs tab</span>
                 <span className="text-xs text-[var(--text-secondary)]">
                   {state.settings.unlockedPacks ? "On" : "Off"}
                 </span>
@@ -227,7 +227,7 @@ export function TopNav() {
                 className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
                 <Sparkles className="size-4 text-[var(--accent-ochre)]" />
-                <span>Run 3-min Untangle flow</span>
+                <span>Do the setup again (3 min)</span>
               </button>
               <button
                 type="button"
@@ -238,7 +238,7 @@ export function TopNav() {
                 className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]/70"
               >
                 <RotateCcw className="size-4" />
-                <span>Fresh Start (archive stale)</span>
+                <span>Start again (save old tasks as a note)</span>
               </button>
               <Link
                 href="/#waitlist"
@@ -247,7 +247,7 @@ export function TopNav() {
               >
                 <span className="flex items-center gap-2">
                   <Cloud className="size-4 text-[var(--accent-slate)]" />
-                  <span>Cloud Sync &amp; Mobile</span>
+                  <span>Sync across devices</span>
                 </span>
                 <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
                   Beta
@@ -282,7 +282,7 @@ export function TopNav() {
                     className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]/70"
                   >
                     <LogOut className="size-4" />
-                    <span>Sign out</span>
+                    <span>Log out</span>
                   </button>
                 </>
               ) : (

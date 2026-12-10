@@ -93,11 +93,11 @@ export function CalendarView() {
 
   const weeklyDensityData = useMemo(() => {
     const ranges = [
-      { label: "W1", min: 1, max: 6 },
-      { label: "W2", min: 7, max: 13 },
-      { label: "W3", min: 14, max: 20 },
-      { label: "W4", min: 21, max: 27 },
-      { label: "W5", min: 28, max: 31 },
+      { label: "Week 1", min: 1, max: 6 },
+      { label: "Week 2", min: 7, max: 13 },
+      { label: "Week 3", min: 14, max: 20 },
+      { label: "Week 4", min: 21, max: 27 },
+      { label: "Week 5", min: 28, max: 31 },
     ];
     return ranges.map((r) => ({
       label: r.label,
@@ -183,18 +183,18 @@ export function CalendarView() {
       });
       const data = await res.json();
       if (!res.ok) {
-        setSyncError(data.error || "Could not sync calendar feed.");
+        setSyncError(data.error || "Could not get events from this link. Check the link and try again.");
       } else {
         localStorage.setItem(FEED_URL_STORAGE_KEY, feedUrl.trim());
         const added = importParsedEvents(data.events || []);
         setSyncStatus(
           added > 0
-            ? `Synced ${added} new December 2026 event${added === 1 ? "" : "s"}.`
-            : `Feed connected (${data.totalFound || 0} Dec 2026 events found, all already up to date).`
+            ? `Added ${added} new event${added === 1 ? "" : "s"} from December 2026.`
+            : `Connected. Found ${data.totalFound || 0} events in December 2026. All of them are already in your calendar.`
         );
       }
     } catch {
-      setSyncError("Network error while reaching calendar feed.");
+      setSyncError("Could not connect to the calendar link. Check your internet connection and try again.");
     } finally {
       setIsSyncing(false);
     }
@@ -208,18 +208,18 @@ export function CalendarView() {
     try {
       const text = await file.text();
       if (!text.includes("BEGIN:VCALENDAR")) {
-        setSyncError("Selected file does not appear to be a valid .ics calendar export.");
+        setSyncError("This is not a calendar file. Select a file that ends in .ics.");
         return;
       }
       const events = parseIcsEvents(text, 2026, 12);
       const added = importParsedEvents(events);
       setSyncStatus(
         added > 0
-          ? `Imported ${added} new December 2026 event${added === 1 ? "" : "s"} from ${file.name}.`
-          : `Parsed ${events.length} Dec 2026 event${events.length === 1 ? "" : "s"} from ${file.name} (already on your calendar).`
+          ? `Added ${added} new event${added === 1 ? "" : "s"} from ${file.name}.`
+          : `Found ${events.length} event${events.length === 1 ? "" : "s"} for December 2026 in ${file.name}. All of them are already in your calendar.`
       );
     } catch {
-      setSyncError("Could not read that .ics file.");
+      setSyncError("Could not read this .ics file. Try a different file.");
     } finally {
       e.target.value = "";
     }
@@ -279,7 +279,7 @@ export function CalendarView() {
             </h1>
           </div>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            A calm planner—milestones, commitments, and daily anchors in one rhythm.
+            See your events and tasks for each day of December.
           </p>
         </div>
 
@@ -294,7 +294,7 @@ export function CalendarView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
           >
             <RefreshCw className="size-3.5 text-[var(--accent-slate)]" />
-            <span>Sync Calendar</span>
+            <span>Import calendar</span>
           </button>
 
           <button
@@ -303,7 +303,7 @@ export function CalendarView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Plus className="size-3.5" />
-            <span>Add milestone</span>
+            <span>Add event</span>
           </button>
         </div>
       </div>
@@ -316,7 +316,7 @@ export function CalendarView() {
               type="button"
               onClick={() => stepDate(-1)}
               disabled={day <= 1}
-              aria-label="Previous"
+              aria-label={viewMode === "week" ? "Go to previous week" : "Go to previous day"}
               className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
             >
               <ChevronLeft className="size-3.5" />
@@ -332,7 +332,7 @@ export function CalendarView() {
               type="button"
               onClick={() => stepDate(1)}
               disabled={day >= 31}
-              aria-label="Next"
+              aria-label={viewMode === "week" ? "Go to next week" : "Go to next day"}
               className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
             >
               <ChevronRight className="size-3.5" />
@@ -359,7 +359,7 @@ export function CalendarView() {
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
-              All
+              All colors
             </button>
             {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
               <button
@@ -367,7 +367,7 @@ export function CalendarView() {
                 type="button"
                 onClick={() => setColorFilter(c)}
                 title={TRACK_LABELS[c]}
-                aria-label={`Filter ${TRACK_LABELS[c]}`}
+                aria-label={`Show only ${TRACK_LABELS[c]} events`}
                 className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
                   colorFilter === c
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
@@ -382,7 +382,7 @@ export function CalendarView() {
           {/* Day / Week / Month Segmented Switcher */}
           <div
             role="tablist"
-            aria-label="Calendar view mode"
+            aria-label="Calendar view"
             className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5"
           >
             {(["day", "week", "month"] as CalendarViewMode[]).map((mode) => (
@@ -412,7 +412,7 @@ export function CalendarView() {
           onClick={() => setIsSyncOpen(false)}
           role="dialog"
           aria-modal="true"
-          aria-label="Sync Google or work calendar"
+          aria-label="Import events from another calendar"
         >
           <LiquidGlass
             variant="panel"
@@ -426,17 +426,17 @@ export function CalendarView() {
                 </span>
                 <div>
                   <h2 className="font-serif text-xl font-normal tracking-tight">
-                    Sync Google or Work Calendar
+                    Import events from another calendar
                   </h2>
                   <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                    Pull December 2026 events from Google Calendar, Outlook, or Apple iCloud.
+                    Get your December 2026 events from Google Calendar, Outlook or Apple iCloud.
                   </p>
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => setIsSyncOpen(false)}
-                aria-label="Close sync modal"
+                aria-label="Close"
                 className="btn-tactile flex size-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-4" />
@@ -450,14 +450,14 @@ export function CalendarView() {
                     htmlFor="ics-feed-url"
                     className="block text-xs font-medium text-[var(--text-secondary)]"
                   >
-                    1. Live iCal (.ics) Feed URL
+                    1. Paste the link to your calendar (.ics)
                   </label>
                   <button
                     type="button"
                     onClick={() => setShowFeedHelp((v) => !v)}
                     className="text-[11px] font-medium text-[var(--accent-slate)] hover:underline"
                   >
-                    {showFeedHelp ? "Hide steps" : "Where do I find this?"}
+                    {showFeedHelp ? "Hide steps" : "Where do I find this link?"}
                   </button>
                 </div>
 
@@ -489,20 +489,20 @@ export function CalendarView() {
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Synced event color
+                    Color for imported events
                   </label>
                   <div className="mt-1.5">
                     <CustomSelect
                       value={syncColor}
                       onChange={setSyncColor}
-                      ariaLabel="Synced event color"
+                      ariaLabel="Color for imported events"
                       size="md"
                       className="w-full"
                       options={[
-                        { value: "slate", label: "Slate (Work / School)", dotClass: "bg-[var(--accent-slate)]" },
-                        { value: "terracotta", label: "Terracotta", dotClass: "bg-[var(--accent-terracotta)]" },
-                        { value: "sage", label: "Sage", dotClass: "bg-[var(--accent-sage)]" },
-                        { value: "ochre", label: "Ochre", dotClass: "bg-[var(--accent-ochre)]" },
+                        { value: "slate", label: "Blue (Life)", dotClass: "bg-[var(--accent-slate)]" },
+                        { value: "terracotta", label: "Orange (Priority)", dotClass: "bg-[var(--accent-terracotta)]" },
+                        { value: "sage", label: "Green (Growth)", dotClass: "bg-[var(--accent-sage)]" },
+                        { value: "ochre", label: "Yellow (Focus)", dotClass: "bg-[var(--accent-ochre)]" },
                       ]}
                     />
                   </div>
@@ -515,7 +515,7 @@ export function CalendarView() {
                     className="btn-tactile inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 text-xs font-medium text-[var(--bg-canvas)] disabled:border disabled:border-[var(--border-hairline)] disabled:bg-[var(--bg-subtle)] disabled:text-[var(--text-secondary)]"
                   >
                     <RefreshCw className={`size-3.5 ${isSyncing ? "animate-spin" : ""}`} />
-                    <span>{isSyncing ? "Syncing..." : "Sync from URL"}</span>
+                    <span>{isSyncing ? "Importing..." : "Import from link"}</span>
                   </button>
                 </div>
               </div>
@@ -523,14 +523,14 @@ export function CalendarView() {
 
             <div className="my-4 flex items-center gap-3">
               <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-              <span className="text-[11px] text-[var(--text-secondary)]">or import / export file</span>
+              <span className="text-[11px] text-[var(--text-secondary)]">or use a file</span>
               <div className="h-px flex-1 bg-[var(--border-hairline)]" />
             </div>
 
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               <label className="btn-tactile flex cursor-pointer items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]">
                 <Upload className="size-3.5 text-[var(--accent-terracotta)]" />
-                <span>Upload .ics file</span>
+                <span>Import .ics file</span>
                 <input
                   type="file"
                   accept=".ics,text/calendar"
@@ -545,7 +545,7 @@ export function CalendarView() {
                 className="btn-tactile flex items-center justify-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
                 <Download className="size-3.5 text-[var(--accent-sage)]" />
-                <span>Export Untangle .ics</span>
+                <span>Download your events (.ics)</span>
               </button>
             </div>
 
@@ -581,16 +581,16 @@ export function CalendarView() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-xl font-normal tracking-tight">
-                  Add milestone
+                  Add event
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Place a commitment on December 2026.
+                  Add an event to a day in December 2026.
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsAddOpen(false)}
-                aria-label="Close modal"
+                aria-label="Close"
                 className="btn-tactile flex size-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 <X className="size-4" />
@@ -600,14 +600,14 @@ export function CalendarView() {
             <form onSubmit={handleAdd} className="mt-5 space-y-4">
               <div>
                 <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                  Event title
+                  Event name
                 </label>
                 <input
                   type="text"
                   autoFocus
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="e.g., Studio Midterm Critique"
+                  placeholder="For example: Dentist appointment"
                   className="mt-1.5 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
@@ -630,7 +630,7 @@ export function CalendarView() {
 
                 <div>
                   <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Track color
+                    Color
                   </label>
                   <div className="mt-1.5">
                     <CustomSelect
@@ -640,10 +640,10 @@ export function CalendarView() {
                       size="md"
                       className="w-full"
                       options={[
-                        { value: "terracotta", label: "Terracotta", dotClass: "bg-[var(--accent-terracotta)]" },
-                        { value: "slate", label: "Slate", dotClass: "bg-[var(--accent-slate)]" },
-                        { value: "sage", label: "Sage", dotClass: "bg-[var(--accent-sage)]" },
-                        { value: "ochre", label: "Ochre", dotClass: "bg-[var(--accent-ochre)]" },
+                        { value: "terracotta", label: "Orange (Priority)", dotClass: "bg-[var(--accent-terracotta)]" },
+                        { value: "slate", label: "Blue (Life)", dotClass: "bg-[var(--accent-slate)]" },
+                        { value: "sage", label: "Green (Growth)", dotClass: "bg-[var(--accent-sage)]" },
+                        { value: "ochre", label: "Yellow (Focus)", dotClass: "bg-[var(--accent-ochre)]" },
                       ]}
                     />
                   </div>
@@ -721,7 +721,7 @@ export function CalendarView() {
                       <div className="flex items-center gap-1">
                         {dayTasks.length > 0 && (
                           <span
-                            title={`${dayTasks.length} daily task(s)`}
+                            title={`${dayTasks.length} task${dayTasks.length === 1 ? "" : "s"} on this day`}
                             className="size-1.5 rounded-full bg-[var(--accent-sage)]/70"
                           />
                         )}
@@ -732,7 +732,7 @@ export function CalendarView() {
                             setDay(d);
                             setIsAddOpen(true);
                           }}
-                          aria-label={`Quick add on Dec ${d}`}
+                          aria-label={`Add event on Dec ${d}`}
                           className="flex size-5 items-center justify-center rounded-full text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                         >
                           <Plus className="size-3" />
@@ -799,7 +799,7 @@ export function CalendarView() {
               <div className="mt-4 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    Milestones ({selectedDayEvents.length})
+                    Events ({selectedDayEvents.length})
                   </span>
                   <button
                     type="button"
@@ -812,7 +812,7 @@ export function CalendarView() {
 
                 {selectedDayEvents.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 px-3.5 py-4 text-center text-xs text-[var(--text-secondary)]">
-                    No milestones placed on Dec {day}. Add one below or keep the day clear.
+                    No events on Dec {day}. Add an event below.
                   </div>
                 ) : (
                   <div className="space-y-2">
@@ -846,7 +846,7 @@ export function CalendarView() {
               {selectedDayTasks.length > 0 && (
                 <div className="mt-5 space-y-2">
                   <span className="text-xs font-semibold text-[var(--text-primary)]">
-                    Scheduled Tasks ({selectedDayTasks.length})
+                    Tasks ({selectedDayTasks.length})
                   </span>
                   <div className="space-y-1.5">
                     {selectedDayTasks.map((task) => (
@@ -889,20 +889,20 @@ export function CalendarView() {
             {/* Inline Quick-Add Form */}
             <form onSubmit={handleInlineAdd} className="mt-5 border-t border-[var(--border-hairline)] pt-4">
               <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
-                Quick add to Dec {day}
+                Add an event to Dec {day}
               </label>
               <div className="mt-2 flex items-center gap-1.5">
                 <input
                   type="text"
                   value={inlineTitle}
                   onChange={(e) => setInlineTitle(e.target.value)}
-                  placeholder="Milestone title..."
+                  placeholder="Event name"
                   className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <button
                   type="submit"
                   disabled={!inlineTitle.trim()}
-                  aria-label="Quick add milestone"
+                  aria-label="Add event"
                   className="btn-tactile flex size-9 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] disabled:opacity-35"
                 >
                   <Plus className="size-3.5" />
@@ -1046,7 +1046,7 @@ export function CalendarView() {
 
                       {dayEvents.length === 0 && dayTasks.length === 0 && (
                         <p className="py-6 text-center text-[11px] text-[var(--text-secondary)]/60">
-                          Open day
+                          No events
                         </p>
                       )}
                     </div>
@@ -1064,7 +1064,7 @@ export function CalendarView() {
                     className="btn-tactile mt-3 flex w-full items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                   >
                     <Plus className="size-3" />
-                    <span>Add</span>
+                    <span>Add event</span>
                   </button>
                 )}
               </div>
@@ -1080,7 +1080,7 @@ export function CalendarView() {
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
               <div>
                 <p className="text-[11px] font-medium tracking-wider text-[var(--text-secondary)] uppercase">
-                  Daily Schedule
+                  Schedule for this day
                 </p>
                 <h2 className="mt-0.5 font-serif text-2xl font-normal tracking-tight">
                   {WEEKDAYS_FULL[selectedWeekdayIdx]}, December {day}
@@ -1089,7 +1089,7 @@ export function CalendarView() {
               {day === todayDate && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)]/12 px-3 py-1 text-xs font-medium text-[var(--accent-terracotta)]">
                   <Clock className="size-3.5" />
-                  <span>Active Today</span>
+                  <span>Today</span>
                 </span>
               )}
             </div>
@@ -1097,11 +1097,11 @@ export function CalendarView() {
             {/* All-Day Milestones */}
             <div className="space-y-2">
               <h3 className="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wider">
-                Milestones
+                Events
               </h3>
               {selectedDayEvents.length === 0 ? (
                 <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-3 text-xs text-[var(--text-secondary)]">
-                  No milestones set for Dec {day}.
+                  No events on Dec {day}.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1157,7 +1157,7 @@ export function CalendarView() {
                       <div className="flex-1 space-y-2">
                         {blockTasks.length === 0 ? (
                           <p className="text-xs text-[var(--text-secondary)]/70">
-                            Unscheduled space
+                            No tasks
                           </p>
                         ) : (
                           blockTasks.map((task) => (
@@ -1190,7 +1190,7 @@ export function CalendarView() {
                               {task.isAnchor && (
                                 <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)]">
                                   <Sparkles className="size-2.5" />
-                                  Anchor
+                                  Top task
                                 </span>
                               )}
                             </button>
@@ -1210,15 +1210,15 @@ export function CalendarView() {
               onSubmit={handleInlineAdd}
               className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
             >
-              <h3 className="text-sm font-semibold">Add to Dec {day}</h3>
+              <h3 className="text-sm font-semibold">Add an event to Dec {day}</h3>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                Place a milestone directly onto this day.
+                Type a name and select a color.
               </p>
               <input
                 type="text"
                 value={inlineTitle}
                 onChange={(e) => setInlineTitle(e.target.value)}
-                placeholder="e.g., Design review"
+                placeholder="For example: Team meeting"
                 className="mt-3 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
               />
               <div className="mt-3 flex flex-wrap gap-1.5">
@@ -1244,7 +1244,7 @@ export function CalendarView() {
                 className="btn-tactile mt-4 flex w-full items-center justify-center gap-1.5 rounded-full bg-[var(--text-primary)] py-2 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-35"
               >
                 <Plus className="size-3.5" />
-                <span>Add Milestone</span>
+                <span>Add event</span>
               </button>
             </form>
           </aside>
@@ -1255,21 +1255,21 @@ export function CalendarView() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">This Month’s Highlights</h2>
+            <h2 className="text-sm font-semibold">Important events this month</h2>
             <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {highlights.length} {highlights.length === 1 ? "milestone" : "milestones"}
+              {highlights.length} {highlights.length === 1 ? "event" : "events"}
             </span>
           </div>
           {highlights.length === 0 ? (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-4 text-xs text-[var(--text-secondary)]">
-              <span>No milestones added for December yet.</span>
+              <span>No important events in December yet.</span>
               <button
                 type="button"
                 onClick={() => setIsAddOpen(true)}
                 className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
                 <Plus className="size-3" />
-                <span>Add first milestone</span>
+                <span>Add an event</span>
               </button>
             </div>
           ) : (
@@ -1294,13 +1294,13 @@ export function CalendarView() {
 
         <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Weekly Load</h2>
+            <h2 className="text-sm font-semibold">Events per week</h2>
             <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {filteredEvents.length} total
+              {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
             </span>
           </div>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Milestones spread across December
+            Number of events in each week of December
           </p>
           <div className="mt-4">
             <CalmBarChart data={weeklyDensityData} height={92} />

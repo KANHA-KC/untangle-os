@@ -87,7 +87,7 @@ export function GlobalModalsAndShortcuts() {
   const handleQuickDumpSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!dumpText.trim()) return;
-    addDumpNote("Quick capture", dumpText, "unsorted");
+    addDumpNote("Quick note", dumpText, "unsorted");
     setDumpText("");
     setIsQuickDumpOpen(false);
   };
@@ -113,7 +113,7 @@ export function GlobalModalsAndShortcuts() {
             className="w-full max-w-lg p-4"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="Command palette"
+            aria-label="Search and commands"
           >
             <form onSubmit={handleCommandAction} className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-3">
               <Search className="size-4 text-[var(--text-secondary)]" />
@@ -122,13 +122,13 @@ export function GlobalModalsAndShortcuts() {
                 type="text"
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
-                placeholder="Search tasks, tracks, notes — or press Enter to add to Today..."
+                placeholder="Search tasks, projects and notes. Press Enter to add a task to Today."
                 className="flex-1 bg-transparent text-sm focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => setIsCommandOpen(false)}
-                aria-label="Close command palette"
+                aria-label="Close search"
                 className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="size-4" />
@@ -141,7 +141,7 @@ export function GlobalModalsAndShortcuts() {
                 matchingTracks.length === 0 &&
                 matchingNotes.length === 0 ? (
                   <p className="px-2 py-1 text-[var(--text-secondary)]">
-                    No matches — press <kbd className="rounded bg-[var(--bg-subtle)] px-1">Enter</kbd> to add “{cmdQuery}” to Today.
+                    No results. Press <kbd className="rounded bg-[var(--bg-subtle)] px-1">Enter</kbd> to add “{cmdQuery}” as a task in Today.
                   </p>
                 ) : (
                   <>
@@ -208,7 +208,7 @@ export function GlobalModalsAndShortcuts() {
                 className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--bg-subtle)]"
               >
                 <SunMedium className="size-3.5" />
-                <span>Go to Today</span>
+                <span>Go to the Today tab</span>
               </button>
               <button
                 type="button"
@@ -219,7 +219,7 @@ export function GlobalModalsAndShortcuts() {
                 className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--bg-subtle)]"
               >
                 <Compass className="size-3.5" />
-                <span>Go to Path</span>
+                <span>Go to the Path tab</span>
               </button>
               <button
                 type="button"
@@ -230,7 +230,7 @@ export function GlobalModalsAndShortcuts() {
                 className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--bg-subtle)]"
               >
                 <FileText className="size-3.5" />
-                <span>Go to Dump</span>
+                <span>Go to the Dump tab</span>
               </button>
               <button
                 type="button"
@@ -241,7 +241,7 @@ export function GlobalModalsAndShortcuts() {
                 className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--bg-subtle)]"
               >
                 <Layers className="size-3.5" />
-                <span>Go to Life Packs</span>
+                <span>Go to the Packs tab</span>
               </button>
             </div>
           </LiquidGlass>
@@ -259,14 +259,14 @@ export function GlobalModalsAndShortcuts() {
             className="w-full max-w-lg p-5"
             onClick={(e) => e.stopPropagation()}
             role="dialog"
-            aria-label="Quick brain dump"
+            aria-label="Write a quick note"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Quick Brain Dump</h2>
+              <h2 className="text-sm font-semibold">Write a quick note</h2>
               <button
                 type="button"
                 onClick={() => setIsQuickDumpOpen(false)}
-                aria-label="Close quick dump"
+                aria-label="Close quick note"
                 className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="size-4" />
@@ -278,7 +278,7 @@ export function GlobalModalsAndShortcuts() {
                 rows={4}
                 value={dumpText}
                 onChange={(e) => setDumpText(e.target.value)}
-                placeholder="Offload whatever is on your mind. You can sort it later..."
+                placeholder="Type your note. You can sort it later in the Dump tab."
                 className="w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
               />
               <div className="flex justify-end gap-2">
@@ -293,7 +293,7 @@ export function GlobalModalsAndShortcuts() {
                   type="submit"
                   className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-1.5 text-xs font-medium text-white"
                 >
-                  Save to Inbox
+                  Save to Dump tab
                 </button>
               </div>
             </form>
@@ -317,11 +317,11 @@ export function GlobalModalsAndShortcuts() {
             <div className="flex items-center gap-2 text-[var(--accent-terracotta)]">
               <RotateCcw className="size-4" />
               <h2 id="fresh-start-title" className="text-base font-semibold text-[var(--text-primary)]">
-                Want a clean desk?
+                Start again with an empty Today?
               </h2>
             </div>
             <p className="mt-2 text-sm text-[var(--text-secondary)] text-pretty">
-              We’ll tuck all unfinished items into a dated archive note in Dump so nothing is lost—and open a fresh Today view.
+              We move all tasks that are not done into 1 note in the Dump tab. The note shows the date. You do not lose any tasks. Then Today is empty.
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -329,14 +329,14 @@ export function GlobalModalsAndShortcuts() {
                 onClick={() => setIsFreshStartOpen(false)}
                 className="rounded-full px-4 py-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
-                Keep as is
+                Cancel
               </button>
               <button
                 type="button"
                 onClick={performFreshStart}
                 className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-2 text-xs font-medium text-white"
               >
-                Fresh Start
+                Start again
               </button>
             </div>
           </LiquidGlass>

@@ -108,6 +108,7 @@ function sanitizeRemoteState(raw: UntangleState): UntangleState {
       pmosPeriodStarts: raw.packData?.pmosPeriodStarts ?? [],
       pmosLogs: raw.packData?.pmosLogs ?? [],
       pmosExperiment: raw.packData?.pmosExperiment ?? null,
+      pmosEnabled: raw.packData?.pmosEnabled ?? false,
     },
   };
 }
@@ -186,7 +187,10 @@ interface UntangleContextValue {
   toggleTaskStatus: (id: string) => void;
   toggleTaskAnchor: (id: string) => void;
   deleteTask: (id: string) => void;
-  addTask: (title: string, opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string }) => void;
+  addTask: (
+    title: string,
+    opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string; timestamp?: string }
+  ) => void;
   bringYesterdayTaskForward: (id: string) => void;
   letGoYesterdayTask: (id: string) => void;
   rollOverRemainingToday: () => number;
@@ -254,6 +258,7 @@ interface UntangleContextValue {
   upsertPmosLog: (log: PmosDailyLog) => void;
   removePmosLog: (date: string) => void;
   setPmosExperiment: (exp: PmosExperiment | null) => void;
+  setPmosEnabled: (enabled: boolean) => void;
 
   // Onboarding & Fresh Start
   completeOnboarding: (name: string, trackTitles: string[], anchorTitles: string[], leftoverLines: string[]) => void;
@@ -607,7 +612,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addTask = useCallback(
-    (title: string, opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string }) => {
+    (
+      title: string,
+      opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string; timestamp?: string }
+    ) => {
       const clean = title.trim();
       if (!clean) return;
       const newTask: Task = {
@@ -616,6 +624,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         isAnchor: opts?.isAnchor ?? false,
         timeBlock: opts?.timeBlock ?? "morning",
         trackId: opts?.trackId,
+        timestamp: opts?.timestamp,
         status: "todo",
         dayIndex: state.settings.selectedDayIndex,
       };
@@ -1341,6 +1350,13 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const setPmosEnabled = useCallback((enabled: boolean) => {
+    setState((prev) => ({
+      ...prev,
+      packData: { ...prev.packData, pmosEnabled: enabled },
+    }));
+  }, []);
+
   const logPmosPeriodStart = useCallback((date: string) => {
     if (!date) return;
     setState((prev) => {
@@ -1880,6 +1896,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         deleteCalendarEvent,
         updateMeal,
         logPmosPeriodStart,
+        setPmosEnabled,
         removePmosPeriodStart,
         upsertPmosLog,
         removePmosLog,

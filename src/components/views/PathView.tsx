@@ -156,17 +156,17 @@ export function PathView() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
-            Path & Priorities
+            Your projects
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Keep 2–4 active lanes. Everything else rests safely in your Parking Lot.
+            Work on 2 to 4 projects at a time. Put all other projects in your Later list.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           <div
             role="tablist"
-            aria-label="Filter paths by status"
+            aria-label="Show projects by status"
             className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
           >
             {(
@@ -209,7 +209,7 @@ export function PathView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Plus className="size-3.5" />
-            <span>New Track</span>
+            <span>Add project</span>
           </button>
         </div>
       </div>
@@ -217,7 +217,7 @@ export function PathView() {
       {/* Soft Cap Warning */}
       {pathFilter === "active" && activeTracks.length >= 4 && (
         <div className="rounded-2xl border border-[var(--accent-ochre)]/50 bg-[var(--accent-ochre)]/10 px-4 py-3 text-xs text-[var(--text-primary)]">
-          You already have {activeTracks.length} active tracks. Consider pausing one to protect your focus.
+          You have {activeTracks.length} active projects. Move 1 project to the Later list to keep your focus.
         </div>
       )}
 
@@ -232,14 +232,14 @@ export function PathView() {
               type="text"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Track title (e.g., Fall Studio)"
+              placeholder="Project name (example: Fall Studio)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
             <input
               type="text"
               value={newMilestone}
               onChange={(e) => setNewMilestone(e.target.value)}
-              placeholder="Current milestone"
+              placeholder="Next event or date"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
           </div>
@@ -251,7 +251,7 @@ export function PathView() {
                   key={c}
                   type="button"
                   onClick={() => setNewColor(c)}
-                  aria-label={`Select ${c} color`}
+                  aria-label={`Select the color ${c}`}
                   className={`size-5 rounded-full ${COLOR_DOT[c]} ${newColor === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2" : ""
                     }`}
                 />
@@ -269,7 +269,7 @@ export function PathView() {
                 type="submit"
                 className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
               >
-                Create Track
+                Add project
               </button>
             </div>
           </div>
@@ -282,7 +282,7 @@ export function PathView() {
           {completedTracks.length === 0 ? (
             <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
               <p className="text-sm text-[var(--text-secondary)]">
-                No completed paths yet. Mark an active track as complete when you finish its milestone.
+                No completed projects yet. When you finish a project, select Mark complete in its menu.
               </p>
             </div>
           ) : (
@@ -302,7 +302,7 @@ export function PathView() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Milestone: {track.milestone}
+                    Next event: {track.milestone}
                   </p>
                   <div className="mt-4 flex items-center gap-3">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
@@ -352,7 +352,7 @@ export function PathView() {
           {deletedTracks.length === 0 ? (
             <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
               <p className="text-sm text-[var(--text-secondary)]">
-                No deleted paths. Tracks you delete will appear here in case you want them back.
+                No deleted projects. When you delete a project, it shows here. You can restore it.
               </p>
             </div>
           ) : (
@@ -372,7 +372,7 @@ export function PathView() {
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[var(--text-secondary)]">
-                    Milestone: {track.milestone}
+                    Next event: {track.milestone}
                   </p>
                 </div>
 
@@ -410,13 +410,13 @@ export function PathView() {
         <div className="path-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
           <div className="mb-3 flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold">Track Momentum</h2>
+              <h2 className="text-sm font-semibold">Project progress</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                Step completion across your active lanes
+                Percent of steps done in each active project
               </p>
             </div>
             <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {activeTracks.length} active · {state.weeklyResets.length} resets logged
+              {activeTracks.length} active · {state.weeklyResets.length} weekly reviews saved
             </span>
           </div>
           <CalmBarChart
@@ -446,7 +446,7 @@ export function PathView() {
         {activeTracks.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)]">
-              No active tracks right now. Create one or promote an idea from your Parking Lot.
+              No active projects. Add a project, or move one from your Later list.
             </p>
           </div>
         ) : (
@@ -468,14 +468,14 @@ export function PathView() {
                         type="text"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        aria-label="Track title"
+                        aria-label="Project name"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-sm font-semibold focus:border-[var(--text-primary)] focus:outline-none"
                       />
                       <input
                         type="text"
                         value={editMilestone}
                         onChange={(e) => setEditMilestone(e.target.value)}
-                        aria-label="Track milestone"
+                        aria-label="Next event or date"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                       />
                       <div className="flex justify-end gap-1.5 pt-1">
@@ -511,7 +511,7 @@ export function PathView() {
                               setOpenMenuTrackId(isMenuOpen ? null : track.id);
                               setConfirmDeleteId(null);
                             }}
-                            title="Track actions"
+                            title="Project actions"
                             aria-label={`Actions for ${track.title}`}
                             aria-expanded={isMenuOpen}
                             aria-haspopup="menu"
@@ -547,7 +547,7 @@ export function PathView() {
                                 className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                               >
                                 <Pencil className="size-3.5 text-[var(--text-secondary)]" />
-                                <span>Edit track</span>
+                                <span>Edit project</span>
                               </button>
                               <button
                                 type="button"
@@ -559,7 +559,7 @@ export function PathView() {
                                 className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-subtle)]"
                               >
                                 <Pause className="size-3.5 text-[var(--text-secondary)]" />
-                                <span>Move to Parking Lot</span>
+                                <span>Move to Later list</span>
                               </button>
                               <div className="my-1 border-t border-[var(--border-hairline)]" />
                               {!isConfirmingDelete ? (
@@ -570,7 +570,7 @@ export function PathView() {
                                   className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs text-[var(--accent-terracotta)] transition-colors hover:bg-[var(--accent-terracotta)]/10"
                                 >
                                   <Trash2 className="size-3.5" />
-                                  <span>Delete track</span>
+                                  <span>Delete project</span>
                                 </button>
                               ) : (
                                 <div className="flex items-center justify-between gap-1 rounded-xl bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5">
@@ -583,7 +583,7 @@ export function PathView() {
                                     }}
                                     className="text-xs font-semibold text-[var(--accent-terracotta)]"
                                   >
-                                    Confirm delete
+                                    Yes, delete
                                   </button>
                                   <button
                                     type="button"
@@ -600,7 +600,7 @@ export function PathView() {
                       </div>
 
                       <p className="mt-1.5 text-xs text-[var(--text-secondary)] [overflow-wrap:anywhere]">
-                        Milestone: {track.milestone}
+                        Next event: {track.milestone}
                       </p>
                     </>
                   )}
@@ -622,7 +622,7 @@ export function PathView() {
                   <div className="mt-4 space-y-1">
                     {track.steps.length === 0 ? (
                       <p className="text-xs text-[var(--text-secondary)]">
-                        No steps yet — add one below or send from Dump.
+                        No steps yet. Add a step below, or send a note from the Dump tab.
                       </p>
                     ) : (
                       track.steps.map((step) => (
@@ -672,7 +672,7 @@ export function PathView() {
                     onChange={(e) =>
                       setStepDrafts((prev) => ({ ...prev, [track.id]: e.target.value }))
                     }
-                    placeholder="Add a step..."
+                    placeholder="Type a step"
                     className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                   />
                   <button
@@ -696,20 +696,20 @@ export function PathView() {
         <div className="rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 lg:col-span-7">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-semibold">“Not Now” Parking Lot</h2>
+              <h2 className="text-sm font-semibold">Later list</h2>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
-                Ideas that aren’t for this week live here—safe and out of your way.
+                Projects that you do not work on this week. They stay here until you move them back.
               </p>
             </div>
             <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-1 text-xs text-[var(--text-secondary)] tabular-nums">
-              {parkedTracks.length} parked
+              {parkedTracks.length} saved for later
             </span>
           </div>
 
           <div className="mt-4 space-y-2">
             {parkedTracks.length === 0 ? (
               <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] p-4 text-xs text-[var(--text-secondary)]">
-                Nothing parked right now.
+                No projects in the Later list.
               </p>
             ) : (
               parkedTracks.map((pt) => (
@@ -727,7 +727,7 @@ export function PathView() {
                       onClick={() => promoteTrack(pt.id)}
                       className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
                     >
-                      <span>Promote</span>
+                      <span>Make active</span>
                       <ArrowUpRight className="size-3.5" />
                     </button>
                     <button
@@ -749,38 +749,38 @@ export function PathView() {
         <div className="path-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-5">
           <div>
             <div className="flex items-start justify-between gap-2">
-              <h2 className="text-sm font-semibold">5-Minute Weekly Reset</h2>
+              <h2 className="text-sm font-semibold">Weekly review (5 minutes)</h2>
               <WeeklyResetIllustration className="h-9 w-14 shrink-0" />
             </div>
             <p className="mt-1.5 text-xs text-[var(--text-secondary)] text-pretty">
-              A gentle Sunday check-in to notice what drained you, celebrate what moved the needle, and clear stale clutter.
+              Do this on Sunday. Write what made you tired and what helped you most. Then remove old items.
             </p>
 
             {state.weeklyResets[0] && (
               <div className="mt-4 rounded-2xl bg-[var(--bg-canvas)] p-3.5 text-xs space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-medium text-[var(--text-secondary)]">
-                    Last Reset · {state.weeklyResets[0].weekLabel}
+                    Last review · {state.weeklyResets[0].weekLabel}
                   </span>
                   <button
                     type="button"
                     onClick={() => {
                       const reset = state.weeklyResets[0];
                       const activeCount = state.tracks.filter((t) => t.status === "active").length;
-                      const shareText = `Untangle · ${reset.weekLabel}\nWin: ${reset.winNote}\nKeeping ${activeCount} clear tracks in focus (zero overdue guilt).\n${window.location.origin}`;
+                      const shareText = `Untangle · ${reset.weekLabel}\nBest thing I did: ${reset.winNote}\nI work on ${activeCount} projects at a time.\n${window.location.origin}`;
                       navigator.clipboard.writeText(shareText);
                       setCopiedWin(true);
                       setTimeout(() => setCopiedWin(false), 2000);
                     }}
                     className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    aria-label="Share weekly win"
+                    aria-label="Copy the best thing you did this week to share it"
                   >
                     <Share2 className="size-3" />
-                    {copiedWin ? "Copied" : "Share Win"}
+                    {copiedWin ? "Copied" : "Copy to share"}
                   </button>
                 </div>
                 <p className="text-pretty">
-                  <span className="font-medium">Win:</span> {state.weeklyResets[0].winNote}
+                  <span className="font-medium">Best thing you did:</span> {state.weeklyResets[0].winNote}
                 </p>
               </div>
             )}
@@ -791,7 +791,7 @@ export function PathView() {
             onClick={() => setResetModalOpen(true)}
             className="btn-tactile mt-5 w-full rounded-full bg-[var(--text-primary)] py-2.5 text-xs font-medium text-[var(--bg-canvas)]"
           >
-            Start Weekly Reset
+            Start weekly review
           </button>
         </div>
       </section>
@@ -801,11 +801,11 @@ export function PathView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs p-4">
           <LiquidGlass variant="panel" className="animate-panel-in w-full max-w-lg p-6">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-2xl font-normal">Weekly Reset</h2>
+              <h2 className="font-serif text-2xl font-normal">Weekly review</h2>
               <button
                 type="button"
                 onClick={() => setResetModalOpen(false)}
-                aria-label="Close Weekly Reset"
+                aria-label="Close weekly review"
                 className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >
                 <X className="size-4" />
@@ -815,25 +815,25 @@ export function PathView() {
             <form onSubmit={handleSaveReset} className="mt-5 space-y-4">
               <div>
                 <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  1. What drained your energy this week?
+                  1. What made you tired this week?
                 </label>
                 <textarea
                   rows={2}
                   value={drainedNote}
                   onChange={(e) => setDrainedNote(e.target.value)}
-                  placeholder="Be honest, without judgment..."
+                  placeholder="Type what made you tired"
                   className="mt-1.5 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
               <div>
                 <label className="text-xs font-medium text-[var(--text-secondary)]">
-                  2. What actually moved the needle?
+                  2. What helped you most this week?
                 </label>
                 <textarea
                   rows={2}
                   value={winNote}
                   onChange={(e) => setWinNote(e.target.value)}
-                  placeholder="Even one small step counts..."
+                  placeholder="Type 1 thing you did. Small steps count too."
                   className="mt-1.5 w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
@@ -849,7 +849,7 @@ export function PathView() {
                   type="submit"
                   className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-5 py-2 text-xs font-medium text-white"
                 >
-                  Save Reset
+                  Save review
                 </button>
               </div>
             </form>

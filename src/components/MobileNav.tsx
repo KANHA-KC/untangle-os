@@ -22,7 +22,7 @@ export function MobileNav() {
       <button
         type="button"
         onClick={() => setIsQuickDumpOpen(true)}
-        aria-label="Quick brain dump"
+        aria-label="Write a quick note"
         className="btn-tactile fixed right-4 bottom-22 z-30 flex size-12 items-center justify-center rounded-full bg-[var(--accent-terracotta)] text-white shadow-md md:hidden"
       >
         <Plus className="size-5" />

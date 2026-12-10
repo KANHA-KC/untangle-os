@@ -177,7 +177,7 @@ export function RiverStonesGraphic({
   return (
     <div
       className="flex w-full items-end justify-between gap-1.5 py-2"
-      aria-label="7-day consistency stones"
+      aria-label="Active days this week"
     >
       {days.map((balanced, i) => (
         <div key={i} className="stone-item flex min-w-0 flex-1 flex-col items-center gap-1.5">
