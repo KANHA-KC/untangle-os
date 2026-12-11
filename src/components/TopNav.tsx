@@ -11,6 +11,7 @@ import {
   UserPlus,
   LogOut,
   Cloud,
+  Search,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { NavTab } from "@/types/untangle";
@@ -30,6 +31,7 @@ export function TopNav() {
     toggleFeatureUnlock,
     reopenOnboarding,
     triggerThreadTransition,
+    setIsCommandOpen,
   } = useUntangle();
 
   const [profileOpen, setProfileOpen] = useState(false);
@@ -63,7 +65,7 @@ export function TopNav() {
   ];
 
   return (
-    <header ref={navRef} className="sticky top-0 z-30 pt-3 pb-1 px-4 sm:px-6">
+    <header ref={navRef} className="sticky top-0 z-30 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-1 px-4 sm:px-6">
       <div className="relative mx-auto max-w-6xl">
         {/* Unified Apple Liquid Glass Nav Bar */}
         <LiquidGlass
@@ -84,11 +86,10 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={handleLogoClick}
-                className="btn-tactile flex shrink-0 items-center rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
+                className="btn-tactile hit-44 flex shrink-0 items-center rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
                 aria-label="Untangle — Go to Today"
               >
-                <UntangleLogo size="sm" showWordmark={false} className="sm:hidden" />
-                <UntangleLogo size="sm" wordmark="Untangle" className="hidden sm:inline-flex" />
+                <UntangleLogo size="sm" wordmark="Untangle" />
               </button>
             </div>
 
@@ -120,13 +121,23 @@ export function TopNav() {
 
               <button
                 type="button"
+                onClick={() => setIsCommandOpen(true)}
+                className="btn-tactile hit-44 flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                aria-label="Search (⌘K)"
+                title="Search (⌘K)"
+              >
+                <Search className="size-4" />
+              </button>
+
+              <button
+                type="button"
                 onClick={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
                   const x = e.clientX || rect.left + rect.width / 2;
                   const y = e.clientY || rect.top + rect.height / 2;
                   toggleTheme({ x, y });
                 }}
-                className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="btn-tactile hit-44 flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 aria-label={
                   state.settings.theme === "light" ? "Switch to dark mode" : "Switch to light mode"
                 }
@@ -141,7 +152,7 @@ export function TopNav() {
               <button
                 type="button"
                 onClick={() => setProfileOpen((o) => !o)}
-                className="btn-tactile flex size-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]/45"
+                className="btn-tactile hit-44 flex size-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]/45"
                 aria-label={user ? `Account menu (${user.name})` : "Account and settings menu"}
                 aria-expanded={profileOpen}
               >
@@ -182,7 +193,7 @@ export function TopNav() {
                       </p>
                       <div
                         role="tooltip"
-                        className="pointer-events-none absolute top-full left-0 z-10 mt-1.5 max-w-[204px] break-all rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-[11px] font-medium text-[var(--text-primary)] opacity-0 shadow-sm transition-opacity duration-150 ease-out group-hover/email:opacity-100 group-focus-within/email:opacity-100"
+                        className="pointer-events-none absolute top-full left-0 z-10 mt-1.5 max-w-[204px] break-all rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1.5 text-xs font-medium text-[var(--text-primary)] opacity-0 shadow-sm transition-opacity duration-150 ease-out group-hover/email:opacity-100 group-focus-within/email:opacity-100"
                       >
                         {user.email}
                       </div>
@@ -249,7 +260,7 @@ export function TopNav() {
                   <Cloud className="size-4 text-[var(--accent-slate)]" />
                   <span>Sync across devices</span>
                 </span>
-                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] font-medium text-[var(--text-secondary)]">
+                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                   Beta
                 </span>
               </Link>

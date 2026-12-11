@@ -175,6 +175,7 @@ export interface UserSettings {
   showTimestamps: boolean;
   hasCompletedOnboarding: boolean;
   selectedDayIndex: number; // 0..6
+  addBarUses?: number; // times the Today add bar was used; hides the tip after 3
 }
 
 export interface RhythmReflection {
@@ -201,6 +202,8 @@ export interface UntangleState {
     date: string;
     winNote: string;
     letGoNote?: string;
+    /** The "for tomorrow" note was added as a task or dismissed on a later day */
+    carriedOver?: boolean;
   };
   rhythmReflection?: {
     weekKey: string;
@@ -212,6 +215,8 @@ export interface UntangleState {
   packData: {
     weeklyBudget: number;
     budgetPeriod?: "weekly" | "monthly";
+    /** ISO 4217 code for how money amounts are shown (no conversion). Default USD. */
+    currency?: string;
     expenses: ExpenseEntry[];
     studyAssignments: { id: string; title: string; dueInDays: number; subject: string }[];
     mealsByDay: Record<string, string>;

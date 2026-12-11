@@ -21,6 +21,14 @@ import {
 import { useUntangle } from "@/context/UntangleContext";
 import { CustomPack, CustomPackBlock, PackId, TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
+import {
+  CURRENCIES,
+  CurrencyCode,
+  DEFAULT_CURRENCY,
+  currencySymbol,
+  formatMoney,
+  isCurrencyCode,
+} from "@/lib/currency";
 import { PmosPackCard } from "@/components/packs/PmosPackCard";
 import {
   CalmBarChart,
@@ -55,6 +63,7 @@ export function PacksView() {
     deleteCustomPack,
     updateCustomPackBlock,
     setMoneyCap,
+    setMoneyCurrency,
     addExpense,
     deleteExpense,
     addStudyAssignment,
@@ -95,6 +104,11 @@ export function PacksView() {
   const [expAmount, setExpAmount] = useState("");
   const [expCategory, setExpCategory] = useState<"Food" | "Transit" | "Bills" | "Fun">("Food");
   const budgetPeriod = state.packData.budgetPeriod ?? "weekly";
+  const currency: CurrencyCode = isCurrencyCode(state.packData.currency)
+    ? state.packData.currency
+    : DEFAULT_CURRENCY;
+  const money = (n: number) => formatMoney(n, currency);
+  const symbol = currencySymbol(currency);
   const [showCapEditor, setShowCapEditor] = useState(false);
   const [capDraft, setCapDraft] = useState(
     state.packData.weeklyBudget > 0 ? String(state.packData.weeklyBudget) : ""
@@ -266,7 +280,7 @@ export function PacksView() {
   const customPacks = state.customPacks ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display tracking-tight font-medium text-2xl text-balance sm:text-3xl">
@@ -453,7 +467,7 @@ export function PacksView() {
                 <p className="text-xs text-[var(--text-secondary)]">{p.desc}</p>
               </div>
               <span
-                className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${active
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${active
                   ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                   : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
                   }`}
@@ -494,7 +508,7 @@ export function PacksView() {
                   <button
                     type="button"
                     onClick={() => toggleCustomPack(cp.id)}
-                    className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                       cp.enabled
                         ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                         : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
@@ -515,7 +529,7 @@ export function PacksView() {
               </div>
 
               {isConfirming && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5 text-[11px]">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--accent-terracotta)]/30 bg-[var(--accent-terracotta)]/10 px-2.5 py-1.5 text-xs">
                   <span className="truncate font-medium text-[var(--accent-terracotta)]">
                     Delete this pack?
                   </span>
@@ -595,7 +609,7 @@ export function PacksView() {
 
             {laps.length > 0 && (
               <div className="rounded-2xl bg-[var(--bg-canvas)] p-3.5">
-                <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span>Laps</span>
                   <span className="tabular-nums">
                     {laps.length} {laps.length === 1 ? "lap" : "laps"}
@@ -622,7 +636,7 @@ export function PacksView() {
             <div className="space-y-2">
               {state.packData.studyAssignments.length > 0 && (
                 <div className="rounded-2xl bg-[var(--bg-canvas)] p-3.5">
-                  <div className="mb-2 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
+                  <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
                     <span>Days until due</span>
                     <span className="tabular-nums">
                       {state.packData.studyAssignments.length} {state.packData.studyAssignments.length === 1 ? "item" : "items"}
@@ -687,14 +701,14 @@ export function PacksView() {
                   value={assignTitle}
                   onChange={(e) => setAssignTitle(e.target.value)}
                   placeholder="Assignment name"
-                  className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                  className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <input
                   type="text"
                   value={assignSubject}
                   onChange={(e) => setAssignSubject(e.target.value)}
                   placeholder="Subject"
-                  className="w-24 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                  className="w-24 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <input
                   type="number"
@@ -702,7 +716,7 @@ export function PacksView() {
                   value={assignDays}
                   onChange={(e) => setAssignDays(e.target.value)}
                   aria-label="Days until due"
-                  className="w-14 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs tabular-nums"
+                  className="w-14 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-xs tabular-nums"
                 />
                 <button
                   type="submit"
@@ -732,7 +746,7 @@ export function PacksView() {
                 className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
               >
                 {state.packData.weeklyBudget > 0
-                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} limit: $${state.packData.weeklyBudget} · Edit`
+                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} limit: ${formatMoney(state.packData.weeklyBudget, currency, { wholeNumbers: Number.isInteger(state.packData.weeklyBudget) })} · Edit`
                   : "Set a spending limit"}
               </button>
             </div>
@@ -752,33 +766,41 @@ export function PacksView() {
                   <span className="text-xs font-medium text-[var(--text-primary)]">
                     Set a spending limit
                   </span>
-                  <div
-                    className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
-                    role="group"
-                    aria-label="Limit period"
-                  >
-                    {(["weekly", "monthly"] as const).map((p) => (
-                      <button
-                        key={p}
-                        type="button"
-                        aria-pressed={periodDraft === p}
-                        onClick={() => setPeriodDraft(p)}
-                        className={`rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-colors ${
-                          periodDraft === p
-                            ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    ))}
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CustomSelect
+                      value={currency}
+                      onChange={setMoneyCurrency}
+                      ariaLabel="Currency"
+                      options={CURRENCIES.map((c) => ({ value: c.code, label: c.label }))}
+                    />
+                    <div
+                      className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-0.5"
+                      role="group"
+                      aria-label="Limit period"
+                    >
+                      {(["weekly", "monthly"] as const).map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          aria-pressed={periodDraft === p}
+                          onClick={() => setPeriodDraft(p)}
+                          className={`rounded-full px-3 py-1 text-xs font-medium capitalize transition-colors ${
+                            periodDraft === p
+                              ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {p}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="relative min-w-0 flex-1">
                     <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-xs text-[var(--text-secondary)]">
-                      $
+                      {symbol}
                     </span>
                     <input
                       type="number"
@@ -789,7 +811,8 @@ export function PacksView() {
                       onChange={(e) => setCapDraft(e.target.value)}
                       placeholder={periodDraft === "monthly" ? "400" : "120"}
                       aria-label="Spending limit amount"
-                      className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1.5 pr-3 pl-6 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                      style={{ paddingLeft: `${1.1 + symbol.length * 0.45}rem` }}
+                      className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] py-1.5 pr-3 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
                     />
                   </div>
                   <button
@@ -808,16 +831,16 @@ export function PacksView() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-[var(--text-secondary)]">Select an amount:</span>
+                  <span className="text-xs text-[var(--text-secondary)]">Select an amount:</span>
                   {(periodDraft === "monthly" ? [200, 400, 800, 1500] : [50, 100, 250, 500]).map(
                     (amt) => (
                       <button
                         key={amt}
                         type="button"
                         onClick={() => setCapDraft(String(amt))}
-                        className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
+                        className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
                       >
-                        ${amt}
+                        {formatMoney(amt, currency, { wholeNumbers: true })}
                       </button>
                     )
                   )}
@@ -834,7 +857,7 @@ export function PacksView() {
                       : "Money left this week"}
                   </div>
                   <div className="mt-0.5 text-3xl font-semibold tabular-nums">
-                    ${safeToSpend.toFixed(2)}
+                    {money(safeToSpend)}
                   </div>
                 </div>
                 <CalmProgressRing
@@ -860,10 +883,11 @@ export function PacksView() {
                       .filter((e) => e.category === "Food")
                       .reduce((s, e) => s + e.amount, 0),
                     color: "var(--accent-terracotta)",
-                    formatted: `$${state.packData.expenses
-                      .filter((e) => e.category === "Food")
-                      .reduce((s, e) => s + e.amount, 0)
-                      .toFixed(2)}`,
+                    formatted: money(
+                      state.packData.expenses
+                        .filter((e) => e.category === "Food")
+                        .reduce((s, e) => s + e.amount, 0)
+                    ),
                   },
                   {
                     label: "Transit",
@@ -871,10 +895,11 @@ export function PacksView() {
                       .filter((e) => e.category === "Transit")
                       .reduce((s, e) => s + e.amount, 0),
                     color: "var(--accent-slate)",
-                    formatted: `$${state.packData.expenses
-                      .filter((e) => e.category === "Transit")
-                      .reduce((s, e) => s + e.amount, 0)
-                      .toFixed(2)}`,
+                    formatted: money(
+                      state.packData.expenses
+                        .filter((e) => e.category === "Transit")
+                        .reduce((s, e) => s + e.amount, 0)
+                    ),
                   },
                   {
                     label: "Bills",
@@ -882,10 +907,11 @@ export function PacksView() {
                       .filter((e) => e.category === "Bills")
                       .reduce((s, e) => s + e.amount, 0),
                     color: "var(--accent-ochre)",
-                    formatted: `$${state.packData.expenses
-                      .filter((e) => e.category === "Bills")
-                      .reduce((s, e) => s + e.amount, 0)
-                      .toFixed(2)}`,
+                    formatted: money(
+                      state.packData.expenses
+                        .filter((e) => e.category === "Bills")
+                        .reduce((s, e) => s + e.amount, 0)
+                    ),
                   },
                   {
                     label: "Fun",
@@ -893,17 +919,18 @@ export function PacksView() {
                       .filter((e) => e.category === "Fun")
                       .reduce((s, e) => s + e.amount, 0),
                     color: "var(--accent-sage)",
-                    formatted: `$${state.packData.expenses
-                      .filter((e) => e.category === "Fun")
-                      .reduce((s, e) => s + e.amount, 0)
-                      .toFixed(2)}`,
+                    formatted: money(
+                      state.packData.expenses
+                        .filter((e) => e.category === "Fun")
+                        .reduce((s, e) => s + e.amount, 0)
+                    ),
                   },
                 ]}
               />
 
               {state.packData.expenses.length > 1 && (
                 <div className="border-t border-[var(--border-hairline)] pt-2.5">
-                  <div className="mb-1 text-[11px] text-[var(--text-secondary)]">
+                  <div className="mb-1 text-xs text-[var(--text-secondary)]">
                     Your last expenses
                   </div>
                   <CalmTrendLine
@@ -913,11 +940,11 @@ export function PacksView() {
                       .map((ex) => ({
                         label: ex.label.slice(0, 6),
                         value: ex.amount,
-                        detail: `${ex.label}: $${ex.amount.toFixed(2)}`,
+                        detail: `${ex.label}: ${money(ex.amount)}`,
                       }))}
                     color="var(--accent-terracotta)"
                     height={56}
-                    unit="$"
+                    unit={symbol}
                   />
                 </div>
               )}
@@ -929,16 +956,16 @@ export function PacksView() {
                 value={expLabel}
                 onChange={(e) => setExpLabel(e.target.value)}
                 placeholder="What did you buy?"
-                className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
               <input
                 type="number"
                 step="0.01"
                 value={expAmount}
                 onChange={(e) => setExpAmount(e.target.value)}
-                placeholder="$ Amount"
-                aria-label="Amount in dollars"
-                className="w-20 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                placeholder={`${symbol} Amount`}
+                aria-label={`Amount in ${currency}`}
+                className="w-20 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
               />
               <CustomSelect
                 value={expCategory}
@@ -970,7 +997,7 @@ export function PacksView() {
                     <span className="text-[var(--text-secondary)]">· {ex.category}</span>
                   </span>
                   <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-medium tabular-nums">-${ex.amount.toFixed(2)}</span>
+                    <span className="font-medium tabular-nums">-{money(ex.amount)}</span>
                     <button
                       type="button"
                       onClick={() => deleteExpense(ex.id)}
@@ -1053,7 +1080,7 @@ export function PacksView() {
                       onClick={() => handleExportPack(cp)}
                       title="Download this pack as a .untangle-pack.json file"
                       aria-label={`Download ${cp.title} as a file`}
-                      className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-[11px] font-medium hover:bg-[var(--bg-subtle)]"
+                      className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
                     >
                       <Download className="size-3" />
                       <span>Download</span>
@@ -1075,7 +1102,7 @@ export function PacksView() {
                             deleteCustomPack(cp.id);
                             setConfirmDeletePackId(null);
                           }}
-                          className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                          className="text-xs font-semibold text-[var(--accent-terracotta)]"
                         >
                           Delete
                         </button>
@@ -1186,7 +1213,7 @@ export function PacksView() {
                               setCheckDrafts((prev) => ({ ...prev, [draftKey]: e.target.value }))
                             }
                             placeholder="Add an item"
-                            className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                            className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                           />
                           <button
                             type="submit"
@@ -1255,7 +1282,7 @@ export function PacksView() {
                             >
                               <span className="truncate font-medium">{item.label}</span>
                               <div className="flex shrink-0 items-center gap-2">
-                                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] tabular-nums">
+                                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-xs tabular-nums">
                                   In {item.daysLeft} {item.daysLeft === 1 ? "day" : "days"}
                                 </span>
                                 <button
@@ -1316,7 +1343,7 @@ export function PacksView() {
                               }))
                             }
                             placeholder="Deadline name"
-                            className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                            className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                           />
                           <input
                             type="number"
@@ -1329,7 +1356,7 @@ export function PacksView() {
                                 [draftKey]: { ...draft, days: e.target.value },
                               }))
                             }
-                            className="w-14 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-center text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                            className="w-14 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1.5 text-center text-xs tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
                           />
                           <button
                             type="submit"

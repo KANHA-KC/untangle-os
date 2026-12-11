@@ -2,8 +2,9 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { trackEvent } from "@/lib/analytics";
+import { CurrencyCode, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currency";
 import {
   AuthUser,
   CustomPack,
@@ -102,6 +103,7 @@ function sanitizeRemoteState(raw: UntangleState): UntangleState {
     packData: {
       weeklyBudget: cleanWeeklyBudget,
       budgetPeriod: raw.packData?.budgetPeriod === "monthly" ? "monthly" : "weekly",
+      currency: isCurrencyCode(raw.packData?.currency) ? raw.packData.currency : DEFAULT_CURRENCY,
       expenses: filteredExpenses,
       studyAssignments: raw.packData?.studyAssignments ?? [],
       mealsByDay: raw.packData?.mealsByDay ?? {},
@@ -179,6 +181,7 @@ const DEFAULT_STATE: UntangleState = {
   packData: {
     weeklyBudget: 0,
     budgetPeriod: "weekly",
+    currency: DEFAULT_CURRENCY,
     expenses: [],
     studyAssignments: [],
     mealsByDay: {},
@@ -188,6 +191,8 @@ const DEFAULT_STATE: UntangleState = {
 
 interface UntangleContextValue {
   state: UntangleState;
+  /** False until this device's saved workspace is read; show a skeleton until then */
+  localReady: boolean;
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
   syncStatus: "Synced" | "Saving...";
@@ -216,7 +221,7 @@ interface UntangleContextValue {
   addTask: (
     title: string,
     opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string; timestamp?: string }
-  ) => void;
+  ) => string | undefined;
   bringYesterdayTaskForward: (id: string) => void;
   letGoYesterdayTask: (id: string) => void;
   rollOverRemainingToday: () => number;
@@ -233,6 +238,8 @@ interface UntangleContextValue {
   deleteReminder: (id: string) => void;
   setMood: (mood: "calm" | "steady" | "tired") => void;
   saveDailyClosure: (winNote: string, letGoNote?: string) => void;
+  /** Mark last night's "for tomorrow" note as used (added as a task) or dismissed */
+  resolveCarriedNote: () => void;
   saveRhythmReflection: (note: string, feeling: "light" | "steady" | "stretched") => void;
   deleteRhythmReflection: (id: string) => void;
 
@@ -272,6 +279,7 @@ interface UntangleContextValue {
   ) => void;
   toggleFeatureUnlock: (feature: "calendar" | "packs") => void;
   setMoneyCap: (amount: number, period?: "weekly" | "monthly") => void;
+  setMoneyCurrency: (code: CurrencyCode) => void;
   addExpense: (label: string, amount: number, category: "Food" | "Transit" | "Bills" | "Fun") => void;
   deleteExpense: (id: string) => void;
   addStudyAssignment: (title: string, subject: string, dueInDays: number) => void;
@@ -285,6 +293,7 @@ interface UntangleContextValue {
   removePmosLog: (date: string) => void;
   setPmosExperiment: (exp: PmosExperiment | null) => void;
   setPmosEnabled: (enabled: boolean) => void;
+  noteAddBarUse: () => void;
 
   // Onboarding & Fresh Start
   completeOnboarding: (name: string, trackTitles: string[], anchorTitles: string[], leftoverLines: string[]) => void;
@@ -315,6 +324,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const [state, setState] = useState<UntangleState>(DEFAULT_STATE);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [hydrated, setHydrated] = useState(false);
+  // True once this device's saved workspace is read (no network wait): gates the first real render
+  const [localReady, setLocalReady] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("today");
   const [syncStatus, setSyncStatus] = useState<"Synced" | "Saving...">("Synced");
   const [isThreadLoading, setIsThreadLoading] = useState(false);
@@ -358,7 +369,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   // Hydrate from localStorage + Supabase (if configured & signed in)
   useEffect(() => {
     let active = true;
-    const supabase = getSupabaseBrowserClient();
+    let unsubscribeAuth: (() => void) | null = null;
 
     const hydrate = async () => {
       try {
@@ -390,6 +401,40 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         }
         if (storedWeek !== currentWeek) {
           localStorage.setItem(RITUAL_WEEK_KEY, currentWeek);
+        }
+        if (active) setLocalReady(true);
+
+        const supabase = await getSupabaseBrowserClient();
+        if (supabase && active) {
+          const { data: authSub } = supabase.auth.onAuthStateChange((_event, session) => {
+            if (!active) return;
+            if (session?.user) {
+              const nextName =
+                (session.user.user_metadata?.name as string) ||
+                (session.user.user_metadata?.full_name as string) ||
+                session.user.email?.split("@")[0] ||
+                "Friend";
+              setUser({
+                id: session.user.id,
+                name: nextName,
+                email: session.user.email || "",
+                createdAt: session.user.created_at,
+              });
+              setState((prev) => ({
+                ...prev,
+                settings: {
+                  ...prev.settings,
+                  name:
+                    !prev.settings.name || prev.settings.name === "Alex"
+                      ? nextName
+                      : prev.settings.name,
+                },
+              }));
+            } else {
+              setUser(null);
+            }
+          });
+          unsubscribeAuth = () => authSub.subscription.unsubscribe();
         }
 
         if (supabase) {
@@ -430,48 +475,21 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       } catch {
         // ignore storage/network errors (offline-first fallback)
       }
-      if (active) setHydrated(true);
+      if (active) {
+        setLocalReady(true);
+        setHydrated(true);
+      }
     };
 
     const id = setTimeout(() => {
       void hydrate();
     }, 0);
 
-    const authSub = supabase
-      ? supabase.auth.onAuthStateChange((_event, session) => {
-          if (!active) return;
-          if (session?.user) {
-            const nextName =
-              (session.user.user_metadata?.name as string) ||
-              (session.user.user_metadata?.full_name as string) ||
-              session.user.email?.split("@")[0] ||
-              "Friend";
-            setUser({
-              id: session.user.id,
-              name: nextName,
-              email: session.user.email || "",
-              createdAt: session.user.created_at,
-            });
-            setState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                name:
-                  !prev.settings.name || prev.settings.name === "Alex"
-                    ? nextName
-                    : prev.settings.name,
-              },
-            }));
-          } else {
-            setUser(null);
-          }
-        })
-      : null;
 
     return () => {
       active = false;
       clearTimeout(id);
-      authSub?.data.subscription.unsubscribe();
+      unsubscribeAuth?.();
     };
   }, []);
 
@@ -569,7 +587,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     if (!reconciled) return;
 
     const t = setTimeout(() => {
-      if (!getSupabaseBrowserClient()) return;
+      if (!isSupabaseConfigured()) return;
       setSyncStatus("Saving...");
       fetch("/api/workspace", {
         method: "PUT",
@@ -693,10 +711,21 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const toggleTaskAnchor = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) => (t.id === id ? { ...t, isAnchor: !t.isAnchor } : t)),
-    }));
+    setState((prev) => {
+      const target = prev.tasks.find((t) => t.id === id);
+      if (!target) return prev;
+      // Max 3 top tasks per day: Today shows only 3, so a 4th would be hidden
+      if (!target.isAnchor) {
+        const dayAnchors = prev.tasks.filter(
+          (t) => t.isAnchor && t.status !== "yesterday" && t.dayIndex === target.dayIndex
+        ).length;
+        if (dayAnchors >= 3) return prev;
+      }
+      return {
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, isAnchor: !t.isAnchor } : t)),
+      };
+    });
   }, []);
 
   const deleteTask = useCallback(
@@ -723,7 +752,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       opts?: { isAnchor?: boolean; timeBlock?: TimeBlock; trackId?: string; timestamp?: string }
     ) => {
       const clean = title.trim();
-      if (!clean) return;
+      if (!clean) return undefined;
       const newTask: Task = {
         id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: clean,
@@ -735,6 +764,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         dayIndex: state.settings.selectedDayIndex,
       };
       setState((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
+      return newTask.id;
     },
     [state.settings.selectedDayIndex]
   );
@@ -748,27 +778,67 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const letGoYesterdayTask = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== id),
-    }));
-  }, []);
+  const letGoYesterdayTask = useCallback(
+    (id: string) => {
+      setState((prev) => {
+        const target = prev.tasks.find((t) => t.id === id);
+        if (target) {
+          pushUndoToast("Task removed", () =>
+            setState((curr) => ({ ...curr, tasks: [...curr.tasks, target] }))
+          );
+        }
+        return { ...prev, tasks: prev.tasks.filter((t) => t.id !== id) };
+      });
+    },
+    [pushUndoToast]
+  );
 
   const rollOverRemainingToday = useCallback(() => {
-    let count = 0;
-    setState((prev) => {
-      const nextTasks = prev.tasks.map((t) => {
-        if (t.status === "todo" && t.dayIndex === prev.settings.selectedDayIndex) {
-          count += 1;
-          return { ...t, dayIndex: (t.dayIndex + 1) % 7 };
-        }
-        return t;
-      });
-      return { ...prev, tasks: nextTasks };
-    });
-    return count;
-  }, []);
+    const day = state.settings.selectedDayIndex;
+    const open = state.tasks.filter((t) => t.status === "todo" && t.dayIndex === day);
+    if (open.length === 0) return 0;
+    const openIds = new Set(open.map((t) => t.id));
+
+    if (day === 6) {
+      // Sunday is the last day of the planner week: save open tasks as one Dump note
+      // (moving them to "day 0" would put them on a Monday that is already past)
+      const noteId = `d-rollover-${Date.now()}`;
+      const note: DumpNote = {
+        id: noteId,
+        title: "Not done on Sunday",
+        content: open.map((t) => t.title).join("\n"),
+        folder: "unsorted",
+        tags: [],
+        createdAt: "Just now",
+        triaged: false,
+      };
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.filter((t) => !openIds.has(t.id)),
+        dumpNotes: [note, ...prev.dumpNotes],
+      }));
+      pushUndoToast(`Saved ${open.length} ${open.length === 1 ? "task" : "tasks"} to Dump`, () =>
+        setState((curr) => ({
+          ...curr,
+          tasks: [...curr.tasks, ...open],
+          dumpNotes: curr.dumpNotes.filter((n) => n.id !== noteId),
+        }))
+      );
+      return open.length;
+    }
+
+    setState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((t) => (openIds.has(t.id) ? { ...t, dayIndex: day + 1 } : t)),
+    }));
+    pushUndoToast(`Moved ${open.length} ${open.length === 1 ? "task" : "tasks"} to the next day`, () =>
+      setState((curr) => ({
+        ...curr,
+        tasks: curr.tasks.map((t) => (openIds.has(t.id) ? { ...t, dayIndex: day } : t)),
+      }))
+    );
+    return open.length;
+  }, [state.settings.selectedDayIndex, state.tasks, pushUndoToast]);
 
   const toggleHabitDay = useCallback((habitId: string, dayIdx: number) => {
     setState((prev) => ({
@@ -840,7 +910,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       setState((prev) => {
         const target = prev.habits.find((h) => h.id === habitId);
         if (target) {
-          pushUndoToast("Ritual deleted", () =>
+          pushUndoToast("Habit deleted", () =>
             setState((curr) => ({ ...curr, habits: [...curr.habits, target] }))
           );
         }
@@ -935,6 +1005,14 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const resolveCarriedNote = useCallback(() => {
+    setState((prev) =>
+      prev.dailyClosure
+        ? { ...prev, dailyClosure: { ...prev.dailyClosure, carriedOver: true } }
+        : prev
+    );
+  }, []);
+
   const saveRhythmReflection = useCallback(
     (note: string, feeling: "light" | "steady" | "stretched") => {
       const cleanNote = note.trim();
@@ -1024,7 +1102,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         const target = prev.tracks.find((tr) => tr.id === id);
         if (target) {
           const prevStatus = target.status;
-          pushUndoToast("Track moved to Deleted", () =>
+          pushUndoToast("Project moved to Deleted", () =>
             setState((curr) => ({
               ...curr,
               tracks: curr.tracks.map((tr) =>
@@ -1067,6 +1145,19 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const deleteTrackStep = useCallback((trackId: string, stepId: string) => {
+    const track = state.tracks.find((tr) => tr.id === trackId);
+    if (track) {
+      const snapshot = track.steps;
+      const progressBefore = track.progress;
+      pushUndoToast("Step deleted", () =>
+        setState((curr) => ({
+          ...curr,
+          tracks: curr.tracks.map((tr) =>
+            tr.id === trackId ? { ...tr, steps: snapshot, progress: progressBefore } : tr
+          ),
+        }))
+      );
+    }
     setState((prev) => ({
       ...prev,
       tracks: prev.tracks.map((tr) => {
@@ -1077,7 +1168,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         return { ...tr, steps: nextSteps, progress };
       }),
     }));
-  }, []);
+  }, [state.tracks, pushUndoToast]);
 
   const toggleTrackStep = useCallback((trackId: string, stepId: string) => {
     setState((prev) => ({
@@ -1257,7 +1348,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       try {
         const parsed = JSON.parse(jsonText) as Partial<CustomPack>;
         if (!parsed || typeof parsed.title !== "string" || !Array.isArray(parsed.blocks)) {
-          return { ok: false, error: "Invalid pack file. Expected title and blocks." };
+          return { ok: false, error: "This file is not a pack. A pack file must have a title and blocks." };
         }
         const validColors: TrackColor[] = ["terracotta", "sage", "ochre", "slate"];
         const color: TrackColor = validColors.includes(parsed.color as TrackColor)
@@ -1284,7 +1375,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         }));
         return { ok: true, title: newPack.title };
       } catch {
-        return { ok: false, error: "Could not parse JSON pack file." };
+        return { ok: false, error: "We cannot read this file. Use a .json pack file." };
       }
     },
     []
@@ -1355,6 +1446,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
+  const setMoneyCurrency = useCallback((code: CurrencyCode) => {
+    if (!isCurrencyCode(code)) return;
+    setState((prev) => ({ ...prev, packData: { ...prev.packData, currency: code } }));
+  }, []);
+
   const addExpense = useCallback(
     (label: string, amount: number, category: "Food" | "Transit" | "Bills" | "Fun") => {
       if (!label.trim() || Number.isNaN(amount) || amount <= 0) return;
@@ -1373,6 +1469,15 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteExpense = useCallback((id: string) => {
+    const target = state.packData.expenses.find((e) => e.id === id);
+    if (target) {
+      pushUndoToast("Expense deleted", () =>
+        setState((curr) => ({
+          ...curr,
+          packData: { ...curr.packData, expenses: [target, ...curr.packData.expenses] },
+        }))
+      );
+    }
     setState((prev) => ({
       ...prev,
       packData: {
@@ -1380,7 +1485,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         expenses: prev.packData.expenses.filter((e) => e.id !== id),
       },
     }));
-  }, []);
+  }, [state.packData.expenses, pushUndoToast]);
 
   const addStudyAssignment = useCallback(
     (title: string, subject: string, dueInDays: number) => {
@@ -1405,6 +1510,18 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   );
 
   const deleteStudyAssignment = useCallback((id: string) => {
+    const target = state.packData.studyAssignments.find((a) => a.id === id);
+    if (target) {
+      pushUndoToast("Due date deleted", () =>
+        setState((curr) => ({
+          ...curr,
+          packData: {
+            ...curr.packData,
+            studyAssignments: [...curr.packData.studyAssignments, target],
+          },
+        }))
+      );
+    }
     setState((prev) => ({
       ...prev,
       packData: {
@@ -1412,7 +1529,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         studyAssignments: prev.packData.studyAssignments.filter((a) => a.id !== id),
       },
     }));
-  }, []);
+  }, [state.packData.studyAssignments, pushUndoToast]);
 
   const addCalendarEvent = useCallback((title: string, dayOfMonth: number, color: TrackColor) => {
     if (!title.trim()) return;
@@ -1456,6 +1573,13 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
+  const noteAddBarUse = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, addBarUses: (prev.settings.addBarUses ?? 0) + 1 },
+    }));
+  }, []);
+
   const setPmosEnabled = useCallback((enabled: boolean) => {
     setState((prev) => ({
       ...prev,
@@ -1477,6 +1601,15 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const removePmosPeriodStart = useCallback((date: string) => {
+    pushUndoToast("Period start date removed", () =>
+      setState((curr) => ({
+        ...curr,
+        packData: {
+          ...curr.packData,
+          pmosPeriodStarts: [...(curr.packData.pmosPeriodStarts ?? []), date].sort(),
+        },
+      }))
+    );
     setState((prev) => ({
       ...prev,
       packData: {
@@ -1484,7 +1617,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         pmosPeriodStarts: (prev.packData.pmosPeriodStarts ?? []).filter((d) => d !== date),
       },
     }));
-  }, []);
+  }, [pushUndoToast]);
 
   const upsertPmosLog = useCallback((log: PmosDailyLog) => {
     setState((prev) => {
@@ -1550,19 +1683,6 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           steps: [],
         }));
 
-      const parkedTracks: Track[] = leftoverLines
-        .filter((l) => l.trim())
-        .slice(0, 4)
-        .map((title, idx) => ({
-          id: `tr-park-${idx}-${Date.now()}`,
-          title: title.trim(),
-          status: "parked",
-          milestone: "Saved from onboarding dump",
-          progress: 0,
-          color: "ochre",
-          steps: [],
-        }));
-
       const blocks: TimeBlock[] = ["morning", "afternoon", "evening"];
       const newAnchors: Task[] = anchorTitles
         .filter((a) => a.trim())
@@ -1573,8 +1693,24 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           isAnchor: true,
           timeBlock: blocks[idx % 3],
           status: "todo",
-          dayIndex: 0,
+          // Save on today (Mon = 0), not always Monday, so Today shows them right after setup
+          dayIndex: (new Date().getDay() + 6) % 7,
         }));
+
+      // The setup screen promises: "We save all other tasks as notes in the Dump tab."
+      const leftovers = leftoverLines.map((l) => l.trim()).filter(Boolean);
+      const leftoverNote: DumpNote | null =
+        leftovers.length > 0
+          ? {
+              id: `d-onb-${Date.now()}`,
+              title: "Tasks from setup",
+              content: leftovers.join("\n"),
+              folder: "unsorted",
+              tags: [],
+              createdAt: "Just now",
+              triaged: false,
+            }
+          : null;
 
       setState((prev) => ({
         ...prev,
@@ -1582,9 +1718,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           ...prev.settings,
           name: name.trim() || prev.settings.name,
           hasCompletedOnboarding: true,
+          selectedDayIndex: (new Date().getDay() + 6) % 7,
         },
-        tracks: newTracks.length > 0 ? [...newTracks, ...parkedTracks] : prev.tracks,
+        tracks: newTracks.length > 0 ? [...newTracks, ...prev.tracks] : prev.tracks,
         tasks: newAnchors.length > 0 ? newAnchors : prev.tasks,
+        dumpNotes: leftoverNote ? [leftoverNote, ...prev.dumpNotes] : prev.dumpNotes,
       }));
       setActiveTab("today");
     },
@@ -1640,7 +1778,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     async (email: string, password: string): Promise<{ ok: boolean; error?: string }> => {
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanEmail || !password) {
-        return { ok: false, error: "Please enter both your email and password." };
+        return { ok: false, error: "Type your email and password." };
       }
 
       const tryLocalLogin = (): { ok: boolean; error?: string; notFound?: boolean } => {
@@ -1652,7 +1790,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
             return { ok: false, notFound: true };
           }
           if (found.password !== password) {
-            return { ok: false, error: "Incorrect password. Please try again." };
+            return { ok: false, error: "The password is not correct. Try again, or reset your password." };
           }
           const sessionUser: AuthUser = {
             id: found.id,
@@ -1668,11 +1806,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           }));
           return { ok: true };
         } catch {
-          return { ok: false, error: "Unable to sign in right now. Please try again." };
+          return { ok: false, error: "We cannot log you in now. Check your internet connection and try again." };
         }
       };
 
-      const supabase = getSupabaseBrowserClient();
+      const supabase = await getSupabaseBrowserClient();
       if (supabase) {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: cleanEmail,
@@ -1699,7 +1837,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         if (msg.toLowerCase().includes("email not confirmed")) {
           return {
             ok: false,
-            error: "Please confirm your email from the link in your inbox before logging in.",
+            error: "Open the link in the email that we sent you. Then log in.",
           };
         }
 
@@ -1713,10 +1851,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           return {
             ok: false,
             error:
-              "Invalid email or password. If you originally signed in with Google, use Continue with Google above.",
+              "The email or password is not correct. If you made your account with Google, select Continue with Google.",
           };
         }
-        return { ok: false, error: msg || "Unable to sign in. Please try again." };
+        // Do not show raw service messages to the user
+        return { ok: false, error: "We cannot log you in now. Check your internet connection and try again." };
       }
 
       const localRes = tryLocalLogin();
@@ -1741,16 +1880,16 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       const cleanName = name.trim();
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanName) {
-        return { ok: false, error: "Please enter your name." };
+        return { ok: false, error: "Type your name." };
       }
       if (!cleanEmail || !cleanEmail.includes("@")) {
-        return { ok: false, error: "Please enter a valid email address." };
+        return { ok: false, error: "Type a full email address, for example: name@mail.com." };
       }
       if (password.length < 6) {
-        return { ok: false, error: "Password must be at least 6 characters." };
+        return { ok: false, error: "Use a password with 6 or more characters." };
       }
 
-      const supabase = getSupabaseBrowserClient();
+      const supabase = await getSupabaseBrowserClient();
       if (supabase) {
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -1793,7 +1932,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         const rawUsers = localStorage.getItem(USERS_STORAGE_KEY);
         const users: StoredUserRecord[] = rawUsers ? JSON.parse(rawUsers) : [];
         if (users.some((u) => u.email.toLowerCase() === cleanEmail)) {
-          return { ok: false, error: "An account with this email already exists. Try logging in." };
+          return { ok: false, error: "An account with this email exists. Log in instead." };
         }
         const newRecord: StoredUserRecord = {
           id: `u-${Date.now()}`,
@@ -1821,18 +1960,18 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         }));
         return { ok: true };
       } catch {
-        return { ok: false, error: "Unable to create your account right now. Please try again." };
+        return { ok: false, error: "We cannot make your account now. Check your internet connection and try again." };
       }
     },
     []
   );
 
   const loginWithGoogle = useCallback(async (): Promise<{ ok: boolean; error?: string }> => {
-    const supabase = getSupabaseBrowserClient();
+    const supabase = await getSupabaseBrowserClient();
     if (!supabase) {
       return {
         ok: false,
-        error: "Google sign-in requires Supabase environment variables to be configured.",
+        error: "Log in with Google is not available now. Use your email and password.",
       };
     }
     const { error } = await supabase.auth.signInWithOAuth({
@@ -1854,14 +1993,14 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     async (email: string): Promise<{ ok: boolean; error?: string }> => {
       const cleanEmail = email.trim().toLowerCase();
       if (!cleanEmail || !cleanEmail.includes("@")) {
-        return { ok: false, error: "Please enter a valid email address." };
+        return { ok: false, error: "Type a full email address, for example: name@mail.com." };
       }
 
-      const supabase = getSupabaseBrowserClient();
+      const supabase = await getSupabaseBrowserClient();
       if (!supabase) {
         return {
           ok: false,
-          error: "Password reset emails require Supabase to be configured.",
+          error: "Password reset is not available now. Your tasks are safe on this device.",
         };
       }
 
@@ -1883,10 +2022,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const updatePassword = useCallback(
     async (newPassword: string): Promise<{ ok: boolean; error?: string }> => {
       if (newPassword.length < 6) {
-        return { ok: false, error: "Password must be at least 6 characters." };
+        return { ok: false, error: "Use a password with 6 or more characters." };
       }
 
-      const supabase = getSupabaseBrowserClient();
+      const supabase = await getSupabaseBrowserClient();
       if (supabase) {
         const { error } = await supabase.auth.updateUser({ password: newPassword });
         if (error) {
@@ -1897,14 +2036,14 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
       return {
         ok: false,
-        error: "Password updates require an active Supabase recovery session.",
+        error: "This reset link is old or used. Ask for a new reset link.",
       };
     },
     []
   );
 
   const logout = useCallback(async () => {
-    const supabase = getSupabaseBrowserClient();
+    const supabase = await getSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut().catch(() => undefined);
     }
@@ -1928,6 +2067,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     <UntangleContext.Provider
       value={{
         state,
+        localReady,
         activeTab,
         setActiveTab,
         syncStatus,
@@ -1965,6 +2105,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         deleteReminder,
         setMood,
         saveDailyClosure,
+        resolveCarriedNote,
         saveRhythmReflection,
         deleteRhythmReflection,
         promoteTrack,
@@ -1994,6 +2135,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         updateCustomPackBlock,
         toggleFeatureUnlock,
         setMoneyCap,
+        setMoneyCurrency,
         addExpense,
         deleteExpense,
         addStudyAssignment,
@@ -2003,6 +2145,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         updateMeal,
         logPmosPeriodStart,
         setPmosEnabled,
+        noteAddBarUse,
         removePmosPeriodStart,
         upsertPmosLog,
         removePmosLog,

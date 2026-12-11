@@ -156,7 +156,7 @@ export function GlobalModalsAndShortcuts() {
                         className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[var(--bg-subtle)]"
                       >
                         <span className="truncate font-medium">{t.title}</span>
-                        <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
+                        <span className="shrink-0 text-xs text-[var(--text-secondary)]">
                           Today
                         </span>
                       </button>
@@ -172,7 +172,7 @@ export function GlobalModalsAndShortcuts() {
                         className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[var(--bg-subtle)]"
                       >
                         <span className="truncate font-medium">{tr.title}</span>
-                        <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
+                        <span className="shrink-0 text-xs text-[var(--text-secondary)]">
                           Path
                         </span>
                       </button>
@@ -188,7 +188,7 @@ export function GlobalModalsAndShortcuts() {
                         className="flex w-full items-center justify-between rounded-xl px-2.5 py-1.5 text-left hover:bg-[var(--bg-subtle)]"
                       >
                         <span className="truncate font-medium">{n.title}</span>
-                        <span className="shrink-0 text-[11px] text-[var(--text-secondary)]">
+                        <span className="shrink-0 text-xs text-[var(--text-secondary)]">
                           Dump
                         </span>
                       </button>

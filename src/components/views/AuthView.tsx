@@ -47,7 +47,7 @@ export function AuthView({ mode }: AuthViewProps) {
       if (isSignup) {
         const result = await signup(name, email, password);
         if (!result.ok) {
-          setError(result.error ?? "An error occurred. Try again.");
+          setError(result.error ?? "Something went wrong. Your tasks are safe on this device. Try again.");
           return;
         }
         if (result.needsEmailConfirmation) {
@@ -57,7 +57,7 @@ export function AuthView({ mode }: AuthViewProps) {
       } else {
         const result = await login(email, password);
         if (!result.ok) {
-          setError(result.error ?? "An error occurred. Try again.");
+          setError(result.error ?? "Something went wrong. Your tasks are safe on this device. Try again.");
           return;
         }
       }
@@ -169,7 +169,7 @@ export function AuthView({ mode }: AuthViewProps) {
 
                 <div className="my-4 flex items-center gap-3">
                   <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-                  <span className="text-[11px] text-[var(--text-secondary)]">or use your email</span>
+                  <span className="text-xs text-[var(--text-secondary)]">or use your email</span>
                   <div className="h-px flex-1 bg-[var(--border-hairline)]" />
                 </div>
               </div>
@@ -191,7 +191,7 @@ export function AuthView({ mode }: AuthViewProps) {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Your name"
-                    className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                     required
                   />
                 </div>
@@ -211,7 +211,7 @@ export function AuthView({ mode }: AuthViewProps) {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                   required
                 />
               </div>
@@ -247,7 +247,7 @@ export function AuthView({ mode }: AuthViewProps) {
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={isSignup ? "Use 6 or more characters" : "Type your password"}
-                      className="h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-4 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                      className="h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] pl-4 pr-10 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                       required
                     />
                     <button

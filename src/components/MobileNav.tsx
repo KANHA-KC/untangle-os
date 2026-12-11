@@ -23,9 +23,10 @@ export function MobileNav() {
         type="button"
         onClick={() => setIsQuickDumpOpen(true)}
         aria-label="Write a quick note"
-        className="btn-tactile fixed right-4 bottom-22 z-30 flex size-12 items-center justify-center rounded-full bg-[var(--accent-terracotta)] text-white shadow-md md:hidden"
+        className="btn-tactile fixed right-4 bottom-[calc(env(safe-area-inset-bottom)+5.5rem)] z-30 flex h-11 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] pr-4 pl-3 text-sm font-medium text-white shadow-md md:hidden"
       >
-        <Plus className="size-5" />
+        <Plus className="size-4" />
+        <span>Note</span>
       </button>
 
       <div className="fixed inset-x-3 bottom-3 z-30 pb-[env(safe-area-inset-bottom)] md:hidden">
@@ -38,7 +39,7 @@ export function MobileNav() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-[11px] font-medium transition-colors ${
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-2 text-xs font-medium transition-colors ${
                     active
                       ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                       : "text-[var(--text-secondary)]"

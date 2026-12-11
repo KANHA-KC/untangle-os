@@ -91,7 +91,7 @@ export function PwaInstallBanner() {
             <p className="text-xs font-semibold text-[var(--text-primary)]">
               Add Untangle to your device
             </p>
-            <p className="text-[11px] leading-relaxed text-[var(--text-secondary)]">
+            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
               {isIosHint
                 ? "In Safari, tap Share. Then tap “Add to Home Screen”. You can then use the app offline."
                 : "Open Untangle with 1 tap. You can use the app offline."}

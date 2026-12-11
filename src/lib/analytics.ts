@@ -10,7 +10,10 @@ export type AnalyticsEventName =
   | "energy_mode_changed"
   | "pmos_checkin_saved"
   | "undo_used"
-  | "tab_viewed";
+  | "tab_viewed"
+  | "signup_nudge_shown"
+  | "signup_nudge_clicked"
+  | "signup_nudge_dismissed";
 
 export function trackEvent(
   event: AnalyticsEventName,

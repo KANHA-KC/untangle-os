@@ -93,7 +93,7 @@ export function CalmTrendLine({
 
   return (
     <div className="w-full space-y-1.5">
-      <div className="flex h-4 items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+      <div className="flex h-4 items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
         {activePoint ? (
           <>
             <span className="font-medium text-[var(--text-primary)]">
@@ -181,7 +181,7 @@ export function CalmTrendLine({
       </svg>
 
       {showLabels && (
-        <div className="flex items-center justify-between px-1 text-[10px] text-[var(--text-secondary)] tabular-nums">
+        <div className="flex items-center justify-between px-1 text-xs text-[var(--text-secondary)] tabular-nums">
           {data.map((d, i) => (
             <span
               key={d.label + i}
@@ -245,7 +245,7 @@ export function CalmBarChart({
               className={`flex h-full flex-col items-center justify-end gap-1 ${itemClass}`}
             >
               <span
-                className={`text-[10px] tabular-nums transition-opacity ${
+                className={`text-xs tabular-nums transition-opacity ${
                   isHover
                     ? "font-semibold text-[var(--text-primary)] opacity-100"
                     : "text-[var(--text-secondary)] opacity-75"
@@ -268,7 +268,7 @@ export function CalmBarChart({
         })}
       </div>
       <div
-        className={`flex items-center text-[10px] text-[var(--text-secondary)] tabular-nums ${
+        className={`flex items-center text-xs text-[var(--text-secondary)] tabular-nums ${
           compact ? "justify-start gap-4 sm:gap-6" : "justify-between gap-2"
         }`}
       >
@@ -313,7 +313,7 @@ export function CalmStackedBar({
     return (
       <div className="space-y-1.5">
         <div className="h-2 w-full rounded-full bg-[var(--bg-subtle)]" />
-        <p className="text-[11px] text-[var(--text-secondary)]">{emptyLabel}</p>
+        <p className="text-xs text-[var(--text-secondary)]">{emptyLabel}</p>
       </div>
     );
   }
@@ -335,7 +335,7 @@ export function CalmStackedBar({
             />
           ))}
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] tabular-nums">
         {segments
           .filter((s) => s.value > 0)
           .map((s) => (
@@ -404,7 +404,7 @@ export function CalmProgressRing({
         />
       </svg>
       {label !== undefined && (
-        <span className="absolute text-[10px] font-semibold text-[var(--text-primary)] tabular-nums">
+        <span className="absolute text-xs font-semibold text-[var(--text-primary)] tabular-nums">
           {label}
         </span>
       )}

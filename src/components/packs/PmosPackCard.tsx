@@ -235,7 +235,7 @@ export function PmosPackCard() {
               Period tracker
             </h2>
             {pmosEnabled && (
-              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+              <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                 PMOS fields on
               </span>
             )}
@@ -264,7 +264,7 @@ export function PmosPackCard() {
                   · {insights.phaseLabel}
                 </span>
                 {insights.latestStart && (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-[11px] tabular-nums">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2 py-0.5 text-xs tabular-nums">
                     Period started {formatIsoToDdMmYyyy(insights.latestStart)}
                     <button
                       type="button"
@@ -341,11 +341,11 @@ export function PmosPackCard() {
           </div>
           {periodStarts.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] text-[var(--text-secondary)]">Period start dates:</span>
+              <span className="text-xs text-[var(--text-secondary)]">Period start dates:</span>
               {periodStarts.map((d) => (
                 <span
                   key={d}
-                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] tabular-nums"
+                  className="inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs tabular-nums"
                 >
                   {formatIsoToDdMmYyyy(d)}
                   <button
@@ -368,7 +368,7 @@ export function PmosPackCard() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-semibold">Daily check-in</h3>
-              <p className="text-[11px] text-[var(--text-secondary)]">
+              <p className="text-xs text-[var(--text-secondary)]">
                 Record your bleeding, energy and symptoms. Your cycle does not have to be regular.
               </p>
             </div>
@@ -614,7 +614,7 @@ export function PmosPackCard() {
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Note (optional). For example: sleep, stress or a lab test"
-                className="w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
 
               <div className="flex items-center justify-between gap-2">
@@ -645,7 +645,7 @@ export function PmosPackCard() {
 
           {logs.length > 0 && (
             <div className="border-t border-[var(--border-hairline)] pt-3">
-              <div className="mb-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
+              <div className="mb-1.5 text-xs font-medium text-[var(--text-secondary)]">
                 Saved check-ins. Select a date to change it. Select × to delete it.
               </div>
               <div className="flex flex-wrap gap-1.5">
@@ -655,7 +655,7 @@ export function PmosPackCard() {
                   .map((l) => (
                     <span
                       key={l.date}
-                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] tabular-nums ${
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs tabular-nums ${
                         l.date === logDate
                           ? "border-[var(--text-primary)] bg-[var(--bg-surface)] font-medium"
                           : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/70 text-[var(--text-secondary)]"
@@ -692,7 +692,7 @@ export function PmosPackCard() {
               <TrendingUp className="size-4 text-[var(--accent-sage)]" />
               <h3 className="text-sm font-semibold">Energy and symptoms over time</h3>
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-[var(--text-secondary)]">
+            <div className="flex items-center gap-3 text-xs text-[var(--text-secondary)]">
               <span className="inline-flex items-center gap-1">
                 <span className="size-2 rounded-full bg-[var(--accent-sage)]" /> Energy
               </span>
@@ -756,7 +756,7 @@ export function PmosPackCard() {
                   );
                 })}
               </svg>
-              <div className="mt-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)] tabular-nums">
+              <div className="mt-1 flex items-center justify-between text-xs text-[var(--text-secondary)] tabular-nums">
                 <span>
                   {activeHover
                     ? `${activeHover.shortLabel}: Energy ${activeHover.energy}/5 · Symptoms ${activeHover.loadScore}/5 · Bleeding: ${FLOW_OPTIONS.find((f) => f.id === activeHover.flow)?.label ?? activeHover.flow}`
@@ -818,14 +818,14 @@ export function PmosPackCard() {
 
             {insights.topSignals.length > 0 && (
               <div className="space-y-1.5 pt-1">
-                <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                <div className="text-xs font-medium text-[var(--text-secondary)]">
                   Most common symptoms
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {insights.topSignals.map((sig) => (
                     <span
                       key={sig.label}
-                      className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] tabular-nums"
+                      className="rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs tabular-nums"
                     >
                       {sig.label} · {sig.count} {sig.count === 1 ? "day" : "days"}
                     </span>
@@ -855,7 +855,7 @@ export function PmosPackCard() {
                 <span>Download CSV</span>
               </button>
             </div>
-            <p className="text-[10px] text-[var(--text-secondary)]">
+            <p className="text-xs text-[var(--text-secondary)]">
               This is for your own records only. It is not medical advice. Talk to a doctor about your health.
             </p>
           </div>

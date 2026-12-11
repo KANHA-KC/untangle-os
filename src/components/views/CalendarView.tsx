@@ -328,7 +328,7 @@ export function CalendarView() {
           {task.status === "done" && <Check className="size-2.5" />}
         </span>
         {minutes !== undefined && (
-          <span className="shrink-0 text-[11px] text-[var(--text-secondary)] tabular-nums">
+          <span className="shrink-0 text-xs text-[var(--text-secondary)] tabular-nums">
             {formatHourLabel(Math.floor(minutes / 60)).replace(" ", `:${String(minutes % 60).padStart(2, "0")} `)}
           </span>
         )}
@@ -341,7 +341,7 @@ export function CalendarView() {
         </span>
       </span>
       {task.isAnchor && (
-        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)]">
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]">
           <Sparkles className="size-2.5" />
           Top task
         </span>
@@ -415,7 +415,7 @@ export function CalendarView() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -499,7 +499,7 @@ export function CalendarView() {
             <button
               type="button"
               onClick={() => setColorFilter("all")}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 colorFilter === "all"
                   ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -514,7 +514,7 @@ export function CalendarView() {
                 onClick={() => setColorFilter(c)}
                 title={TRACK_LABELS[c]}
                 aria-label={`Show only ${TRACK_LABELS[c]} events`}
-                className={`flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+                className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-colors ${
                   colorFilter === c
                     ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -601,14 +601,14 @@ export function CalendarView() {
                   <button
                     type="button"
                     onClick={() => setShowFeedHelp((v) => !v)}
-                    className="text-[11px] font-medium text-[var(--accent-slate)] hover:underline"
+                    className="text-xs font-medium text-[var(--accent-slate)] hover:underline"
                   >
                     {showFeedHelp ? "Hide steps" : "Where do I find this link?"}
                   </button>
                 </div>
 
                 {showFeedHelp && (
-                  <div className="mt-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-[11px] leading-relaxed text-[var(--text-secondary)] space-y-1.5">
+                  <div className="mt-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs leading-relaxed text-[var(--text-secondary)] space-y-1.5">
                     <p>
                       <span className="font-semibold text-[var(--text-primary)]">Google Calendar:</span>{" "}
                       Settings → Select calendar → Integrate calendar → copy{" "}
@@ -628,7 +628,7 @@ export function CalendarView() {
                   value={feedUrl}
                   onChange={(e) => setFeedUrl(e.target.value)}
                   placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-                  className="mt-1.5 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
 
@@ -669,7 +669,7 @@ export function CalendarView() {
 
             <div className="my-4 flex items-center gap-3">
               <div className="h-px flex-1 bg-[var(--border-hairline)]" />
-              <span className="text-[11px] text-[var(--text-secondary)]">or use a file</span>
+              <span className="text-xs text-[var(--text-secondary)]">or use a file</span>
               <div className="h-px flex-1 bg-[var(--border-hairline)]" />
             </div>
 
@@ -754,7 +754,7 @@ export function CalendarView() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="For example: Dentist appointment"
-                  className="mt-1.5 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
 
@@ -770,7 +770,7 @@ export function CalendarView() {
                     value={day}
                     onChange={(e) => setDay(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
                     aria-label="Day of month"
-                    className="mt-1.5 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
                   />
                 </div>
 
@@ -823,7 +823,7 @@ export function CalendarView() {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* 7-Column Monthly Grid */}
           <div className="overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] lg:col-span-8">
-            <div className="grid grid-cols-7 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 text-center text-[11px] font-medium text-[var(--text-secondary)]">
+            <div className="grid grid-cols-7 border-b border-[var(--border-hairline)] bg-[var(--bg-subtle)]/50 text-center text-xs font-medium text-[var(--text-secondary)]">
               {WEEKDAYS_SHORT.map((d) => (
                 <div key={d} className="py-2.5">
                   {d}
@@ -890,7 +890,7 @@ export function CalendarView() {
                       {visibleEvents.map((ev) => (
                         <div
                           key={ev.id}
-                          className={`group/ev flex items-center justify-between gap-1 rounded-lg border px-1.5 py-0.5 text-[11px] font-medium ${PILL_STYLES[ev.color]}`}
+                          className={`group/ev flex items-center justify-between gap-1 rounded-lg border px-1.5 py-0.5 text-xs font-medium ${PILL_STYLES[ev.color]}`}
                           title={ev.title}
                         >
                           <span className="flex items-center gap-1 truncate">
@@ -911,7 +911,7 @@ export function CalendarView() {
                         </div>
                       ))}
                       {overflowCount > 0 && (
-                        <div className="px-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                        <div className="px-1 text-xs font-medium text-[var(--text-secondary)]">
                           +{overflowCount} more
                         </div>
                       )}
@@ -927,7 +927,7 @@ export function CalendarView() {
             <div>
               <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
                 <div>
-                  <p className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)] uppercase">
+                  <p className="text-xs font-medium tracking-wide text-[var(--text-secondary)] uppercase">
                     Selected Day
                   </p>
                   <h2 className="mt-0.5 font-display font-medium text-xl tracking-tight">
@@ -935,7 +935,7 @@ export function CalendarView() {
                   </h2>
                 </div>
                 {day === todayDate && (
-                  <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 text-[10px] font-semibold text-[var(--bg-canvas)]">
+                  <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--bg-canvas)]">
                     Today
                   </span>
                 )}
@@ -950,7 +950,7 @@ export function CalendarView() {
                   <button
                     type="button"
                     onClick={() => setViewMode("day")}
-                    className="text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     Open day view →
                   </button>
@@ -971,7 +971,7 @@ export function CalendarView() {
                           <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
                           <div className="min-w-0">
                             <p className="truncate font-medium">{ev.title}</p>
-                            <p className="text-[10px] opacity-75">{TRACK_LABELS[ev.color]}</p>
+                            <p className="text-xs opacity-75">{TRACK_LABELS[ev.color]}</p>
                           </div>
                         </div>
                         <button
@@ -1022,7 +1022,7 @@ export function CalendarView() {
                             {task.title}
                           </span>
                         </span>
-                        <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[10px] text-[var(--text-secondary)] capitalize">
+                        <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-xs text-[var(--text-secondary)] capitalize">
                           {task.timeBlock}
                         </span>
                       </button>
@@ -1034,7 +1034,7 @@ export function CalendarView() {
 
             {/* Inline Quick-Add Form */}
             <form onSubmit={handleInlineAdd} className="mt-5 border-t border-[var(--border-hairline)] pt-4">
-              <label className="block text-[11px] font-medium text-[var(--text-secondary)]">
+              <label className="block text-xs font-medium text-[var(--text-secondary)]">
                 Add an event to Dec {day}
               </label>
               <div className="mt-2 flex items-center gap-1.5">
@@ -1043,7 +1043,7 @@ export function CalendarView() {
                   value={inlineTitle}
                   onChange={(e) => setInlineTitle(e.target.value)}
                   placeholder="Event name"
-                  className="h-9 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1060,7 +1060,7 @@ export function CalendarView() {
                     key={c}
                     type="button"
                     onClick={() => setInlineColor(c)}
-                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium transition-colors ${
                       inlineColor === c
                         ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                         : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/60"
@@ -1108,7 +1108,7 @@ export function CalendarView() {
                   >
                     <div className="flex flex-col">
                       <span
-                        className={`text-[10px] font-semibold tracking-wider uppercase ${
+                        className={`text-xs font-semibold tracking-wider uppercase ${
                           isToday ? "opacity-80" : "text-[var(--text-secondary)]"
                         }`}
                       >
@@ -1119,7 +1119,7 @@ export function CalendarView() {
                       </span>
                     </div>
                     {isToday && (
-                      <span className="rounded-full bg-[var(--bg-canvas)]/15 px-2 py-0.5 text-[10px] font-medium">
+                      <span className="rounded-full bg-[var(--bg-canvas)]/15 px-2 py-0.5 text-xs font-medium">
                         Today
                       </span>
                     )}
@@ -1147,7 +1147,7 @@ export function CalendarView() {
                               <X className="size-3" />
                             </button>
                           </div>
-                          <div className="mt-1.5 flex items-center gap-1 text-[10px] opacity-80">
+                          <div className="mt-1.5 flex items-center gap-1 text-xs opacity-80">
                             <span className={`size-1.5 rounded-full ${TRACK_DOTS[ev.color]}`} />
                             <span>{TRACK_LABELS[ev.color]}</span>
                           </div>
@@ -1184,14 +1184,14 @@ export function CalendarView() {
                               {task.title}
                             </span>
                           </span>
-                          <span className="pl-5 text-[10px] text-[var(--text-secondary)] capitalize">
+                          <span className="pl-5 text-xs text-[var(--text-secondary)] capitalize">
                             {task.timeBlock}
                           </span>
                         </button>
                       ))}
 
                       {dayEvents.length === 0 && dayTasks.length === 0 && (
-                        <p className="py-6 text-center text-[11px] text-[var(--text-secondary)]/60">
+                        <p className="py-6 text-center text-xs text-[var(--text-secondary)]/60">
                           No events
                         </p>
                       )}
@@ -1207,7 +1207,7 @@ export function CalendarView() {
                       setDay(d);
                       setIsAddOpen(true);
                     }}
-                    className="btn-tactile mt-3 flex w-full items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 text-[11px] font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                    className="btn-tactile mt-3 flex w-full items-center justify-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                   >
                     <Plus className="size-3" />
                     <span>Add event</span>
@@ -1225,7 +1225,7 @@ export function CalendarView() {
           <div className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border-hairline)] pb-4">
               <div>
-                <p className="text-[11px] font-medium tracking-wider text-[var(--text-secondary)] uppercase">
+                <p className="text-xs font-medium tracking-wider text-[var(--text-secondary)] uppercase">
                   Schedule for this day
                 </p>
                 <h2 className="mt-0.5 font-display font-medium text-2xl tracking-tight">
@@ -1260,7 +1260,7 @@ export function CalendarView() {
                         <span className={`size-2.5 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
                         <div className="min-w-0">
                           <p className="truncate font-semibold">{ev.title}</p>
-                          <p className="text-[10px] opacity-80">{TRACK_LABELS[ev.color]}</p>
+                          <p className="text-xs opacity-80">{TRACK_LABELS[ev.color]}</p>
                         </div>
                       </div>
                       <button
@@ -1299,13 +1299,13 @@ export function CalendarView() {
                       data-hour={hour}
                       className="relative flex min-h-12 gap-3 border-b border-[var(--border-hairline)]/70 px-4 py-2 last:border-b-0"
                     >
-                      <span className="w-14 shrink-0 pt-0.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <span className="w-14 shrink-0 pt-0.5 text-xs text-[var(--text-secondary)] tabular-nums">
                         {formatHourLabel(hour)}
                       </span>
                       <div className="min-w-0 flex-1 space-y-2">
                         {isNowHour && (
                           <div className="flex items-center gap-2">
-                            <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                            <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
                               Now · {nowMinutes.label}
                             </span>
                             <div className="h-px flex-1 border-t border-dashed border-[var(--accent-terracotta)]/60" />
@@ -1335,7 +1335,7 @@ export function CalendarView() {
                 value={inlineTitle}
                 onChange={(e) => setInlineTitle(e.target.value)}
                 placeholder="For example: Team meeting"
-                className="mt-3 h-10 w-full rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                className="mt-3 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
               />
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
@@ -1343,7 +1343,7 @@ export function CalendarView() {
                     key={c}
                     type="button"
                     onClick={() => setInlineColor(c)}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
                       inlineColor === c
                         ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
                         : "border-[var(--border-hairline)] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/50"

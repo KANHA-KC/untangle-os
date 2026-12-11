@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, Check, Plus } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { ThreadLoader } from "@/components/ThreadLoader";
 import { LiquidGlass } from "@/components/LiquidGlass";
@@ -113,7 +113,7 @@ export function OnboardingFlow() {
                     Write down your tasks
                   </h1>
                   <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                    Select an example or type your tasks. Write 1 task on each line.
+                    Write everything you must do. Write 1 task on each line. You do not need to sort them now.
                   </p>
                 </div>
                 <DeskAtmosphereIllustration className="hidden h-16 w-24 shrink-0 sm:block" />
@@ -133,7 +133,7 @@ export function OnboardingFlow() {
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-                    placeholder="Alex"
+                    placeholder="Your first name"
                   />
                 </div>
               )}
@@ -220,22 +220,45 @@ export function OnboardingFlow() {
                 </div>
               ) : (
                 <div className="space-y-2">
+                  <p
+                    aria-live="polite"
+                    className="text-xs font-medium tabular-nums text-[var(--text-secondary)]"
+                  >
+                    {selectedAnchors.length} of 3 top tasks selected
+                    {selectedAnchors.length >= 3 && " · Limit reached. Unselect 1 to change."}
+                  </p>
                   {dumpLines.map((line, i) => {
                     const chosen = selectedAnchors.includes(line);
+                    const blocked = !chosen && selectedAnchors.length >= 3;
                     return (
                       <button
                         key={`${line}-${i}`}
                         type="button"
+                        role="checkbox"
+                        aria-checked={chosen}
+                        aria-disabled={blocked}
                         onClick={() => toggleAnchor(line)}
-                        className={`btn-tactile flex w-full items-center justify-between rounded-xl border px-4 py-2.5 text-left text-sm ${
+                        className={`btn-tactile flex w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left text-sm ${
                           chosen
                             ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)]/12 font-medium"
+                            : blocked
+                            ? "cursor-not-allowed border-[var(--border-hairline)] bg-[var(--bg-surface)]/60 opacity-55"
                             : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:bg-[var(--bg-subtle)]"
                         }`}
                       >
-                        <span className="truncate pr-3">{line}</span>
+                        <span
+                          aria-hidden="true"
+                          className={`flex size-4.5 shrink-0 items-center justify-center rounded-md border ${
+                            chosen
+                              ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)] text-white"
+                              : "border-[var(--text-secondary)]/40 bg-[var(--bg-surface)]"
+                          }`}
+                        >
+                          {chosen && <Check className="size-3" />}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{line}</span>
                         <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-                          {chosen ? "Top task" : "Save to Dump tab"}
+                          {chosen ? "Top task" : "Goes to Dump"}
                         </span>
                       </button>
                     );

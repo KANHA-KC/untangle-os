@@ -212,7 +212,7 @@ export function RiverStonesGraphic({
               />
             )}
           </svg>
-          <span className="text-[11px] text-[var(--text-secondary)]">{labels[i][0]}</span>
+          <span className="text-xs text-[var(--text-secondary)]">{labels[i][0]}</span>
         </div>
       ))}
     </div>

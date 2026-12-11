@@ -82,14 +82,14 @@ export function DumpView() {
     : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:px-6 md:pb-14">
+    <div className="mx-auto max-w-6xl px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
             Notes
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Write a note at any time with ⌘D. Then select where each line goes.
+            Write it here now. Sort it later.<span className="hidden md:inline"> Press ⌘D to write a note from any tab.</span>
           </p>
         </div>
 
@@ -142,7 +142,7 @@ export function DumpView() {
               <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-[var(--border-hairline)] p-5 text-center">
                 <CalmThreadSpoolIllustration className="h-12 w-16" />
                 <p className="text-xs text-[var(--text-secondary)] text-pretty">
-                  No notes here. Press ⌘D at any time to write a note.
+                  No notes here.<span className="hidden md:inline"> Press ⌘D at any time to write a note.</span>
                 </p>
               </div>
             ) : (
@@ -166,7 +166,7 @@ export function DumpView() {
                     <div className="mt-0.5 truncate text-xs text-[var(--text-secondary)]">
                       {note.content || "Empty note"}
                     </div>
-                    <div className="mt-1.5 text-[11px] text-[var(--text-secondary)]">
+                    <div className="mt-1.5 text-xs text-[var(--text-secondary)]">
                       {note.createdAt}
                     </div>
                   </button>
@@ -258,15 +258,15 @@ export function DumpView() {
                           deleteDumpNote(activeNote.id);
                           setConfirmDeleteNote(false);
                         }}
-                        className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                        className="text-xs font-semibold text-[var(--accent-terracotta)]"
                       >
                         Delete
                       </button>
-                      <span className="text-[11px] text-[var(--text-secondary)]">·</span>
+                      <span className="text-xs text-[var(--text-secondary)]">·</span>
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteNote(false)}
-                        className="text-[11px] text-[var(--text-secondary)]"
+                        className="text-xs text-[var(--text-secondary)]"
                       >
                         Cancel
                       </button>
@@ -314,7 +314,7 @@ export function DumpView() {
                               {line}
                             </span>
                             {sentBadge && (
-                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2 py-0.5 text-[10px] font-medium text-[var(--accent-sage)]">
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2 py-0.5 text-xs font-medium text-[var(--accent-sage)]">
                                 <Check className="size-2.5" />
                                 {sentBadge}
                               </span>
@@ -331,7 +331,7 @@ export function DumpView() {
                                     isTodayOpen ? null : { lineIndex: idx, kind: "today" }
                                   )
                                 }
-                                className="btn-tactile inline-flex items-center gap-1 rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+                                className="btn-tactile inline-flex items-center gap-1 rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-xs font-medium text-[var(--bg-canvas)]"
                               >
                                 <SunMedium className="size-3" />
                                 <span>Today</span>
@@ -341,7 +341,7 @@ export function DumpView() {
                               {isTodayOpen && (
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-40">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-1.5">
-                                    <div className="px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                                    <div className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)]">
                                       Add to Today as
                                     </div>
                                     <button
@@ -381,7 +381,7 @@ export function DumpView() {
                                     isTrackOpen ? null : { lineIndex: idx, kind: "track" }
                                   )
                                 }
-                                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
+                                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs hover:bg-[var(--bg-subtle)]"
                               >
                                 <Compass className="size-3" />
                                 <span>Project</span>
@@ -391,7 +391,7 @@ export function DumpView() {
                               {isTrackOpen && (
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-56">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-1.5">
-                                    <div className="px-2 py-1 text-[10px] font-medium text-[var(--text-secondary)]">
+                                    <div className="px-2 py-1 text-xs font-medium text-[var(--text-secondary)]">
                                       Select a project
                                     </div>
                                     {activeTracks.length === 0 ? (
@@ -428,7 +428,7 @@ export function DumpView() {
                                 triageLineToParkingLot(line);
                                 showToast("Moved to the Later list", lineKey, "Later");
                               }}
-                              className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
+                              className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs hover:bg-[var(--bg-subtle)]"
                             >
                               Later
                             </button>
@@ -442,7 +442,7 @@ export function DumpView() {
                                     isCalOpen ? null : { lineIndex: idx, kind: "calendar" }
                                   )
                                 }
-                                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] hover:bg-[var(--bg-subtle)]"
+                                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs hover:bg-[var(--bg-subtle)]"
                               >
                                 <Calendar className="size-3" />
                                 <span>Calendar</span>
@@ -452,7 +452,7 @@ export function DumpView() {
                               {isCalOpen && (
                                 <div className="absolute right-0 bottom-full z-40 mb-1.5 w-48">
                                   <LiquidGlass variant="menu" className="animate-panel-in p-2 space-y-2">
-                                    <div className="text-[10px] font-medium text-[var(--text-secondary)]">
+                                    <div className="text-xs font-medium text-[var(--text-secondary)]">
                                       Select a day in December
                                     </div>
                                     <div className="flex items-center gap-2">
@@ -467,7 +467,7 @@ export function DumpView() {
                                             Math.min(31, Math.max(1, Number(e.target.value) || 1))
                                           )
                                         }
-                                        className="w-16 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs tabular-nums"
+                                        className="w-16 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs tabular-nums"
                                       />
                                       <button
                                         type="button"

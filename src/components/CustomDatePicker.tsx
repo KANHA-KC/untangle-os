@@ -148,7 +148,7 @@ export function CustomDatePicker({
             </div>
 
             {/* Weekday Header */}
-            <div className="mb-1 grid grid-cols-7 text-center text-[10px] font-medium text-[var(--text-secondary)]">
+            <div className="mb-1 grid grid-cols-7 text-center text-xs font-medium text-[var(--text-secondary)]">
               {WEEKDAYS.map((w) => (
                 <div key={w} className="py-1">
                   {w}
@@ -175,7 +175,7 @@ export function CustomDatePicker({
                       onChange(iso);
                       setOpen(false);
                     }}
-                    className={`btn-tactile flex size-7 items-center justify-center rounded-full text-[11px] tabular-nums transition-colors ${
+                    className={`btn-tactile flex size-7 items-center justify-center rounded-full text-xs tabular-nums transition-colors ${
                       selected
                         ? "bg-[var(--text-primary)] font-semibold text-[var(--bg-canvas)]"
                         : isToday
@@ -191,14 +191,14 @@ export function CustomDatePicker({
 
             {/* Footer: Today quick-jump */}
             <div className="mt-2.5 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2">
-              <span className="text-[10px] text-[var(--text-secondary)]">DD/MM/YYYY</span>
+              <span className="text-xs text-[var(--text-secondary)]">DD/MM/YYYY</span>
               <button
                 type="button"
                 onClick={() => {
                   onChange(todayIso);
                   setOpen(false);
                 }}
-                className="text-[11px] font-medium text-[var(--accent-terracotta)] hover:underline"
+                className="text-xs font-medium text-[var(--accent-terracotta)] hover:underline"
               >
                 Today
               </button>

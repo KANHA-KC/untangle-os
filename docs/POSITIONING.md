@@ -44,3 +44,27 @@
 
 ### Cocktail-Party One-Liner
 > *"Most planners punish you with red overdue badges the moment you have an off day. Untangle OS is a calm, energy-aware workspace for students and young adults that turns your brain dump into 2–3 clear life tracks—and adapts to your energy."*
+
+## Key Messages
+In-app copy, Phase 6 (made-to-stick), 2026-12-11. All copy follows ASD-STE100 (docs/WORDING-GUIDE.md). SUCCESs score of in-app copy: 5/10 → 7/10 (Simple 8, Unexpected 3, Concrete 7, Credible 7, Emotional 6, Stories 1 — stories do not fit microcopy, by design).
+
+| Surface | Commander's Intent | Message | Status |
+|---|---|---|---|
+| Setup step 1 | Get it all out of your head | "Write everything you must do. Write 1 task on each line. You do not need to sort them now." | done |
+| Today, no top tasks | Pick the 1 thing that matters | "What is the 1 task that makes today a good day? Add it here. You can add 2 more." | done |
+| Today, tasks left from yesterday | No guilt | "2 tasks from yesterday are not done. Move them to today or remove them." | done |
+| Ritual intro | Small and forgiving | "Mark a habit when you do it. A missed day does not reset your count." (true: count is total days) | done (verified) |
+| Ritual, no habits | Start tiny | "No habits yet. Start with 1 small habit, for example: drink a glass of water after you wake up." | done (verified) |
+| Path, no projects | One real goal | "No active projects. Add 1 thing you want to finish this month, for example: Finish my CV." | done (verified) |
+| Dump intro | Write now, sort later | "Write it here now. Sort it later. Press ⌘D to write a note from any tab." | done (verified) |
+| Login / sign-up / reset errors (14 strings) | Say what to do next; never show raw service text | e.g. "The password is not correct. Try again, or reset your password." · "Something went wrong. Your tasks are safe on this device. Try again." | done (code only; not triggered live) |
+| Pack import errors | Say how to fix it | "This file is not a pack. A pack file must have a title and blocks." · "We cannot read this file. Use a .json pack file." | done |
+
+### Upsell surface: guest sign-up nudge (Phase 7, influence-psychology, 2026-12-11)
+Only in-app persuasion surface. Shows on Today for a guest after a task is done, until "Not now".
+
+| Surface | Lead principle | Message | Claim check | Status |
+|---|---|---|---|---|
+| Guest sign-up nudge | Commitment (right after the first done task) + honest loss risk | "You did your first top task. Keep it safe." / "Now your tasks are only in this browser. Log in to keep them and see them on your phone and laptop." / "If your account already has tasks, those tasks show instead." | Only in this browser: true (guest data is localStorage). Phone and laptop: true only with Supabase, so the nudge now shows only when Supabase is configured. Keep them: true for a new account (guest data uploads); for an existing account the cloud copy wins, stated in the caveat line. No scarcity, no user counts, no "free" claim. | done (verified) |
+
+Reversibility: "Not now" (44pt tap area on touch) hides it for good on this device; log in stays in the account menu. Score: 5/10 → 9/10 (passes the transparency test: it still works if the user knows the strategy).

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { trackEvent } from "@/lib/analytics";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { EnergyMode, TimeBlock } from "@/types/untangle";
 import {
   DeskAtmosphereIllustration,
@@ -23,6 +24,7 @@ import {
   RiverStonesGraphic,
 } from "@/components/Illustrations";
 import { CustomSelect } from "@/components/CustomSelect";
+import { formatMoney } from "@/lib/currency";
 import {
   CalmProgressRing,
   CalmStackedBar,
@@ -65,6 +67,10 @@ function parseClockTime(text: string): { label: string; hour24: number } | null 
   return { label: `${hour}:${minutes} ${period}`, hour24 };
 }
 
+// Signature moment paths (same point count so gsap can tween between them)
+const THREAD_WAVY = "M0 3 C 12 0, 25 6, 37 3 S 62 0, 75 3 S 92 6, 100 3";
+const THREAD_STRAIGHT = "M0 3 C 12 3, 25 3, 37 3 S 62 3, 75 3 S 92 3, 100 3";
+
 export function TodayView() {
   const {
     state,
@@ -78,6 +84,7 @@ export function TodayView() {
     toggleTaskAnchor,
     deleteTask,
     addTask,
+    noteAddBarUse,
     bringYesterdayTaskForward,
     letGoYesterdayTask,
     rollOverRemainingToday,
@@ -86,7 +93,7 @@ export function TodayView() {
     toggleReminder,
     addReminder,
     deleteReminder,
-    setMood,
+    resolveCarriedNote,
     saveDailyClosure,
     addDumpNote,
     setActiveTab,
@@ -94,9 +101,25 @@ export function TodayView() {
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [newTaskTitle, setNewTaskTitle] = useState("");
+  // Inline "add top task" field (replaces the old placeholder task)
+  const [anchorDraft, setAnchorDraft] = useState("");
+  const [isAddingAnchor, setIsAddingAnchor] = useState(false);
   const [newTaskBlock, setNewTaskBlock] = useState<TimeBlock>("morning");
   const [smartCapture, setSmartCapture] = useState("");
   const smartCaptureRef = useRef<HTMLInputElement>(null);
+  // M3/M4: id of a just-added task; its row gets a short highlight
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashTask = (id: string | undefined) => {
+    if (!id) return;
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    setFlashId(id);
+    flashTimerRef.current = setTimeout(() => setFlashId(null), 1100);
+  };
+  // Signature moment: bumped when the last top task of the day is ticked
+  const [untangleKey, setUntangleKey] = useState(0);
+  const threadRef = useRef<SVGPathElement>(null);
+  const threadClipRef = useRef<SVGRectElement>(null);
   const [smartRouteBadge, setSmartRouteBadge] = useState<string | null>(null);
   const [newReminder, setNewReminder] = useState("");
   const [quickNote, setQuickNote] = useState("");
@@ -113,6 +136,14 @@ export function TodayView() {
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const isClosedToday = state.dailyClosure?.date === todayIso && !editingClosure;
+  // "Write 1 thing for tomorrow" comes back on the next day, at the top of Today
+  const carriedNote =
+    state.dailyClosure &&
+    state.dailyClosure.date < todayIso &&
+    !state.dailyClosure.carriedOver &&
+    state.dailyClosure.letGoNote
+      ? state.dailyClosure.letGoNote
+      : null;
   const lowEnergyAnchor = state.tasks.find(
     (t) => t.dayIndex === state.settings.selectedDayIndex && t.isAnchor && t.status === "todo"
   );
@@ -145,6 +176,7 @@ export function TodayView() {
   );
 
   const handleAnchorToggle = contextSafe((id: string, e: React.MouseEvent<HTMLButtonElement>) => {
+    checkGoalCompletion(id);
     toggleTaskStatus(id);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const badge = e.currentTarget.querySelector(".anchor-check-badge");
@@ -176,7 +208,7 @@ export function TodayView() {
   const handleAddTask = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTaskTitle.trim()) return;
-    addTask(newTaskTitle, { isAnchor: anchors.length < 3, timeBlock: newTaskBlock });
+    flashTask(addTask(newTaskTitle, { isAnchor: anchors.length < 3, timeBlock: newTaskBlock }));
     trackEvent("capture_created", { source: "schedule" });
     setNewTaskTitle("");
   };
@@ -213,11 +245,13 @@ export function TodayView() {
         : lower.includes("afternoon")
         ? "afternoon"
         : "morning";
-      addTask(raw, {
-        isAnchor: anchors.length < 3,
-        timeBlock: block,
-        timestamp: clock?.label,
-      });
+      flashTask(
+        addTask(raw, {
+          isAnchor: anchors.length < 3,
+          timeBlock: block,
+          timestamp: clock?.label,
+        })
+      );
       trackEvent("capture_created", { source: "unified_schedule" });
       setSmartRouteBadge(clock ? `Added to ${block} schedule · ${clock.label}` : `Added to ${block} schedule`);
     } else {
@@ -227,6 +261,7 @@ export function TodayView() {
     }
 
     setSmartCapture("");
+    noteAddBarUse();
     setTimeout(() => setSmartRouteBadge(null), 2600);
   };
 
@@ -252,6 +287,49 @@ export function TodayView() {
   const dailyGoalReached = anchors.length > 0 && doneAnchorsCount >= dailyTarget;
   const nextAnchorId = anchors.find((a) => a.status === "todo")?.id;
 
+  // Sign-up nudge (Phase 7): only when cloud sync works, so "see them on your phone" is true
+  const showSignupNudge =
+    !user &&
+    !signupPromptDismissed &&
+    isSupabaseConfigured() &&
+    state.tasks.some((t) => t.status === "done");
+  useEffect(() => {
+    if (showSignupNudge) trackEvent("signup_nudge_shown");
+  }, [showSignupNudge]);
+
+  // Signature moment trigger: this tick finishes the last open top task of the day
+  const checkGoalCompletion = (id: string) => {
+    const target = anchors.find((a) => a.id === id);
+    if (target && target.status === "todo" && doneAnchorsCount + 1 >= dailyTarget) {
+      setUntangleKey((k) => k + 1);
+    }
+  };
+
+  // M2: schedule rows get the same check pop as top tasks
+  const handleRowToggle = (id: string, e: React.MouseEvent<HTMLButtonElement>) => {
+    checkGoalCompletion(id);
+    toggleTaskStatus(id);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const check = e.currentTarget.querySelector(".row-check");
+    if (check) gsap.fromTo(check, { scale: 0.7 }, { scale: 1, duration: 0.3, ease: "back.out(2.2)" });
+  };
+
+  // Signature moment: the wavy thread draws in, then straightens into one line
+  useEffect(() => {
+    const path = threadRef.current;
+    const clip = threadClipRef.current;
+    if (!untangleKey || !path || !clip) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Clip-path reveal (not stroke dashes: dashes break with non-scaling strokes)
+    const tl = gsap.timeline();
+    tl.set(path, { attr: { d: THREAD_WAVY } })
+      .fromTo(clip, { attr: { width: 0 } }, { attr: { width: 108 }, duration: 0.5, ease: "power2.out" })
+      .to(path, { attr: { d: THREAD_STRAIGHT }, duration: 0.45, ease: "sine.inOut" });
+    return () => {
+      tl.kill();
+    };
+  }, [untangleKey]);
+
   const hour = new Date().getHours();
   const timeGreeting =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
@@ -265,14 +343,114 @@ export function TodayView() {
       ? "Start with 1 small task."
       : "Good progress. Do the next task.";
 
+  const submitAnchorDraft = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!anchorDraft.trim()) return;
+    flashTask(addTask(anchorDraft, { isAnchor: true }));
+    trackEvent("capture_created", { source: "top_task" });
+    setAnchorDraft("");
+    setIsAddingAnchor(false);
+  };
+
+  // "+ Add top task" opens a field to type the task (no placeholder task to edit later)
+  const renderAnchorComposer = () =>
+    isAddingAnchor ? (
+      <form onSubmit={submitAnchorDraft} className="flex w-full items-center gap-1.5">
+        <input
+          autoFocus
+          type="text"
+          value={anchorDraft}
+          onChange={(e) => setAnchorDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setAnchorDraft("");
+              setIsAddingAnchor(false);
+            }
+          }}
+          placeholder="Type your top task"
+          aria-label="New top task"
+          className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+        />
+        <button
+          type="submit"
+          disabled={!anchorDraft.trim()}
+          className="btn-tactile h-9 shrink-0 rounded-full bg-[var(--text-primary)] px-3.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+        >
+          Add
+        </button>
+      </form>
+    ) : (
+      <button
+        type="button"
+        onClick={() => setIsAddingAnchor(true)}
+        className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+      >
+        + Add top task
+      </button>
+    );
+
+  // Active days card: beside the hero on desktop, after the schedule on phone
+  const renderActiveDays = (extraClass: string) => (
+    <div className={`bento-card flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 ${extraClass}`}>
+      <div className="flex items-start justify-between">
+        <div>
+          <h2 className="text-sm font-semibold">Active days this week</h2>
+          <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
+            A day is active when you finish a task or a habit.
+          </p>
+        </div>
+        <p className="shrink-0 whitespace-nowrap text-right leading-none">
+          <span className="text-2xl font-semibold tabular-nums">{activeDaysCount}</span>
+          <span className="text-sm font-medium text-[var(--text-secondary)] tabular-nums">/7</span>
+          <span className="mt-1 block text-xs text-[var(--text-secondary)]">days</span>
+        </p>
+      </div>
+
+      <RiverStonesGraphic days={stones} labels={WEEK_DAYS} />
+
+      <div className="mt-2 border-t border-[var(--border-hairline)] pt-3">
+        <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+          <span>Tasks done each day</span>
+          <span className="tabular-nums">
+            {state.tasks.filter((t) => t.status === "done").length} done this week
+          </span>
+        </div>
+        <CalmTrendLine
+          data={WEEK_DAYS.map((d, idx) => {
+            const doneCount = state.tasks.filter(
+              (t) => t.dayIndex === idx && t.status === "done"
+            ).length;
+            return {
+              label: d[0],
+              value: doneCount,
+              detail: `${doneCount} done`,
+            };
+          })}
+          color="var(--accent-sage)"
+          height={54}
+        />
+      </div>
+
+      <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+        <span>A missed day does not reset your count.</span>
+        <button
+          type="button"
+          onClick={() => setActiveTab("path")}
+          className="hit-44 shrink-0 whitespace-nowrap font-medium text-[var(--text-primary)] hover:underline"
+        >
+          Open Path →
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div
       ref={containerRef}
-      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14"
+      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14"
     >
-      {/* HERO HEADER */}
+      {/* HERO: greeting, top tasks, add bar (the practical job first) */}
       <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Greeting + Rule of 3 (Content Surface) */}
         <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
@@ -290,7 +468,9 @@ export function TodayView() {
                       : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
                   }`}
                 >
-                  {doneAnchorsCount} / {dailyTarget} {dailyTarget === 1 ? "top task" : "top tasks"} done
+                  {anchors.length === 0
+                    ? "No top tasks yet"
+                    : `${doneAnchorsCount} / ${dailyTarget} ${dailyTarget === 1 ? "top task" : "top tasks"} done`}
                 </span>
               </div>
               <p className="text-sm text-[var(--text-secondary)]">
@@ -318,12 +498,37 @@ export function TodayView() {
                 {momentumCopy}
               </span>
               {dailyGoalReached && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-sage)]">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-sage)]">
                   <Sparkles className="size-3" />
                   Goal done
                 </span>
               )}
             </div>
+            {dailyGoalReached ? (
+              <svg
+                viewBox="0 0 100 6"
+                preserveAspectRatio="none"
+                className="block h-1.5 w-full overflow-visible"
+                role="img"
+                aria-label={`Top tasks done: ${doneAnchorsCount} of ${dailyTarget}`}
+              >
+                <defs>
+                  <clipPath id="untangle-thread-clip">
+                    <rect ref={threadClipRef} x={-4} y={-4} width={108} height={14} />
+                  </clipPath>
+                </defs>
+                <path
+                  ref={threadRef}
+                  d={THREAD_STRAIGHT}
+                  clipPath="url(#untangle-thread-clip)"
+                  fill="none"
+                  stroke="var(--accent-sage)"
+                  strokeWidth={6}
+                  strokeLinecap="round"
+                  vectorEffect="non-scaling-stroke"
+                />
+              </svg>
+            ) : (
             <div
               className="grid gap-1.5"
               style={{
@@ -345,22 +550,47 @@ export function TodayView() {
                 );
               })}
             </div>
+            )}
           </div>
+
+          {carriedNote && (
+            <div className="animate-panel-in mt-5 flex flex-col gap-3 rounded-2xl border border-[var(--accent-ochre)]/40 bg-[var(--accent-ochre)]/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-[var(--text-primary)] text-pretty">
+                <span className="text-[var(--text-secondary)]">From last night: </span>
+                {carriedNote}
+              </p>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const canBeTop = anchors.length < 3;
+                    flashTask(addTask(carriedNote, { isAnchor: canBeTop }));
+                    trackEvent("capture_created", { source: "carried_note" });
+                    resolveCarriedNote();
+                  }}
+                  className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+                >
+                  {anchors.length < 3 ? "Make it a top task" : "Add to today"}
+                </button>
+                <button
+                  type="button"
+                  onClick={resolveCarriedNote}
+                  className="btn-tactile hit-44 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          )}
 
           {/* Top 3 task cards */}
           <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {anchors.length === 0 ? (
               <div className="col-span-full flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:flex-row sm:items-center">
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Add up to 3 top tasks. These are the most important tasks for today.
+                  What is the 1 task that makes today a good day? Add it here. You can add 2 more.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => addTask("My top task for today", { isAnchor: true })}
-                  className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
-                >
-                  + Add top task
-                </button>
+                {renderAnchorComposer()}
               </div>
             ) : (
               anchors.map((anchor, idx) => {
@@ -371,8 +601,10 @@ export function TodayView() {
                     key={anchor.id}
                     type="button"
                     onClick={(e) => handleAnchorToggle(anchor.id, e)}
-                    className={`btn-tactile card-interactive group flex flex-col justify-between rounded-2xl border p-3.5 text-left ${
-                      done
+                    className={`btn-tactile card-interactive group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-[background-color,border-color] duration-700 ${
+                      flashId === anchor.id
+                        ? "border-[var(--accent-sage)]/60 bg-[var(--accent-sage)]/12"
+                        : done
                         ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/12"
                         : isUpNext
                         ? "border-[var(--accent-terracotta)]/70 bg-[var(--bg-surface)]"
@@ -380,10 +612,10 @@ export function TodayView() {
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
                         Top task {idx + 1}
                         {isUpNext && (
-                          <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-[10px] font-semibold normal-case tracking-normal text-[var(--accent-terracotta)]">
+                          <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-[var(--accent-terracotta)]">
                             Do next
                           </span>
                         )}
@@ -399,7 +631,7 @@ export function TodayView() {
                       </span>
                     </div>
                     <p
-                      className={`mt-2.5 text-sm font-medium leading-snug line-clamp-2 ${
+                      className={`mt-2.5 text-base font-medium leading-snug line-clamp-2 ${
                         done ? "line-through text-[var(--text-secondary)]" : ""
                       }`}
                     >
@@ -409,101 +641,102 @@ export function TodayView() {
                 );
               })
             )}
+            {anchors.length > 0 && anchors.length < 3 && (
+              <div className="flex items-center justify-center rounded-2xl border border-dashed border-[var(--border-hairline)] p-3.5">
+                {renderAnchorComposer()}
+              </div>
+            )}
+          </div>
+
+          {/* Add bar: one place to add a task, reminder or note */}
+          <div className="mt-5">
+          <form
+            onSubmit={handleSmartCapture}
+            className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4 focus-within:border-[var(--text-primary)]"
+          >
+            <input
+              ref={smartCaptureRef}
+              type="text"
+              value={smartCapture}
+              onChange={(e) => setSmartCapture(e.target.value)}
+              placeholder="Add a task, reminder or note"
+              aria-describedby="add-bar-tip"
+              className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+            />
+            {smartRouteBadge && (
+              <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-1 text-xs font-medium text-[var(--accent-sage)]">
+                {smartRouteBadge}
+              </span>
+            )}
+            <button
+              type="submit"
+              aria-disabled={!smartCapture.trim()}
+              className={`btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity ${
+                smartCapture.trim() ? "opacity-100 hover:opacity-90" : "opacity-45"
+              }`}
+            >
+              Add
+            </button>
+          </form>
+          {(state.settings.addBarUses ?? 0) < 3 && (
+          <p id="add-bar-tip" className="mt-2 px-1 text-xs text-[var(--text-secondary)] text-pretty">
+            Tip: &ldquo;4pm dentist&rdquo; goes to your schedule. &ldquo;! pay rent&rdquo; makes a reminder. Other text goes to Dump.
+          </p>
+          )}
           </div>
 
           {/* Post-First-Win Sign-Up Nudge for Guest Users */}
-          {!user && !signupPromptDismissed && state.tasks.some((t) => t.status === "done") && (
+          {showSignupNudge && (
             <div className="animate-panel-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 px-4 py-3 text-xs">
               <div className="space-y-0.5">
                 <p className="font-semibold text-[var(--text-primary)]">
-                  You did your first task. Do you want to save your progress on all your devices?
+                  You did your first top task. Keep it safe.
                 </p>
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  When you log in, you keep your tasks and notes.
+                <p className="text-xs text-[var(--text-secondary)] text-pretty">
+                  Now your tasks are only in this browser. Log in to keep them and see them on your phone and laptop.
+                </p>
+                <p className="text-xs text-[var(--text-secondary)]/80 text-pretty">
+                  If your account already has tasks, those tasks show instead.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void loginWithGoogle()}
-                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-[11px] font-medium text-[var(--bg-canvas)]"
+                  onClick={() => {
+                    trackEvent("signup_nudge_clicked", { method: "google" });
+                    void loginWithGoogle();
+                  }}
+                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                 >
                   Continue with Google
                 </button>
                 <Link
                   href="/signup"
-                  className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                  onClick={() => trackEvent("signup_nudge_clicked", { method: "email" })}
+                  className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                 >
                   Use email
                 </Link>
                 <button
                   type="button"
                   onClick={() => {
+                    trackEvent("signup_nudge_dismissed");
                     localStorage.setItem("untangle_signup_nudge_dismissed_v1", "1");
                     setSignupPromptDismissed(true);
                   }}
-                  aria-label="Close this message"
-                  className="rounded-full p-1 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="btn-tactile hit-44 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                 >
-                  <X className="size-3.5" />
+                  Not now
                 </button>
               </div>
             </div>
           )}
         </div>
 
-        {/* Active days this week */}
-        <div className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-4">
-          <div className="flex items-start justify-between">
-            <div>
-              <h2 className="text-sm font-semibold">Active days this week</h2>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)] text-pretty">
-                A day is active when you finish a task or a habit.
-              </p>
-            </div>
-            <span className="text-xs font-medium text-[var(--accent-sage)] tabular-nums">
-              {activeDaysCount} / 7 days
-            </span>
-          </div>
-
-          <RiverStonesGraphic days={stones} labels={WEEK_DAYS} />
-
-          <div className="mt-2 border-t border-[var(--border-hairline)] pt-3">
-            <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-              <span>Tasks done each day</span>
-              <span className="tabular-nums">
-                {state.tasks.filter((t) => t.status === "done").length} done this week
-              </span>
-            </div>
-            <CalmTrendLine
-              data={WEEK_DAYS.map((d, idx) => {
-                const doneCount = state.tasks.filter(
-                  (t) => t.dayIndex === idx && t.status === "done"
-                ).length;
-                return {
-                  label: d[0],
-                  value: doneCount,
-                  detail: `${doneCount} done`,
-                };
-              })}
-              color="var(--accent-sage)"
-              height={54}
-            />
-          </div>
-
-          <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-            <span>A missed day does not reset your count.</span>
-            <button
-              type="button"
-              onClick={() => setActiveTab("path")}
-              className="font-medium text-[var(--text-primary)] hover:underline"
-            >
-              Open Path →
-            </button>
-          </div>
-        </div>
+        {renderActiveDays("hidden lg:col-span-4 lg:flex")}
       </section>
 
+      {/* WEEKLY STRIP */}
       {/* WEEKLY STRIP */}
       <div className="bento-card flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
@@ -531,70 +764,16 @@ export function TodayView() {
           type="button"
           onClick={toggleTimestamps}
           aria-pressed={state.settings.showTimestamps}
-          className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+          className="btn-tactile hit-44 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
         >
           <Clock className="size-3.5" />
           <span>{state.settings.showTimestamps ? "Hide times" : "Show times"}</span>
         </button>
       </div>
 
-      {/* UNIFIED SMART CAPTURE BAR + GRADUAL TAB REVEAL */}
-      <div className="space-y-2.5">
-        <form
-          onSubmit={handleSmartCapture}
-          className="flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4"
-        >
-          <input
-            ref={smartCaptureRef}
-            type="text"
-            value={smartCapture}
-            onChange={(e) => setSmartCapture(e.target.value)}
-            placeholder="Type a task or note. Examples: '4pm dentist' adds to schedule. '! pay rent' adds a reminder. Other text goes to Dump."
-            className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:outline-none sm:text-sm"
-          />
-          {smartRouteBadge && (
-            <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-1 text-[11px] font-medium text-[var(--accent-sage)]">
-              {smartRouteBadge}
-            </span>
-          )}
-          <button
-            type="submit"
-            aria-disabled={!smartCapture.trim()}
-            className={`btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity ${
-              smartCapture.trim() ? "opacity-100 hover:opacity-90" : "opacity-45"
-            }`}
-          >
-            Add
-          </button>
-        </form>
-
-        {(!state.settings.unlockedCalendar || !state.settings.unlockedPacks) && (
-          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[var(--text-secondary)]">
-            <span>Turn on more tabs:</span>
-            {!state.settings.unlockedCalendar && (
-              <button
-                type="button"
-                onClick={() => toggleFeatureUnlock("calendar")}
-                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                + Calendar tab
-              </button>
-            )}
-            {!state.settings.unlockedPacks && (
-              <button
-                type="button"
-                onClick={() => toggleFeatureUnlock("packs")}
-                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                + Packs tab
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {/* 3-COLUMN BENTO GRID */}
+      {/* MAIN GRID: schedule, energy, what is next */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        {/* COLUMN 1: Schedule */}
         {/* COLUMN 1: Schedule */}
         <section className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
           <div className="space-y-5">
@@ -611,12 +790,12 @@ export function TodayView() {
                   {
                     label: "Morning",
                     value: dayTasks.filter((t) => t.timeBlock === "morning").length,
-                    color: "var(--accent-ochre)",
+                    color: "color-mix(in srgb, var(--accent-slate) 40%, var(--bg-surface))",
                   },
                   {
                     label: "Afternoon",
                     value: dayTasks.filter((t) => t.timeBlock === "afternoon").length,
-                    color: "var(--accent-terracotta)",
+                    color: "color-mix(in srgb, var(--accent-slate) 70%, var(--bg-surface))",
                   },
                   {
                     label: "Evening",
@@ -639,7 +818,7 @@ export function TodayView() {
             {yesterdayTasks.length > 0 && (
               <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3.5">
                 <p className="text-xs font-medium text-[var(--text-primary)] text-pretty">
-                  You did not finish {yesterdayTasks.length} {yesterdayTasks.length === 1 ? "task" : "tasks"} yesterday. Move to today or remove.
+                  {yesterdayTasks.length} {yesterdayTasks.length === 1 ? "task" : "tasks"} from yesterday {yesterdayTasks.length === 1 ? "is" : "are"} not done. Move {yesterdayTasks.length === 1 ? "it" : "them"} to today or remove {yesterdayTasks.length === 1 ? "it" : "them"}.
                 </p>
                 <div className="mt-2.5 space-y-2">
                   {yesterdayTasks.map((yt) => (
@@ -652,14 +831,14 @@ export function TodayView() {
                         <button
                           type="button"
                           onClick={() => bringYesterdayTaskForward(yt.id)}
-                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-xs font-medium text-[var(--bg-canvas)]"
                         >
                           Move to today
                         </button>
                         <button
                           type="button"
                           onClick={() => letGoYesterdayTask(yt.id)}
-                          className="btn-tactile rounded-full px-2 py-1 text-[11px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                          className="btn-tactile rounded-full px-2 py-1 text-xs text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
                         >
                           Remove
                         </button>
@@ -677,7 +856,7 @@ export function TodayView() {
                   <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-[var(--text-secondary)]">
                     <span className="capitalize">{block}</span>
                     {state.settings.showTimestamps && (
-                      <span className="text-[11px] font-normal tabular-nums text-[var(--text-secondary)]/80">
+                      <span className="text-xs font-normal tabular-nums text-[var(--text-secondary)]/80">
                         {BLOCK_HOURS[block]}
                       </span>
                     )}
@@ -687,24 +866,26 @@ export function TodayView() {
                       No tasks
                     </p>
                   ) : (
-                    <div className="space-y-1.5">
+                    <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                       {blockTasks.map((task) => {
                         const done = task.status === "done";
                         const dimmed = energy === "low" && !task.isAnchor;
                         return (
                           <div
                             key={task.id}
-                            className={`group flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm transition-opacity ${
-                              dimmed ? "opacity-40" : "opacity-100"
-                            }`}
+                            className={`group -mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm transition-[opacity,background-color] duration-700 ${
+                              flashId === task.id
+                                ? "bg-[var(--accent-sage)]/15"
+                                : "hover:bg-[var(--bg-subtle)]/60"
+                            } ${dimmed ? "opacity-40" : "opacity-100"}`}
                           >
                             <button
                               type="button"
-                              onClick={() => toggleTaskStatus(task.id)}
-                              className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                              onClick={(e) => handleRowToggle(task.id, e)}
+                              className="flex min-w-0 flex-1 items-center gap-2.5 self-stretch text-left"
                             >
                               <span
-                                className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                                className={`row-check flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
                                   done
                                     ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
                                     : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
@@ -713,7 +894,7 @@ export function TodayView() {
                                 {done && <Check className="size-2.5" />}
                               </span>
                               <span
-                                className={`truncate ${
+                                className={`truncate transition-colors duration-150 ${
                                   done ? "line-through text-[var(--text-secondary)]" : ""
                                 }`}
                               >
@@ -721,35 +902,48 @@ export function TodayView() {
                               </span>
                             </button>
 
-                            <div className="flex shrink-0 items-center gap-1">
+                            <div className="flex shrink-0 items-center md:gap-2">
                               {state.settings.showTimestamps && task.timestamp && (
-                                <span className="mr-1 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                                <span className="mr-1 text-xs text-[var(--text-secondary)] tabular-nums">
                                   {task.timestamp}
                                 </span>
                               )}
-                              <button
-                                type="button"
-                                onClick={() => toggleTaskAnchor(task.id)}
-                                title={task.isAnchor ? "Remove from top tasks" : "Make top task"}
-                                aria-label={task.isAnchor ? "Remove from top tasks" : "Make top task"}
-                                className={`rounded p-1 transition-colors ${
-                                  task.isAnchor
-                                    ? "text-[var(--accent-terracotta)]"
-                                    : "text-[var(--text-secondary)] opacity-45 hover:opacity-100"
-                                }`}
-                              >
-                                <Star
-                                  className="size-3"
-                                  fill={task.isAnchor ? "currentColor" : "none"}
-                                />
-                              </button>
+                              {(() => {
+                                // Max 3 top tasks: the star is off when the day is full
+                                const anchorFull = !task.isAnchor && anchors.length >= 3;
+                                const starLabel = task.isAnchor
+                                  ? "Remove from top tasks"
+                                  : anchorFull
+                                  ? "You have 3 top tasks. Remove 1 first."
+                                  : "Make top task";
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleTaskAnchor(task.id)}
+                                    disabled={anchorFull}
+                                    title={starLabel}
+                                    aria-label={starLabel}
+                                    className={`flex size-11 items-center justify-center rounded-full transition-colors md:size-8 hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-25 disabled:hover:bg-transparent ${
+                                      task.isAnchor
+                                        ? "text-[var(--accent-terracotta)]"
+                                        : "text-[var(--text-secondary)] opacity-60 hover:opacity-100"
+                                    }`}
+                                  >
+                                    <Star
+                                      className="size-3.5"
+                                      fill={task.isAnchor ? "currentColor" : "none"}
+                                    />
+                                  </button>
+                                );
+                              })()}
                               <button
                                 type="button"
                                 onClick={() => deleteTask(task.id)}
                                 aria-label={`Delete ${task.title}`}
-                                className="rounded p-1 text-[var(--text-secondary)] opacity-45 hover:text-[var(--accent-terracotta)] hover:opacity-100"
+                                title="Delete task"
+                                className="flex size-11 items-center justify-center rounded-full text-[var(--text-secondary)] opacity-60 md:size-8 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] hover:opacity-100"
                               >
-                                <X className="size-3" />
+                                <X className="size-3.5" />
                               </button>
                             </div>
                           </div>
@@ -766,8 +960,8 @@ export function TodayView() {
                 type="text"
                 value={newTaskTitle}
                 onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="Type a new task"
-                className="h-8 min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                placeholder="New task"
+                className="h-8 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
               />
               <CustomSelect
                 value={newTaskBlock}
@@ -783,7 +977,8 @@ export function TodayView() {
               <button
                 type="submit"
                 aria-label="Add task"
-                className="btn-tactile flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                disabled={!newTaskTitle.trim()}
+                className="btn-tactile hit-44 flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
               >
                 <Plus className="size-3.5" />
               </button>
@@ -795,32 +990,34 @@ export function TodayView() {
               type="button"
               onClick={() => {
                 const count = rollOverRemainingToday();
-                setRolloverToast(
-                  count > 0
-                    ? `Moved ${count} ${count === 1 ? "task" : "tasks"} to tomorrow`
-                    : "All tasks are done. Nothing to move."
-                );
-                setTimeout(() => setRolloverToast(null), 2400);
+                // Success feedback (with Undo) comes from the app's undo toast
+                if (count === 0) {
+                  setRolloverToast("All tasks are done. Nothing to move.");
+                  setTimeout(() => setRolloverToast(null), 2400);
+                }
               }}
-              className="btn-tactile flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--bg-subtle)] px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--border-hairline)]"
+              className="btn-tactile hit-44 -ml-2 inline-flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
-              <RotateCw className="size-3.5" />
-              <span>{rolloverToast || "Move tasks that are not done to tomorrow"}</span>
+              <RotateCw className="size-3.5 shrink-0" />
+              <span>
+                {rolloverToast ||
+                  (selectedDay === 6
+                    ? "Save tasks that are not done to Dump"
+                    : "Move tasks that are not done to the next day")}
+              </span>
             </button>
           </div>
         </section>
 
-        {/* COLUMN 2: Check-In & Active Rhythm */}
+        {/* COLUMN 2: Energy (+ money pack) + end of day */}
         <section className="space-y-6">
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Your energy level</h2>
-              <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px] text-[var(--text-secondary)]">
-                Key: E
-              </kbd>
             </div>
             <p className="mt-1 text-xs text-[var(--text-secondary)] text-pretty">
               Select your energy today. With low energy, only your top tasks stay bright.
+              <span className="hidden md:inline"> Shortcut: E.</span>
             </p>
             <div className="mt-3 grid grid-cols-3 gap-2">
               {(["low", "mid", "high"] as EnergyMode[]).map((mode) => {
@@ -830,7 +1027,7 @@ export function TodayView() {
                     key={mode}
                     type="button"
                     onClick={() => setEnergyMode(mode)}
-                    className={`btn-tactile rounded-2xl border py-2.5 text-xs font-medium capitalize ${
+                    className={`btn-tactile hit-44 rounded-2xl border py-2.5 text-xs font-medium capitalize ${
                       active
                         ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                         : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
@@ -844,7 +1041,7 @@ export function TodayView() {
 
             {energy === "low" && (lowEnergyAnchor || lowEnergyRituals.length > 0) && (
               <div className="mt-4 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
-                <div className="text-[11px] font-medium text-[var(--text-secondary)]">
+                <div className="text-xs font-medium text-[var(--text-secondary)]">
                   Low energy: do only these today
                 </div>
                 {lowEnergyAnchor && (
@@ -889,29 +1086,6 @@ export function TodayView() {
             )}
           </div>
 
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 space-y-4">
-            <h2 className="text-sm font-semibold">Your mood</h2>
-            <div>
-              <div className="mb-1.5 text-xs text-[var(--text-secondary)]">How do you feel today?</div>
-              <div className="flex gap-2">
-                {(["calm", "steady", "tired"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setMood(m)}
-                    className={`btn-tactile flex-1 rounded-full border py-1.5 text-xs capitalize ${
-                      state.quickTrackers.mood === m
-                        ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] font-medium"
-                        : "border-[var(--border-hairline)] text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
           {state.settings.activePacks.includes("money") && (
             <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
               <div className="flex items-center justify-between">
@@ -938,12 +1112,14 @@ export function TodayView() {
                         : "Money left this week"}
                     </div>
                     <div className="mt-0.5 text-2xl font-semibold tabular-nums">
-                      $
-                      {Math.max(
-                        0,
-                        state.packData.weeklyBudget -
-                          state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
-                      ).toFixed(2)}
+                      {formatMoney(
+                        Math.max(
+                          0,
+                          state.packData.weeklyBudget -
+                            state.packData.expenses.reduce((sum, e) => sum + e.amount, 0)
+                        ),
+                        state.packData.currency
+                      )}
                     </div>
                   </div>
                   <CalmProgressRing
@@ -972,10 +1148,13 @@ export function TodayView() {
                         .filter((e) => e.category === "Food")
                         .reduce((s, e) => s + e.amount, 0),
                       color: "var(--accent-terracotta)",
-                      formatted: `$${state.packData.expenses
-                        .filter((e) => e.category === "Food")
-                        .reduce((s, e) => s + e.amount, 0)
-                        .toFixed(0)}`,
+                      formatted: formatMoney(
+                        state.packData.expenses
+                          .filter((e) => e.category === "Food")
+                          .reduce((s, e) => s + e.amount, 0),
+                        state.packData.currency,
+                        { wholeNumbers: true }
+                      ),
                     },
                     {
                       label: "Transit",
@@ -983,10 +1162,13 @@ export function TodayView() {
                         .filter((e) => e.category === "Transit")
                         .reduce((s, e) => s + e.amount, 0),
                       color: "var(--accent-slate)",
-                      formatted: `$${state.packData.expenses
-                        .filter((e) => e.category === "Transit")
-                        .reduce((s, e) => s + e.amount, 0)
-                        .toFixed(0)}`,
+                      formatted: formatMoney(
+                        state.packData.expenses
+                          .filter((e) => e.category === "Transit")
+                          .reduce((s, e) => s + e.amount, 0),
+                        state.packData.currency,
+                        { wholeNumbers: true }
+                      ),
                     },
                     {
                       label: "Bills",
@@ -994,10 +1176,13 @@ export function TodayView() {
                         .filter((e) => e.category === "Bills")
                         .reduce((s, e) => s + e.amount, 0),
                       color: "var(--accent-ochre)",
-                      formatted: `$${state.packData.expenses
-                        .filter((e) => e.category === "Bills")
-                        .reduce((s, e) => s + e.amount, 0)
-                        .toFixed(0)}`,
+                      formatted: formatMoney(
+                        state.packData.expenses
+                          .filter((e) => e.category === "Bills")
+                          .reduce((s, e) => s + e.amount, 0),
+                        state.packData.currency,
+                        { wholeNumbers: true }
+                      ),
                     },
                     {
                       label: "Fun",
@@ -1005,10 +1190,13 @@ export function TodayView() {
                         .filter((e) => e.category === "Fun")
                         .reduce((s, e) => s + e.amount, 0),
                       color: "var(--accent-sage)",
-                      formatted: `$${state.packData.expenses
-                        .filter((e) => e.category === "Fun")
-                        .reduce((s, e) => s + e.amount, 0)
-                        .toFixed(0)}`,
+                      formatted: formatMoney(
+                        state.packData.expenses
+                          .filter((e) => e.category === "Fun")
+                          .reduce((s, e) => s + e.amount, 0),
+                        state.packData.currency,
+                        { wholeNumbers: true }
+                      ),
                     },
                   ]}
                 />
@@ -1016,17 +1204,91 @@ export function TodayView() {
             )}
             </div>
           )}
+          {(hour >= 17 || isClosedToday) && (
+            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MoonStar className="size-4 text-[var(--accent-ochre)]" />
+                <h2 className="text-sm font-semibold">End your day</h2>
+              </div>
+              {isClosedToday && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setClosureWin(state.dailyClosure?.winNote ?? "");
+                    setClosureLetGo(state.dailyClosure?.letGoNote ?? "");
+                    setEditingClosure(true);
+                  }}
+                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+
+            {isClosedToday ? (
+              <div className="animate-panel-in mt-3 space-y-2 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 p-3.5">
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  Done today: {state.dailyClosure?.winNote}
+                </p>
+                {state.dailyClosure?.letGoNote && (
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    For tomorrow: {state.dailyClosure.letGoNote}
+                  </p>
+                )}
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Your day is closed. Tomorrow is a new day.
+                </p>
+              </div>
+            ) : (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!closureWin.trim()) return;
+                  saveDailyClosure(closureWin, closureLetGo);
+                  setEditingClosure(false);
+                }}
+                className="mt-3 space-y-2.5"
+              >
+                <input
+                  type="text"
+                  value={closureWin}
+                  onChange={(e) => setClosureWin(e.target.value)}
+                  placeholder="Write 1 thing you did today"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={closureLetGo}
+                  onChange={(e) => setClosureLetGo(e.target.value)}
+                  placeholder="Write 1 thing for tomorrow (optional)"
+                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    disabled={!closureWin.trim()}
+                    title={closureWin.trim() ? undefined : "Write 1 thing you did today first"}
+                    className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    End my day
+                  </button>
+                </div>
+              </form>
+            )}
+            </div>
+          )}
         </section>
 
-        {/* COLUMN 3: Coming Up, Habits & Quick Note */}
-        <section className="space-y-4">
+        {/* COLUMN 3: Next events */}
+        <section className="space-y-6">
           <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Next events</h2>
               <button
                 type="button"
                 onClick={() => setActiveTab("calendar")}
-                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="hit-44 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               >
                 Calendar →
               </button>
@@ -1052,229 +1314,194 @@ export function TodayView() {
             </div>
           </div>
 
-          <div
-            className={`bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 transition-opacity ${
-              energy === "low" ? "opacity-65" : "opacity-100"
-            }`}
-          >
-            <h2 className="text-sm font-semibold">Habits this week</h2>
-            <div className="mt-3 space-y-3">
-              {state.habits.length === 0 ? (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  You have no habits. Add a habit in the Ritual tab.
-                </p>
-              ) : (
-                state.habits.map((habit) => {
-                const hiddenInLow = energy === "low" && !habit.showInLowEnergy;
-                return (
-                  <div
-                    key={habit.id}
-                    className={`flex items-center justify-between gap-2 ${
-                      hiddenInLow ? "opacity-40" : ""
-                    }`}
-                  >
-                    <span className="truncate text-xs">{habit.title}</span>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {habit.weeklyLog.map((done, i) => (
-                        <button
-                          key={i}
-                          type="button"
-                          onClick={() => toggleHabitDay(habit.id, i)}
-                          aria-label={`${habit.title} on ${WEEK_DAYS[i]}`}
-                          className={`btn-tactile size-4 rounded-full border transition-colors ${
-                            done
-                              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)]"
-                              : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                );
-                })
-              )}
-            </div>
-            {state.habits.length > 0 && (
-              <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
-                <div className="mb-1 flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                  <span>Habits done each day</span>
-                  <span className="tabular-nums">
-                    {state.habits.reduce((s, h) => s + h.weeklyLog.filter(Boolean).length, 0)}/
-                    {state.habits.length * 7}
-                  </span>
-                </div>
-                <CalmTrendLine
-                  data={WEEK_DAYS.map((d, idx) => {
-                    const count = state.habits.filter((h) => h.weeklyLog[idx]).length;
-                    return {
-                      label: d[0],
-                      value: count,
-                      detail: `${count}/${state.habits.length}`,
-                    };
-                  })}
-                  maxValue={Math.max(state.habits.length, 1)}
-                  color="var(--accent-sage)"
-                  height={54}
-                />
-              </div>
-            )}
-          </div>
+        </section>
 
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <h2 className="text-sm font-semibold">Reminders</h2>
-            <div className="mt-2.5 space-y-1.5">
-              {state.reminders.map((r) => (
-                <div
-                  key={r.id}
-                  className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-subtle)]"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleReminder(r.id)}
-                    className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs"
-                  >
-                    <span
-                      className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${
-                        r.done
-                          ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
-                          : "border-[var(--border-hairline)]"
-                      }`}
-                    >
-                      {r.done && <Check className="size-2.5" />}
-                    </span>
-                    <span className={`truncate ${r.done ? "line-through text-[var(--text-secondary)]" : ""}`}>
-                      {r.title}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteReminder(r.id)}
-                    aria-label={`Delete reminder ${r.title}`}
-                    className="shrink-0 rounded p-0.5 text-[var(--text-secondary)] opacity-50 hover:text-[var(--accent-terracotta)] hover:opacity-100"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!newReminder.trim()) return;
-                addReminder(newReminder);
-                setNewReminder("");
-              }}
-              className="mt-2.5 flex gap-1.5"
+        {/* Phone only: active days after the schedule */}
+        {renderActiveDays("flex lg:hidden")}
+      </div>
+
+      {/* MORE FOR TODAY: secondary cards, grouped below the main work */}
+      <section aria-labelledby="more-for-today" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="more-for-today" className="text-sm font-semibold text-[var(--text-secondary)]">
+            More for today
+          </h2>
+      {(!state.settings.unlockedCalendar || !state.settings.unlockedPacks) && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+          <span>Turn on more tabs:</span>
+          {!state.settings.unlockedCalendar && (
+            <button
+              type="button"
+              onClick={() => toggleFeatureUnlock("calendar")}
+              className="btn-tactile hit-44 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
             >
-              <input
-                type="text"
-                value={newReminder}
-                onChange={(e) => setNewReminder(e.target.value)}
-                placeholder="Type a reminder and push Enter"
-                className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-              />
-            </form>
-          </div>
-
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Note</h2>
-              {noteSavedToast && (
-                <span className="text-[11px] text-[var(--accent-sage)]">Saved to the Dump tab</span>
-              )}
-            </div>
-            <textarea
-              rows={2}
-              value={quickNote}
-              onChange={(e) => setQuickNote(e.target.value)}
-              placeholder="Write a note. It goes to the Dump tab."
-              className="mt-2.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-            />
-            <div className="mt-2 flex justify-end">
-              <button
-                type="button"
-                onClick={handleSaveQuickNote}
-                className="btn-tactile rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
-              >
-                Save note
-              </button>
-            </div>
-          </div>
-
-          {(hour >= 17 || isClosedToday) && (
-            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <MoonStar className="size-4 text-[var(--accent-ochre)]" />
-                <h2 className="text-sm font-semibold">End your day</h2>
-              </div>
-              {isClosedToday && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setClosureWin(state.dailyClosure?.winNote ?? "");
-                    setClosureLetGo(state.dailyClosure?.letGoNote ?? "");
-                    setEditingClosure(true);
-                  }}
-                  className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                >
-                  Edit
-                </button>
-              )}
-            </div>
-
-            {isClosedToday ? (
-              <div className="mt-3 space-y-2 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 p-3.5">
-                <p className="text-xs font-medium text-[var(--text-primary)]">
-                  Done today: {state.dailyClosure?.winNote}
-                </p>
-                {state.dailyClosure?.letGoNote && (
-                  <p className="text-xs text-[var(--text-secondary)]">
-                    For tomorrow: {state.dailyClosure.letGoNote}
-                  </p>
-                )}
-                <p className="text-[11px] text-[var(--text-secondary)]">
-                  Your day is closed. Tomorrow is a new day.
-                </p>
-              </div>
+              + Calendar tab
+            </button>
+          )}
+          {!state.settings.unlockedPacks && (
+            <button
+              type="button"
+              onClick={() => toggleFeatureUnlock("packs")}
+              className="btn-tactile hit-44 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              + Packs tab
+            </button>
+          )}
+        </div>
+      )}
+        </div>
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div
+          className={`bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 transition-opacity ${
+            energy === "low" ? "opacity-65" : "opacity-100"
+          }`}
+        >
+          <h2 className="text-sm font-semibold">Habits this week</h2>
+          <div className="mt-3 space-y-3">
+            {state.habits.length === 0 ? (
+              <p className="text-xs text-[var(--text-secondary)]">
+                You have no habits. Add a habit in the Ritual tab.
+              </p>
             ) : (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!closureWin.trim()) return;
-                  saveDailyClosure(closureWin, closureLetGo);
-                  setEditingClosure(false);
-                }}
-                className="mt-3 space-y-2.5"
-              >
-                <input
-                  type="text"
-                  value={closureWin}
-                  onChange={(e) => setClosureWin(e.target.value)}
-                  placeholder="Write 1 thing you did today"
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-                />
-                <input
-                  type="text"
-                  value={closureLetGo}
-                  onChange={(e) => setClosureLetGo(e.target.value)}
-                  placeholder="Write 1 thing for tomorrow (optional)"
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-                />
-                <div className="flex justify-end">
-                  <button
-                    type="submit"
-                    className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
-                  >
-                    End my day
-                  </button>
+              state.habits.map((habit) => {
+              const hiddenInLow = energy === "low" && !habit.showInLowEnergy;
+              return (
+                <div
+                  key={habit.id}
+                  className={`flex items-center justify-between gap-2 ${
+                    hiddenInLow ? "opacity-40" : ""
+                  }`}
+                >
+                  <span className="truncate text-xs">{habit.title}</span>
+                  <div className="flex shrink-0 items-center gap-1">
+                    {habit.weeklyLog.map((done, i) => (
+                      <button
+                        key={i}
+                        type="button"
+                        onClick={() => toggleHabitDay(habit.id, i)}
+                        aria-label={`${habit.title} on ${WEEK_DAYS[i]}`}
+                        className={`btn-tactile size-4 rounded-full border transition-colors ${
+                          done
+                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)]"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                        }`}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </form>
+              );
+              })
             )}
+          </div>
+          {state.habits.length > 0 && (
+            <div className="mt-4 border-t border-[var(--border-hairline)] pt-3">
+              <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                <span>Habits done each day</span>
+                <span className="tabular-nums">
+                  {state.habits.reduce((s, h) => s + h.weeklyLog.filter(Boolean).length, 0)}/
+                  {state.habits.length * 7}
+                </span>
+              </div>
+              <CalmTrendLine
+                data={WEEK_DAYS.map((d, idx) => {
+                  const count = state.habits.filter((h) => h.weeklyLog[idx]).length;
+                  return {
+                    label: d[0],
+                    value: count,
+                    detail: `${count}/${state.habits.length}`,
+                  };
+                })}
+                maxValue={Math.max(state.habits.length, 1)}
+                color="var(--accent-sage)"
+                height={54}
+              />
             </div>
           )}
-        </section>
-      </div>
+        </div>
+
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+          <h2 className="text-sm font-semibold">Reminders</h2>
+          <div className="mt-2.5 space-y-1.5">
+            {state.reminders.map((r) => (
+              <div
+                key={r.id}
+                className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-subtle)]"
+              >
+                <button
+                  type="button"
+                  onClick={() => toggleReminder(r.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs"
+                >
+                  <span
+                    className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${
+                      r.done
+                        ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                        : "border-[var(--border-hairline)]"
+                    }`}
+                  >
+                    {r.done && <Check className="size-2.5" />}
+                  </span>
+                  <span className={`truncate ${r.done ? "line-through text-[var(--text-secondary)]" : ""}`}>
+                    {r.title}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deleteReminder(r.id)}
+                  aria-label={`Delete reminder ${r.title}`}
+                  className="shrink-0 rounded p-0.5 text-[var(--text-secondary)] opacity-50 hover:text-[var(--accent-terracotta)] hover:opacity-100"
+                >
+                  <X className="size-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newReminder.trim()) return;
+              addReminder(newReminder);
+              setNewReminder("");
+            }}
+            className="mt-2.5 flex gap-1.5"
+          >
+            <input
+              type="text"
+              value={newReminder}
+              onChange={(e) => setNewReminder(e.target.value)}
+              placeholder="Add a reminder" aria-label="Add a reminder (press Enter)"
+              className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+            />
+          </form>
+        </div>
+
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-semibold">Note</h2>
+            {noteSavedToast && (
+              <span className="text-xs text-[var(--accent-sage)]">Saved to the Dump tab</span>
+            )}
+          </div>
+          <textarea
+            rows={2}
+            value={quickNote}
+            onChange={(e) => setQuickNote(e.target.value)}
+            placeholder="Write a note. It goes to the Dump tab."
+            className="mt-2.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+          />
+          <div className="mt-2 flex justify-end">
+            <button
+              type="button"
+              onClick={handleSaveQuickNote}
+              disabled={!quickNote.trim()}
+              className="btn-tactile hit-44 rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Save note
+            </button>
+          </div>
+        </div>
+        </div>
+      </section>
     </div>
   );
 }

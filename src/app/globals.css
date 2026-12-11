@@ -98,7 +98,6 @@ p, .text-pretty {
     border-color 150ms ease,
     box-shadow 180ms ease,
     opacity 150ms ease;
-  will-change: transform;
 }
 .btn-tactile:active:not(:disabled) {
   transform: scale(0.965);
@@ -424,5 +423,51 @@ p, .text-pretty {
   .liquid-glass-pill,
   .rounded-none {
     corner-shape: round;
+  }
+}
+
+/* Phone (iOS HIG, Phase 4b) ------------------------------------------- */
+/* iOS Safari zooms the page when a focused field has text under 16px */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  textarea,
+  select {
+    font-size: 16px;
+  }
+}
+
+/* Touch screens: give small controls an invisible 44pt tap area (look unchanged) */
+@media (pointer: coarse) {
+  .hit-44 {
+    position: relative;
+  }
+  .hit-44::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, 44px);
+    height: max(100%, 44px);
+    transform: translate(-50%, -50%);
+  }
+}
+
+/* Phase 8: workspace skeleton appears only when loading is slow (no flash on fast devices) */
+@keyframes skeleton-delayed-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.skeleton-delayed {
+  opacity: 0;
+  animation: skeleton-delayed-in 240ms ease-out 200ms forwards;
+}
+.skeleton-slow-note {
+  opacity: 0;
+  animation: skeleton-delayed-in 240ms ease-out 10s forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-delayed,
+  .skeleton-slow-note {
+    animation-duration: 1ms;
   }
 }

@@ -151,7 +151,7 @@ export function PathView() {
   };
 
   return (
-    <div ref={containerRef} className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14">
+    <div ref={containerRef} className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -192,7 +192,7 @@ export function PathView() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`tabular-nums text-[11px] ${
+                    className={`tabular-nums text-xs ${
                       selected ? "opacity-75" : "text-[var(--text-secondary)]"
                     }`}
                   >
@@ -297,7 +297,7 @@ export function PathView() {
                       <span className={`mt-[5px] size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]}`} />
                       <h2 className="text-sm font-semibold leading-snug break-words">{track.title}</h2>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-sage)]">
+                    <span className="shrink-0 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-xs font-medium text-[var(--accent-sage)]">
                       Completed
                     </span>
                   </div>
@@ -367,7 +367,7 @@ export function PathView() {
                       <span className={`mt-[5px] size-2.5 shrink-0 rounded-full ${COLOR_DOT[track.color]} opacity-60`} />
                       <h2 className="text-sm font-semibold leading-snug break-words">{track.title}</h2>
                     </div>
-                    <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                    <span className="shrink-0 rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)]">
                       Deleted
                     </span>
                   </div>
@@ -446,7 +446,7 @@ export function PathView() {
         {activeTracks.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)]">
-              No active projects. Add a project, or move one from your Later list.
+              No active projects. Add 1 thing you want to finish this month, for example: Finish my CV.
             </p>
           </div>
         ) : (
@@ -613,7 +613,7 @@ export function PathView() {
                         style={{ width: `${track.progress}%` }}
                       />
                     </div>
-                    <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                    <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                       {track.progress}%
                     </span>
                   </div>
@@ -673,7 +673,7 @@ export function PathView() {
                       setStepDrafts((prev) => ({ ...prev, [track.id]: e.target.value }))
                     }
                     placeholder="Type a step"
-                    className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+                    className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                   />
                   <button
                     type="submit"
@@ -772,7 +772,7 @@ export function PathView() {
                       setCopiedWin(true);
                       setTimeout(() => setCopiedWin(false), 2000);
                     }}
-                    className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     aria-label="Copy the best thing you did this week to share it"
                   >
                     <Share2 className="size-3" />

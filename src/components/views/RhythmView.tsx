@@ -148,7 +148,7 @@ export function RhythmView() {
   return (
     <div
       ref={containerRef}
-      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14"
+      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -157,18 +157,21 @@ export function RhythmView() {
             Daily habits
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Do your habits every day. Mark each habit when you do it to see your progress.
+            Mark a habit when you do it. A missed day does not reset your count.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setShowAddForm((s) => !s)}
-          className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
-        >
-          <Plus className="size-3.5" />
-          <span>Add habit</span>
-        </button>
+        {/* With no habits, the empty state below holds the only Add button */}
+        {habits.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowAddForm((s) => !s)}
+            className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
+          >
+            <Plus className="size-3.5" />
+            <span>Add habit</span>
+          </button>
+        )}
       </div>
 
       {/* Add New Ritual Form */}
@@ -241,7 +244,8 @@ export function RhythmView() {
         </form>
       )}
 
-      {/* Hero Summary Card */}
+      {/* Hero Summary Card (hidden until there is a habit: "0 of 0" says nothing) */}
+      {habits.length > 0 && (
       <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 space-y-2.5">
@@ -273,6 +277,7 @@ export function RhythmView() {
           </div>
         </div>
       </div>
+      )}
 
       {/* Weekly Ritual Trendline & Daily Check-ins */}
       {habits.length > 0 && (
@@ -346,7 +351,7 @@ export function RhythmView() {
         {habits.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)] text-pretty">
-              No habits yet. Add 1 habit that you want to do every day.
+              No habits yet. Start with 1 small habit, for example: drink a glass of water after you wake up.
             </p>
             <button
               type="button"
@@ -433,7 +438,7 @@ export function RhythmView() {
                               deleteHabit(habit.id);
                               setConfirmDeleteId(null);
                             }}
-                            className="text-[11px] font-semibold text-[var(--accent-terracotta)]"
+                            className="text-xs font-semibold text-[var(--accent-terracotta)]"
                           >
                             Delete
                           </button>
@@ -498,7 +503,7 @@ export function RhythmView() {
                             />
                           ))}
                         </div>
-                        <label className="flex items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                        <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                           <input
                             type="checkbox"
                             checked={editLowEnergy}
@@ -512,13 +517,13 @@ export function RhythmView() {
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-full px-3 py-1 text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          className="rounded-full px-3 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                         >
                           Cancel
                         </button>
                         <button
                           type="submit"
-                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+                          className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1 text-xs font-medium text-[var(--bg-canvas)]"
                         >
                           Save
                         </button>
@@ -626,7 +631,7 @@ export function RhythmView() {
             value={reflectionNote}
             onChange={(e) => setReflectionNote(e.target.value)}
             placeholder="Type 1 sentence about this week"
-            className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+            className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
           />
 
           <button
@@ -665,7 +670,7 @@ export function RhythmView() {
           return (
             <div className="mt-5 border-t border-[var(--border-hairline)] pt-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-secondary)]">
+                <span className="text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)]">
                   Saved notes ({entries.length})
                 </span>
               </div>
@@ -677,14 +682,14 @@ export function RhythmView() {
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span
-                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-medium capitalize ${FEELING_BADGE[entry.feeling]}`}
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize ${FEELING_BADGE[entry.feeling]}`}
                       >
                         {FEELING_LABEL[entry.feeling]}
                       </span>
                       <p className="truncate text-[var(--text-primary)]">{entry.note}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className="text-[11px] text-[var(--text-secondary)] tabular-nums">
+                      <span className="text-xs text-[var(--text-secondary)] tabular-nums">
                         {entry.weekKey}
                       </span>
                       {entry.id !== "legacy-latest" && (
