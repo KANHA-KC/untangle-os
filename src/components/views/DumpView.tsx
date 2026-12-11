@@ -85,7 +85,7 @@ export function DumpView() {
     <div className="mx-auto max-w-6xl px-4 py-8 pb-28 sm:px-6 md:pb-14">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
+          <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
             Notes
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">

@@ -119,7 +119,7 @@ export function AuthView({ mode }: AuthViewProps) {
               <UntangleLogo size="md" wordmark="Untangle" animateOnMount />
             </div>
 
-            <h1 className="font-serif text-3xl font-normal tracking-tight text-[var(--text-primary)]">
+            <h1 className="font-display font-medium text-3xl tracking-tight text-[var(--text-primary)]">
               {isForgot
                 ? "Reset your password"
                 : isSignup

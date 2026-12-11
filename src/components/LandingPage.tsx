@@ -313,9 +313,9 @@ export function LandingPage() {
             className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[640px] bg-[radial-gradient(60%_50%_at_50%_0%,color-mix(in_oklab,var(--accent-terracotta)_10%,transparent),transparent_70%)]"
           />
           <div className="mx-auto max-w-3xl text-center">
-            <h1 className="hero-stagger font-serif text-4xl leading-[1.08] tracking-[-0.02em] text-balance text-[var(--text-primary)] sm:text-5xl lg:text-[3.5rem]">
+            <h1 className="hero-stagger font-display font-medium text-4xl leading-[1.08] tracking-[-0.02em] text-balance text-[var(--text-primary)] sm:text-5xl lg:text-[3.5rem]">
               A calm daily desk that{" "}
-              <span className="italic text-[var(--accent-terracotta)]">
+              <span className="text-[var(--accent-terracotta)]">
                 adapts to your energy.
               </span>
             </h1>
@@ -352,7 +352,7 @@ export function LandingPage() {
                   <DeskAtmosphereIllustration className="hidden h-12 w-20 shrink-0 sm:block" />
                   <div>
                     <div className="flex items-center gap-2.5">
-                      <h2 className="font-serif text-xl font-normal tracking-tight sm:text-2xl">
+                      <h2 className="font-display font-medium text-xl tracking-tight sm:text-2xl">
                         Today&apos;s Desk
                       </h2>
                       <span
@@ -502,7 +502,7 @@ export function LandingPage() {
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="grid gap-10 md:grid-cols-2 md:gap-14">
               <div className="space-y-4">
-                <h2 className="font-serif text-3xl leading-tight tracking-tight">
+                <h2 className="font-display font-medium text-3xl leading-tight tracking-tight">
                   Traditional apps punish you for having an irregular week.
                 </h2>
                 <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]">
@@ -523,7 +523,7 @@ export function LandingPage() {
 
               <div className="flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 sm:p-8">
                 <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-serif text-2xl leading-snug">
+                  <h3 className="font-display tracking-tight font-medium text-2xl leading-snug">
                     Pick 2–3 life tracks. Park the rest without guilt.
                   </h3>
                   <CalmThreadSpoolIllustration className="h-14 w-16 shrink-0" />
@@ -562,7 +562,7 @@ export function LandingPage() {
         <section id="packs" className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <h2 className="font-serif text-3xl tracking-tight sm:text-4xl">
+              <h2 className="font-display font-medium text-3xl tracking-tight sm:text-4xl">
                 Modular Life Packs
               </h2>
               <p className="mt-2 text-sm text-[var(--text-secondary)]">
@@ -725,7 +725,7 @@ export function LandingPage() {
               {/* Left: Clean 2-Tier Pricing */}
               <div className="space-y-6 lg:col-span-6">
                 <div>
-                  <h2 className="font-serif text-3xl tracking-tight sm:text-4xl">
+                  <h2 className="font-display font-medium text-3xl tracking-tight sm:text-4xl">
                     Free local desk.{" "}
                     <span className="text-[var(--text-secondary)]">Pro when you sync.</span>
                   </h2>
@@ -770,7 +770,7 @@ export function LandingPage() {
                 <LiquidGlass variant="panel" className="p-6 sm:p-7">
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="font-serif text-2xl tracking-tight">
+                      <h3 className="font-display font-medium text-2xl tracking-tight">
                         Reserve Founding Beta access
                       </h3>
                       <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
@@ -881,7 +881,7 @@ export function LandingPage() {
 
         {/* QUIET ACCORDION FAQ */}
         <section id="faq" className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-          <h2 className="font-serif text-3xl tracking-tight">Common questions</h2>
+          <h2 className="font-display font-medium text-3xl tracking-tight">Common questions</h2>
           <div className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
             {FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;

@@ -18,9 +18,26 @@ export function PwaInstallBanner() {
 
   useEffect(() => {
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js").catch(() => {
-        // Service worker registration failed (e.g., unsupported context)
-      });
+      if (process.env.NODE_ENV === "production") {
+        navigator.serviceWorker.register("/sw.js").catch(() => {
+          // Service worker registration failed (e.g., unsupported context)
+        });
+      } else {
+        // In development the worker's cache serves stale code, which fights hot reload
+        // (endless reloads, old CSS). Remove any worker and cache left from earlier runs.
+        navigator.serviceWorker
+          .getRegistrations()
+          .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+          .catch(() => undefined);
+        if ("caches" in window) {
+          caches
+            .keys()
+            .then((keys) =>
+              Promise.all(keys.filter((k) => k.startsWith("untangle-os")).map((k) => caches.delete(k)))
+            )
+            .catch(() => undefined);
+        }
+      }
     }
 
     const wasDismissed = localStorage.getItem(DISMISS_KEY) === "1";

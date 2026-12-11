@@ -11,6 +11,7 @@ import {
   UntangleState,
   EnergyMode,
   NavTab,
+  ThemeMode,
   PackId,
   TimeBlock,
   TrackColor,
@@ -115,6 +116,31 @@ function sanitizeRemoteState(raw: UntangleState): UntangleState {
 const USERS_STORAGE_KEY = "untangle_os_users_v1";
 const SESSION_STORAGE_KEY = "untangle_os_session_v1";
 const RITUAL_WEEK_KEY = "untangle_os_ritual_week_v1";
+const STATE_UPDATED_AT_KEY = "untangle_os_updated_at_v1";
+/** Copy of the browser workspace kept whenever the cloud copy replaces it. */
+const STATE_BACKUP_KEY = "untangle_os_state_backup_v1";
+/** Which signed-in user the locally saved workspace belongs to ("" = guest). */
+const STATE_OWNER_KEY = "untangle_os_state_owner_v1";
+/**
+ * The theme is a per-device preference: kept in its own key and never synced, so a cloud
+ * workspace saved on another device can never flip this device between light and dark.
+ * layout.tsx reads the same key (as a literal) before first paint.
+ */
+const THEME_STORAGE_KEY = "untangle_os_theme_v1";
+
+function readStoredTheme(): ThemeMode | null {
+  try {
+    const t = localStorage.getItem(THEME_STORAGE_KEY);
+    return t === "light" || t === "dark" ? t : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The state as saved and synced: the theme is left out (fixed value) so it never counts as a change. */
+function toSyncedState(s: UntangleState): UntangleState {
+  return { ...s, settings: { ...s.settings, theme: "light" } };
+}
 
 function getCurrentWeekKey(date = new Date()): string {
   const d = new Date(date);
@@ -297,6 +323,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const [isQuickDumpOpen, setIsQuickDumpOpen] = useState(false);
   const [isFreshStartOpen, setIsFreshStartOpen] = useState(false);
   const [undoToast, setUndoToast] = useState<{ id: number; message: string } | null>(null);
+  // JSON of the last state we loaded or synced; unchanged state is never re-stamped or re-uploaded
+  const syncedSnapshotRef = useRef<string | null>(null);
+  // The user whose cloud workspace has been loaded; nothing is uploaded until this matches
+  const reconciledUserIdRef = useRef<string | null>(null);
   const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const undoRestoreRef = useRef<(() => void) | null>(null);
 
@@ -344,7 +374,19 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
               weeklyLog: [false, false, false, false, false, false, false],
             }));
           }
-          setState(sanitizeRemoteState(parsed));
+          const sanitized = sanitizeRemoteState(parsed);
+          // Older saves kept the theme inside the workspace: use it once if no device theme is set yet
+          const theme = readStoredTheme() ?? (parsed.settings?.theme === "dark" ? "dark" : "light");
+          const loaded = { ...sanitized, settings: { ...sanitized.settings, theme } };
+          // A new-week habit reset is a real change and must be saved; otherwise mark as already saved
+          const weekReset = Boolean(storedWeek && storedWeek !== currentWeek);
+          syncedSnapshotRef.current = weekReset ? null : JSON.stringify(toSyncedState(loaded));
+          setState(loaded);
+        } else {
+          const theme = readStoredTheme();
+          if (theme && active) {
+            setState((prev) => ({ ...prev, settings: { ...prev.settings, theme } }));
+          }
         }
         if (storedWeek !== currentWeek) {
           localStorage.setItem(RITUAL_WEEK_KEY, currentWeek);
@@ -365,33 +407,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
               email: sbUser.email || "",
               createdAt: sbUser.created_at,
             };
+            // The cloud workspace is loaded by the reconcile effect below
             setUser(authUser);
-            const res = await fetch("/api/workspace");
-            if (res.ok && active) {
-              const data = await res.json();
-              if (data?.state) {
-                const remoteState = sanitizeRemoteState(data.state as UntangleState);
-                const resolvedName =
-                  !remoteState.settings?.name || remoteState.settings.name === "Alex"
-                    ? authUser.name
-                    : remoteState.settings.name;
-                setState({
-                  ...remoteState,
-                  settings: { ...remoteState.settings, name: resolvedName },
-                });
-              } else {
-                setState((prev) => ({
-                  ...prev,
-                  settings: {
-                    ...prev.settings,
-                    name:
-                      !prev.settings.name || prev.settings.name === "Alex"
-                        ? authUser.name
-                        : prev.settings.name,
-                  },
-                }));
-              }
-            }
           }
         } else {
           const savedSession = localStorage.getItem(SESSION_STORAGE_KEY);
@@ -458,30 +475,119 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Persist locally (offline-first) & sync to Supabase when signed in
+  // Whenever a user signs in (page load, password, Google), load their cloud workspace
+  // BEFORE anything is uploaded, so a fresh or guest browser can never overwrite it.
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!user) {
+      reconciledUserIdRef.current = null;
+      return;
+    }
+    if (reconciledUserIdRef.current === user.id) return;
+
+    let cancelled = false;
+    const reconcile = async () => {
+      try {
+        const res = await fetch("/api/workspace");
+        if (cancelled) return;
+        if (!res.ok) return; // offline or not configured: stay local-only, upload nothing
+        const data = await res.json();
+        if (cancelled) return;
+
+        const owner = localStorage.getItem(STATE_OWNER_KEY) ?? "";
+        const localIsThisUsers = owner === user.id;
+        const localEditedMs = Number(localStorage.getItem(STATE_UPDATED_AT_KEY) || "0");
+        const remoteUpdatedMs = data?.updatedAt ? Date.parse(data.updatedAt) : 0;
+
+        // Cloud wins unless this browser holds newer edits made by the same user
+        const useRemote =
+          Boolean(data?.state) && (!localIsThisUsers || remoteUpdatedMs >= localEditedMs);
+
+        if (useRemote) {
+          const remote = sanitizeRemoteState(data.state as UntangleState);
+          const name =
+            !remote.settings?.name || remote.settings.name === "Alex"
+              ? user.name
+              : remote.settings.name;
+          const next = { ...remote, settings: { ...remote.settings, name } };
+          const nextJson = JSON.stringify(toSyncedState(next));
+          const localJson = localStorage.getItem(STORAGE_KEY);
+          if (localJson && localJson !== nextJson) {
+            localStorage.setItem(
+              STATE_BACKUP_KEY,
+              JSON.stringify({ savedAt: new Date().toISOString(), owner, state: JSON.parse(localJson) })
+            );
+          }
+          syncedSnapshotRef.current = nextJson;
+          localStorage.setItem(STORAGE_KEY, nextJson);
+          localStorage.setItem(STATE_UPDATED_AT_KEY, String(remoteUpdatedMs));
+          // Keep this device's theme; the cloud copy's theme is ignored
+          setState((prev) => ({ ...next, settings: { ...next.settings, theme: prev.settings.theme } }));
+        } else {
+          // No cloud copy yet, or this browser has newer edits by this user: upload them
+          syncedSnapshotRef.current = null;
+        }
+        localStorage.setItem(STATE_OWNER_KEY, user.id);
+        reconciledUserIdRef.current = user.id;
+        if (!useRemote) setState((prev) => ({ ...prev })); // trigger the upload below
+      } catch {
+        // network error: keep local data, upload nothing until a later successful load
+      }
+    };
+    void reconcile();
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, user]);
+
+  // Persist locally (offline-first, immediate) & sync to Supabase (debounced + keepalive)
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.setAttribute("data-theme", state.settings.theme);
-    const t = setTimeout(() => {
-      setSyncStatus("Saving...");
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {
-        // ignore
-      }
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, state.settings.theme);
+    } catch {
+      // ignore
+    }
 
-      const supabase = getSupabaseBrowserClient();
-      if (supabase && user) {
-        fetch("/api/workspace", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ state }),
+    const syncedState = toSyncedState(state);
+    const json = JSON.stringify(syncedState);
+    // Unchanged since the last load/sync: nothing to save or upload
+    if (json === syncedSnapshotRef.current) return;
+
+    // Only the user's own edits (as a guest, or after their cloud copy is loaded) count as "newer"
+    const reconciled = Boolean(user && reconciledUserIdRef.current === user.id);
+    try {
+      localStorage.setItem(STORAGE_KEY, json);
+      if (!user || reconciled) localStorage.setItem(STATE_UPDATED_AT_KEY, String(Date.now()));
+      if (!user) localStorage.setItem(STATE_OWNER_KEY, "");
+    } catch {
+      // ignore
+    }
+
+    // Only upload once this user's cloud workspace has been loaded and compared
+    if (!reconciled) return;
+
+    const t = setTimeout(() => {
+      if (!getSupabaseBrowserClient()) return;
+      setSyncStatus("Saving...");
+      fetch("/api/workspace", {
+        method: "PUT",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: syncedState }),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          syncedSnapshotRef.current = json;
+          const data = await res.json().catch(() => null);
+          const serverMs = data?.updatedAt ? Date.parse(data.updatedAt) : NaN;
+          if (!Number.isNaN(serverMs)) {
+            localStorage.setItem(STATE_UPDATED_AT_KEY, String(serverMs));
+          }
         })
-          .catch(() => undefined)
-          .finally(() => setSyncStatus("Synced"));
-      } else {
-        setSyncStatus("Synced");
-      }
+        .catch(() => undefined)
+        .finally(() => setSyncStatus("Synced"));
     }, 350);
     return () => clearTimeout(t);
   }, [state, hydrated, user]);

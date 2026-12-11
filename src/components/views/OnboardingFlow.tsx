@@ -109,7 +109,7 @@ export function OnboardingFlow() {
             <div className="onb-step space-y-5">
               <div className="flex items-start justify-between gap-4">
                 <div className="space-y-2">
-                  <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
+                  <h1 className="font-display font-medium text-3xl tracking-tight text-balance">
                     Write down your tasks
                   </h1>
                   <p className="text-sm text-[var(--text-secondary)] text-pretty">
@@ -206,7 +206,7 @@ export function OnboardingFlow() {
           {step === 2 && (
             <div className="onb-step space-y-6">
               <div className="space-y-2">
-                <h1 className="font-serif text-3xl font-normal tracking-tight text-balance">
+                <h1 className="font-display font-medium text-3xl tracking-tight text-balance">
                   Select your top tasks for today
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">

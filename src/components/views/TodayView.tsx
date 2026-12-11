@@ -277,7 +277,7 @@ export function TodayView() {
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-serif text-2xl font-normal tracking-tight text-balance sm:text-3xl">
+                <h1 className="font-display font-medium text-2xl tracking-tight text-balance sm:text-3xl">
                   {timeGreeting},{" "}
                   {user?.name && (!state.settings.name || state.settings.name === "Alex")
                     ? user.name

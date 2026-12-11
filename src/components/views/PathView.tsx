@@ -155,7 +155,7 @@ export function PathView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
+          <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
             Your projects
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
@@ -801,7 +801,7 @@ export function PathView() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs p-4">
           <LiquidGlass variant="panel" className="animate-panel-in w-full max-w-lg p-6">
             <div className="flex items-center justify-between">
-              <h2 className="font-serif text-2xl font-normal">Weekly review</h2>
+              <h2 className="font-display tracking-tight font-medium text-2xl">Weekly review</h2>
               <button
                 type="button"
                 onClick={() => setResetModalOpen(false)}

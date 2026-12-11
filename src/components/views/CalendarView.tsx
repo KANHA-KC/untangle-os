@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   CalendarSync,
   Check,
@@ -16,7 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { TimeBlock, TrackColor } from "@/types/untangle";
+import { TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { CalmBarChart } from "@/components/CalmCharts";
@@ -57,11 +57,29 @@ const PILL_STYLES: Record<TrackColor, string> = {
   slate: "bg-[var(--accent-slate)]/12 text-[var(--accent-slate)] border-[var(--accent-slate)]/25",
 };
 
-const TIME_BLOCKS: { id: TimeBlock; label: string; range: string }[] = [
-  { id: "morning", label: "Morning", range: "08:00 – 12:00" },
-  { id: "afternoon", label: "Afternoon", range: "12:00 – 17:00" },
-  { id: "evening", label: "Evening", range: "17:00 – 21:00" },
-];
+/** 0 → "12 AM", 13 → "1 PM" */
+function formatHourLabel(hour: number): string {
+  const h12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h12} ${hour < 12 ? "AM" : "PM"}`;
+}
+
+/**
+ * Finds the task's clock time in minutes after midnight.
+ * Reads the saved timestamp first, then a time typed in the title ("4pm dentist").
+ * Returns null when the task has no clock time.
+ */
+function getTaskMinutes(task: { timestamp?: string; title: string }): number | null {
+  for (const text of [task.timestamp, task.title]) {
+    if (!text) continue;
+    const m = text.match(/\b(\d{1,2})(?::(\d{2}))?\s?(am|pm)\b/i);
+    if (!m) continue;
+    const hour = Number(m[1]);
+    const minutes = Number(m[2] ?? "0");
+    if (hour < 1 || hour > 12 || minutes > 59) continue;
+    return ((hour % 12) + (m[3].toLowerCase() === "pm" ? 12 : 0)) * 60 + minutes;
+  }
+  return null;
+}
 
 const FEED_URL_STORAGE_KEY = "untangle_calendar_feed_url";
 
@@ -102,7 +120,8 @@ export function CalendarView() {
     return ranges.map((r) => ({
       label: r.label,
       value: filteredEvents.filter((e) => e.dayOfMonth >= r.min && e.dayOfMonth <= r.max).length,
-      accent: "var(--accent-terracotta)",
+      // Neutral color: the 4 accent colors mean event types (Priority, Growth, Focus, Life)
+      color: "var(--text-secondary)",
     }));
   }, [filteredEvents]);
 
@@ -261,6 +280,74 @@ export function CalendarView() {
 
   const selectedDayEvents = filteredEvents.filter((e) => e.dayOfMonth === day);
   const selectedDayTasks = getTasksForDay(day);
+  const timedTasks = selectedDayTasks
+    .map((t) => ({ ...t, minutes: getTaskMinutes(t) }))
+    .filter((t): t is typeof t & { minutes: number } => t.minutes !== null)
+    .sort((a, b) => a.minutes - b.minutes);
+  const untimedTasks = selectedDayTasks.filter((t) => getTaskMinutes(t) === null);
+
+  const [nowMinutes, setNowMinutes] = useState(() => {
+    const d = new Date();
+    return { hour: d.getHours(), label: d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) };
+  });
+  useEffect(() => {
+    const id = setInterval(() => {
+      const d = new Date();
+      setNowMinutes({ hour: d.getHours(), label: d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) });
+    }, 60_000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Scroll the timeline to the current hour (today) or to 8 AM (other days)
+  const timelineRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = timelineRef.current;
+    if (!box) return;
+    const targetHour = day === todayDate ? Math.max(0, nowMinutes.hour - 1) : 8;
+    const row = box.querySelector<HTMLElement>(`[data-hour="${targetHour}"]`);
+    if (row) box.scrollTop = row.offsetTop;
+    // Only on day change, not every minute
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [day, todayDate]);
+
+  const renderTaskRow = (task: (typeof selectedDayTasks)[number], minutes?: number) => (
+    <button
+      key={task.id}
+      type="button"
+      onClick={() => toggleTaskStatus(task.id)}
+      className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-[var(--bg-subtle)]/50"
+    >
+      <span className="flex min-w-0 items-center gap-2.5">
+        <span
+          className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+            task.status === "done"
+              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+              : "border-[var(--border-hairline)]"
+          }`}
+        >
+          {task.status === "done" && <Check className="size-2.5" />}
+        </span>
+        {minutes !== undefined && (
+          <span className="shrink-0 text-[11px] text-[var(--text-secondary)] tabular-nums">
+            {formatHourLabel(Math.floor(minutes / 60)).replace(" ", `:${String(minutes % 60).padStart(2, "0")} `)}
+          </span>
+        )}
+        <span
+          className={`truncate font-medium ${
+            task.status === "done" ? "text-[var(--text-secondary)] line-through" : "text-[var(--text-primary)]"
+          }`}
+        >
+          {task.title}
+        </span>
+      </span>
+      {task.isAnchor && (
+        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)]">
+          <Sparkles className="size-2.5" />
+          Top task
+        </span>
+      )}
+    </button>
+  );
   const weekRangeLabel = (() => {
     const validDays = weekDays.filter((d) => d >= 1 && d <= 31);
     const first = validDays[0] ?? 1;
@@ -268,13 +355,72 @@ export function CalendarView() {
     return `Dec ${first} – ${last}, 2026`;
   })();
 
+  // Important events + events per week. In day view they sit in the right column (stacked).
+  const renderMonthInsights = (stacked: boolean) => (
+    <>
+    <section className={`rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 ${stacked ? "" : "lg:col-span-8"}`}>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Important events this month</h2>
+        <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          {highlights.length} {highlights.length === 1 ? "event" : "events"}
+        </span>
+      </div>
+      {highlights.length === 0 ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-4 text-xs text-[var(--text-secondary)]">
+          <span>No important events in December yet.</span>
+          <button
+            type="button"
+            onClick={() => setIsAddOpen(true)}
+            className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+          >
+            <Plus className="size-3" />
+            <span>Add an event</span>
+          </button>
+        </div>
+      ) : (
+        <div className={`mt-3 grid grid-cols-1 gap-2.5 ${stacked ? "" : "sm:grid-cols-3"}`}>
+          {highlights.map((h) => (
+            <button
+              key={h.id}
+              type="button"
+              onClick={() => setDay(h.dayOfMonth)}
+              className={`card-interactive flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs ${PILL_STYLES[h.color]}`}
+            >
+              <span className="flex min-w-0 items-center gap-2 pr-2">
+                <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[h.color]}`} />
+                <span className="truncate font-medium">{h.title}</span>
+              </span>
+              <span className="shrink-0 opacity-80 tabular-nums">Dec {h.dayOfMonth}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+
+    <section className={`rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 ${stacked ? "" : "lg:col-span-4"}`}>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold">Events per week</h2>
+        <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+          {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
+        </span>
+      </div>
+      <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+        Number of events in each week of December
+      </p>
+      <div className="mt-4">
+        <CalmBarChart data={weeklyDensityData} height={92} />
+      </div>
+    </section>
+    </>
+  );
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-28 sm:px-6 md:pb-14">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-serif text-2xl font-normal tracking-tight sm:text-3xl">
+            <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
               December 2026
             </h1>
           </div>
@@ -425,7 +571,7 @@ export function CalendarView() {
                   <CalendarSync className="size-4 text-[var(--accent-slate)]" />
                 </span>
                 <div>
-                  <h2 className="font-serif text-xl font-normal tracking-tight">
+                  <h2 className="font-display font-medium text-xl tracking-tight">
                     Import events from another calendar
                   </h2>
                   <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -580,7 +726,7 @@ export function CalendarView() {
           >
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h2 className="font-serif text-xl font-normal tracking-tight">
+                <h2 className="font-display font-medium text-xl tracking-tight">
                   Add event
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
@@ -784,7 +930,7 @@ export function CalendarView() {
                   <p className="text-[11px] font-medium tracking-wide text-[var(--text-secondary)] uppercase">
                     Selected Day
                   </p>
-                  <h2 className="mt-0.5 font-serif text-xl font-normal tracking-tight">
+                  <h2 className="mt-0.5 font-display font-medium text-xl tracking-tight">
                     {WEEKDAYS_FULL[selectedWeekdayIdx]}, Dec {day}
                   </h2>
                 </div>
@@ -1082,7 +1228,7 @@ export function CalendarView() {
                 <p className="text-[11px] font-medium tracking-wider text-[var(--text-secondary)] uppercase">
                   Schedule for this day
                 </p>
-                <h2 className="mt-0.5 font-serif text-2xl font-normal tracking-tight">
+                <h2 className="mt-0.5 font-display font-medium text-2xl tracking-tight">
                   {WEEKDAYS_FULL[selectedWeekdayIdx]}, December {day}
                 </h2>
               </div>
@@ -1131,76 +1277,46 @@ export function CalendarView() {
               )}
             </div>
 
-            {/* Time Blocks (Morning / Afternoon / Evening) */}
+            {/* Hour-by-hour timeline: 12 AM to 11:59 PM */}
             <div className="space-y-3 pt-2">
-              {TIME_BLOCKS.map((block, bIdx) => {
-                const blockTasks = selectedDayTasks.filter((t) => t.timeBlock === block.id);
-                return (
-                  <div key={block.id} className="relative">
-                    {day === todayDate && bIdx === 1 && (
-                      <div className="mb-3 flex items-center gap-2">
-                        <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-[10px] font-semibold text-white">
-                          Now
-                        </span>
-                        <div className="h-px flex-1 border-t border-dashed border-[var(--accent-terracotta)]/60" />
-                      </div>
-                    )}
-                    <div className="flex flex-col gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-4 sm:flex-row sm:items-start">
-                      <div className="w-36 shrink-0">
-                        <p className="text-xs font-semibold text-[var(--text-primary)]">
-                          {block.label}
-                        </p>
-                        <p className="text-[11px] text-[var(--text-secondary)] tabular-nums">
-                          {block.range}
-                        </p>
-                      </div>
-                      <div className="flex-1 space-y-2">
-                        {blockTasks.length === 0 ? (
-                          <p className="text-xs text-[var(--text-secondary)]/70">
-                            No tasks
-                          </p>
-                        ) : (
-                          blockTasks.map((task) => (
-                            <button
-                              key={task.id}
-                              type="button"
-                              onClick={() => toggleTaskStatus(task.id)}
-                              className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-[var(--bg-subtle)]/50"
-                            >
-                              <span className="flex min-w-0 items-center gap-2.5">
-                                <span
-                                  className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
-                                    task.status === "done"
-                                      ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
-                                      : "border-[var(--border-hairline)]"
-                                  }`}
-                                >
-                                  {task.status === "done" && <Check className="size-2.5" />}
-                                </span>
-                                <span
-                                  className={`truncate font-medium ${
-                                    task.status === "done"
-                                      ? "text-[var(--text-secondary)] line-through"
-                                      : "text-[var(--text-primary)]"
-                                  }`}
-                                >
-                                  {task.title}
-                                </span>
-                              </span>
-                              {task.isAnchor && (
-                                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--text-primary)]">
-                                  <Sparkles className="size-2.5" />
-                                  Top task
-                                </span>
-                              )}
-                            </button>
-                          ))
+              {untimedTasks.length > 0 && (
+                <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-4">
+                  <p className="mb-2 text-xs font-semibold text-[var(--text-primary)]">No set time</p>
+                  <div className="space-y-2">{untimedTasks.map((task) => renderTaskRow(task))}</div>
+                </div>
+              )}
+
+              <div
+                ref={timelineRef}
+                className="max-h-[520px] overflow-y-auto rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60"
+              >
+                {Array.from({ length: 24 }, (_, hour) => {
+                  const hourTasks = timedTasks.filter((t) => Math.floor(t.minutes / 60) === hour);
+                  const isNowHour = day === todayDate && hour === nowMinutes.hour;
+                  return (
+                    <div
+                      key={hour}
+                      data-hour={hour}
+                      className="relative flex min-h-12 gap-3 border-b border-[var(--border-hairline)]/70 px-4 py-2 last:border-b-0"
+                    >
+                      <span className="w-14 shrink-0 pt-0.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+                        {formatHourLabel(hour)}
+                      </span>
+                      <div className="min-w-0 flex-1 space-y-2">
+                        {isNowHour && (
+                          <div className="flex items-center gap-2">
+                            <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-[10px] font-semibold text-white tabular-nums">
+                              Now · {nowMinutes.label}
+                            </span>
+                            <div className="h-px flex-1 border-t border-dashed border-[var(--accent-terracotta)]/60" />
+                          </div>
                         )}
+                        {hourTasks.map((task) => renderTaskRow(task, task.minutes))}
                       </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -1247,66 +1363,15 @@ export function CalendarView() {
                 <span>Add event</span>
               </button>
             </form>
+            {renderMonthInsights(true)}
           </aside>
         </div>
       )}
 
-      {/* Bottom Row: This Month's Highlights + Monthly Load */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Important events this month</h2>
-            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {highlights.length} {highlights.length === 1 ? "event" : "events"}
-            </span>
-          </div>
-          {highlights.length === 0 ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-4 text-xs text-[var(--text-secondary)]">
-              <span>No important events in December yet.</span>
-              <button
-                type="button"
-                onClick={() => setIsAddOpen(true)}
-                className="btn-tactile inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                <Plus className="size-3" />
-                <span>Add an event</span>
-              </button>
-            </div>
-          ) : (
-            <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              {highlights.map((h) => (
-                <button
-                  key={h.id}
-                  type="button"
-                  onClick={() => setDay(h.dayOfMonth)}
-                  className={`card-interactive flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs ${PILL_STYLES[h.color]}`}
-                >
-                  <span className="flex min-w-0 items-center gap-2 pr-2">
-                    <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[h.color]}`} />
-                    <span className="truncate font-medium">{h.title}</span>
-                  </span>
-                  <span className="shrink-0 opacity-80 tabular-nums">Dec {h.dayOfMonth}</span>
-                </button>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Events per week</h2>
-            <span className="text-xs text-[var(--text-secondary)] tabular-nums">
-              {filteredEvents.length} {filteredEvents.length === 1 ? "event" : "events"}
-            </span>
-          </div>
-          <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Number of events in each week of December
-          </p>
-          <div className="mt-4">
-            <CalmBarChart data={weeklyDensityData} height={92} />
-          </div>
-        </section>
-      </div>
+      {/* Bottom row: in day view these cards are in the right column */}
+      {viewMode !== "day" && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">{renderMonthInsights(false)}</div>
+      )}
     </div>
   );
 }

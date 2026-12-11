@@ -52,7 +52,8 @@
   --color-ochre: var(--accent-ochre);
   --color-slate: var(--accent-slate);
   --font-sans: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-serif), ui-serif, Georgia, serif;
+  /* Headings share the copy font (Plus Jakarta Sans) for one consistent voice */
+  --font-display: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
 
 html,

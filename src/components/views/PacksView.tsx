@@ -269,7 +269,7 @@ export function PacksView() {
     <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-28 sm:px-6 md:pb-14">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
+          <h1 className="font-display tracking-tight font-medium text-2xl text-balance sm:text-3xl">
             Packs
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">

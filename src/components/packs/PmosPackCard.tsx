@@ -231,7 +231,7 @@ export function PmosPackCard() {
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Activity className="size-4 text-[var(--accent-terracotta)]" />
-            <h2 className="font-serif text-xl font-normal tracking-tight">
+            <h2 className="font-display font-medium text-xl tracking-tight">
               Period tracker
             </h2>
             {pmosEnabled && (

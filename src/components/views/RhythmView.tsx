@@ -153,7 +153,7 @@ export function RhythmView() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="font-serif text-2xl font-normal text-balance sm:text-3xl">
+          <h1 className="font-display tracking-tight font-medium text-2xl text-balance sm:text-3xl">
             Daily habits
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
@@ -248,7 +248,7 @@ export function RhythmView() {
             <p className="text-xs font-medium text-[var(--text-secondary)]">
               {DAY_NAMES[selectedDayIndex]} summary
             </p>
-            <h2 className="font-serif text-xl font-normal text-balance sm:text-2xl tabular-nums">
+            <h2 className="font-display tracking-tight font-medium text-xl text-balance sm:text-2xl tabular-nums">
               {doneTodayCount} of {totalCount} habits done today
             </h2>
             <p className="text-xs text-[var(--text-secondary)] text-pretty tabular-nums">
