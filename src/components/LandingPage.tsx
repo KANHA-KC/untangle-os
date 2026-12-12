@@ -3,14 +3,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import {
   ArrowRight,
-  BatteryLow,
-  BatteryMedium,
-  BatteryFull,
   Check,
-  CheckCircle2,
   Copy,
   ChevronDown,
   Droplets,
@@ -18,23 +15,29 @@ import {
   Play,
   Plus,
   RotateCcw,
-  Sparkles,
 } from "lucide-react";
+import { LandingNavbar } from "@/components/LandingNavbar";
+import {
+  CurrencyCode,
+  DEFAULT_CURRENCY,
+  detectLocalCurrency,
+  formatMoney,
+} from "@/lib/currency";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { UntangleLogo } from "@/components/UntangleLogo";
 import { HeroYarnStage } from "@/components/HeroYarnStage";
 import {
-  CalmThreadSpoolIllustration,
   DeskAtmosphereIllustration,
+  EnergyFigureIllustration,
+  FocusTracksIllustration,
   PacksTrayIllustration,
   QuietSpaceIllustration,
   RitualGardenIllustration,
-  RitualSparkBadge,
   RiverStonesGraphic,
   WeeklyResetIllustration,
 } from "@/components/Illustrations";
 
-gsap.registerPlugin(useGSAP);
+gsap.registerPlugin(useGSAP, ScrollTrigger);
 
 type DemoEnergy = "low" | "mid" | "high";
 
@@ -91,19 +94,46 @@ const FAQS = [
   },
   {
     q: "Can I use it right now without creating an account?",
-    a: "Yes. Open the Live Workspace and start using it local-first in your browser immediately. Create a free account or join the Founding Beta whenever you want Cloud Sync.",
+    a: "Yes. Click Start Free or Try without sign-up to explore the guest workspace immediately. Create a free account anytime to save your desk and keep it synced across devices.",
   },
   {
     q: "Where is my data stored?",
-    a: "Local-first in your browser by default—and synced to your private, row-level-secured Supabase workspace when you sign in.",
+    a: "When you sign in, your desk is stored and synced in your private cloud storage. Before signing up, guest trial sessions are kept temporarily in your browser.",
   },
 ];
+
+const MONEY_DEMO_PRESETS: Record<
+  CurrencyCode,
+  { initial: number; budget: number; coffee: number }
+> = {
+  USD: { initial: 142, budget: 220, coffee: 6 },
+  EUR: { initial: 130, budget: 200, coffee: 5 },
+  GBP: { initial: 112, budget: 175, coffee: 4 },
+  INR: { initial: 3550, budget: 5500, coffee: 150 },
+  CAD: { initial: 190, budget: 300, coffee: 7 },
+  AUD: { initial: 210, budget: 330, coffee: 7 },
+  NZD: { initial: 230, budget: 360, coffee: 7 },
+  SGD: { initial: 190, budget: 300, coffee: 7 },
+  AED: { initial: 520, budget: 800, coffee: 22 },
+  JPY: { initial: 21000, budget: 33000, coffee: 650 },
+  CNY: { initial: 1000, budget: 1550, coffee: 35 },
+  KRW: { initial: 190000, budget: 300000, coffee: 5500 },
+  CHF: { initial: 125, budget: 195, coffee: 6 },
+  SEK: { initial: 1450, budget: 2250, coffee: 55 },
+  BRL: { initial: 750, budget: 1150, coffee: 18 },
+  MXN: { initial: 2500, budget: 3900, coffee: 85 },
+  ZAR: { initial: 2500, budget: 3900, coffee: 65 },
+  NGN: { initial: 45000, budget: 70000, coffee: 2500 },
+  PHP: { initial: 7800, budget: 12000, coffee: 180 },
+};
 
 export function LandingPage() {
   const pageRef = useRef<HTMLDivElement>(null);
   const { contextSafe } = useGSAP({ scope: pageRef });
 
   const [energy, setEnergy] = useState<DemoEnergy>("mid");
+  const [demoEnergyPct, setDemoEnergyPct] = useState(55);
+  const [isDemoDragging, setIsDemoDragging] = useState(false);
   const [anchorsByEnergy, setAnchorsByEnergy] = useState(INITIAL_ANCHORS);
   const [quickDumpInput, setQuickDumpInput] = useState("");
   const [dumpFeedback, setDumpFeedback] = useState("");
@@ -111,23 +141,27 @@ export function LandingPage() {
   // Interactive Pack micro-widgets
   const [pomoRunning, setPomoRunning] = useState(false);
   const [pomoSeconds, setPomoSeconds] = useState(25 * 60);
-  const [safeToSpend, setSafeToSpend] = useState(142);
+  const [demoCurrency, setDemoCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
+  const [safeToSpend, setSafeToSpend] = useState(MONEY_DEMO_PRESETS[DEFAULT_CURRENCY].initial);
   const [waterGlasses, setWaterGlasses] = useState(4);
 
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  useEffect(() => {
+    const detected = detectLocalCurrency();
+    if (detected !== DEFAULT_CURRENCY) {
+      setDemoCurrency(detected);
+      setSafeToSpend(MONEY_DEMO_PRESETS[detected].initial);
+    }
+  }, []);
 
-  // Waitlist & WTP form state
-  const [email, setEmail] = useState("");
-  const [segment, setSegment] = useState("college-early-career");
-  const [wtpTier, setWtpTier] = useState("4-mo");
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState("");
-  const [result, setResult] = useState<{
-    referralCode: string;
-    message: string;
-    alreadyRegistered: boolean;
-  } | null>(null);
-  const [copied, setCopied] = useState(false);
+  const moneyPreset = MONEY_DEMO_PRESETS[demoCurrency];
+
+  const [openFaqs, setOpenFaqs] = useState<number[]>([0]);
+
+  const toggleFaq = (idx: number) => {
+    setOpenFaqs((prev) =>
+      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+    );
+  };
 
   // Entrance & thread-draw choreography
   useGSAP(
@@ -142,6 +176,123 @@ export function LandingPage() {
         ease: "power3.out",
         clearProps: "transform,opacity",
       });
+
+      // Smooth ScrollTrigger reveals for sections below the hero (triggered per item near viewport center)
+      gsap.utils.toArray<HTMLElement>(".scroll-reveal-item").forEach((item) => {
+        const isBottomFaq = Boolean(item.closest("#faq"));
+        gsap.from(item, {
+          y: 22,
+          scale: 0.985,
+          opacity: 0,
+          duration: 0.65,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          scrollTrigger: {
+            trigger: item,
+            start: isBottomFaq ? "top 80%" : "top 62%",
+            once: true,
+          },
+        });
+      });
+
+      // Concentric Year / Month / Day rings draw-in on scroll
+      const ringArcs = gsap.utils.toArray<SVGCircleElement>(".concentric-ring-arc");
+      if (ringArcs.length > 0) {
+        gsap.from(ringArcs, {
+          strokeDashoffset: (_idx: number, el: SVGCircleElement) =>
+            Number(el.getAttribute("stroke-dasharray") || 300),
+          duration: 0.95,
+          stagger: 0.12,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: ".concentric-rings-card",
+            start: "top 62%",
+            once: true,
+          },
+        });
+      }
+
+      // Focus Tracks illustration + 01-03 steps staggered entrance
+      const focusCard = pageRef.current?.querySelector(".focus-tracks-card");
+      if (focusCard) {
+        const focusTl = gsap.timeline({
+          scrollTrigger: {
+            trigger: focusCard,
+            start: "top 60%",
+            once: true,
+          },
+        });
+        focusTl
+          .from(".focus-track-active", {
+            x: -10,
+            opacity: 0,
+            duration: 0.45,
+            stagger: 0.08,
+            ease: "power2.out",
+            clearProps: "transform,opacity",
+          })
+          .from(
+            ".focus-track-paused",
+            {
+              x: 8,
+              opacity: 0,
+              duration: 0.4,
+              stagger: 0.06,
+              ease: "power2.out",
+              clearProps: "transform,opacity",
+            },
+            "-=0.25"
+          )
+          .from(
+            ".focus-track-sun",
+            {
+              scale: 0.4,
+              opacity: 0,
+              transformOrigin: "center center",
+              duration: 0.45,
+              ease: "back.out(2)",
+              clearProps: "transform,opacity",
+            },
+            "-=0.3"
+          )
+          .from(
+            ".focus-step-item",
+            {
+              y: 10,
+              opacity: 0,
+              duration: 0.4,
+              stagger: 0.08,
+              ease: "power2.out",
+              clearProps: "transform,opacity",
+            },
+            "-=0.35"
+          );
+      }
+
+      // Pointer-driven quickTo micro-parallax for the Desk illustration
+      const deskCard = pageRef.current?.querySelector<HTMLElement>(".desk-card-interactive");
+      const deskIllus = pageRef.current?.querySelector<HTMLElement>(".desk-illustration-float");
+      if (deskCard && deskIllus && window.matchMedia("(pointer: fine)").matches) {
+        const xTo = gsap.quickTo(deskIllus, "x", { duration: 0.45, ease: "power3.out" });
+        const yTo = gsap.quickTo(deskIllus, "y", { duration: 0.45, ease: "power3.out" });
+        const onMove = (e: PointerEvent) => {
+          const rect = deskCard.getBoundingClientRect();
+          const nx = (e.clientX - rect.left) / rect.width - 0.5;
+          const ny = (e.clientY - rect.top) / rect.height - 0.5;
+          xTo(nx * 8);
+          yTo(ny * 6);
+        };
+        const onLeave = () => {
+          xTo(0);
+          yTo(0);
+        };
+        deskCard.addEventListener("pointermove", onMove);
+        deskCard.addEventListener("pointerleave", onLeave);
+        return () => {
+          deskCard.removeEventListener("pointermove", onMove);
+          deskCard.removeEventListener("pointerleave", onLeave);
+        };
+      }
     },
     { scope: pageRef }
   );
@@ -160,8 +311,6 @@ export function LandingPage() {
 
   const activeAnchors = anchorsByEnergy[energy];
   const doneCount = activeAnchors.filter((a) => a.done).length;
-  const targetCount = ENERGY_META[energy].target;
-  const goalReached = doneCount >= targetCount;
 
   const toggleDemoAnchor = contextSafe((id: string, e: React.MouseEvent<HTMLButtonElement>) => {
     setAnchorsByEnergy((prev) => ({
@@ -189,7 +338,7 @@ export function LandingPage() {
     );
   });
 
-  const handleQuickDump = (e: React.FormEvent) => {
+  const handleQuickDump = contextSafe((e: React.FormEvent) => {
     e.preventDefault();
     const clean = quickDumpInput.trim();
     if (!clean) return;
@@ -203,7 +352,24 @@ export function LandingPage() {
     setQuickDumpInput("");
     setDumpFeedback("Added to your desk");
     setTimeout(() => setDumpFeedback(""), 1800);
-  };
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      ".dump-plus-icon",
+      { rotation: 90, scale: 1.25 },
+      { rotation: 0, scale: 1, duration: 0.35, ease: "back.out(2)" }
+    );
+    requestAnimationFrame(() => {
+      const cards = pageRef.current?.querySelectorAll(".demo-anchor-card");
+      const last = cards?.[cards.length - 1];
+      if (last) {
+        gsap.fromTo(
+          last,
+          { y: 8, scale: 0.96, opacity: 0 },
+          { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: "power2.out", clearProps: "transform,opacity" }
+        );
+      }
+    });
+  });
 
   const handleWaterTap = contextSafe((e: React.MouseEvent<HTMLButtonElement>) => {
     setWaterGlasses((g) => (g >= 8 ? 1 : g + 1));
@@ -214,126 +380,72 @@ export function LandingPage() {
     }
   });
 
-  async function handleWaitlistSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setErrorMsg("");
-    setSubmitting(true);
-    const referredBy =
-      typeof window !== "undefined"
-        ? new URLSearchParams(window.location.search).get("ref") || ""
-        : "";
-    try {
-      const res = await fetch("/api/waitlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, segment, wtpTier, referredBy }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setErrorMsg(data.error || "Something went wrong. Please try again.");
-      } else {
-        setResult({
-          referralCode: data.referralCode,
-          message: data.message,
-          alreadyRegistered: Boolean(data.alreadyRegistered),
-        });
-      }
-    } catch {
-      setErrorMsg("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const handlePomoToggle = contextSafe(() => {
+    setPomoRunning((r) => !r);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      ".pomo-readout",
+      { scale: 1.08 },
+      { scale: 1, duration: 0.28, ease: "back.out(2)" }
+    );
+  });
 
-  function copyReferralLink() {
-    if (!result || typeof window === "undefined") return;
-    const url = `${window.location.origin}/?ref=${result.referralCode}`;
-    navigator.clipboard.writeText(url);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
+  const handlePomoReset = contextSafe(() => {
+    setPomoRunning(false);
+    setPomoSeconds(25 * 60);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      ".pomo-reset-icon",
+      { rotation: -180 },
+      { rotation: 0, duration: 0.4, ease: "back.out(1.7)" }
+    );
+  });
+
+  const animateMoneyChange = contextSafe((nextAmount: number) => {
+    setSafeToSpend(nextAmount);
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    gsap.fromTo(
+      ".money-left-pill",
+      { scale: 0.92 },
+      { scale: 1, duration: 0.3, ease: "back.out(2.2)" }
+    );
+    gsap.to(".money-progress-fill", {
+      scaleX: Math.min(1, Math.max(0, nextAmount / moneyPreset.budget)),
+      duration: 0.35,
+      ease: "power2.out",
+    });
+  });
 
   return (
     <div ref={pageRef} className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Floating Liquid Glass Nav Pill */}
-      <header className="sticky top-0 z-30 px-4 pt-3 pb-1 sm:px-6">
-        <div className="mx-auto max-w-5xl">
-          <LiquidGlass
-            variant="pill"
-            className="nav-pill-contrast flex min-h-[64px] items-center px-6 py-4"
-          >
-            <div className="flex w-full items-center justify-between gap-4">
-              <Link
-                href="/"
-                className="flex items-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
-              >
-                <UntangleLogo size="sm" wordmark="Untangle" animateOnMount />
-              </Link>
-
-              <nav className="hidden items-center gap-7 text-sm font-medium text-[var(--text-secondary)] md:flex">
-                <a href="#contrast" className="transition-colors hover:text-[var(--text-primary)]">
-                  Why Untangle
-                </a>
-                <a href="#packs" className="transition-colors hover:text-[var(--text-primary)]">
-                  Life Packs
-                </a>
-                <a href="#pricing" className="transition-colors hover:text-[var(--text-primary)]">
-                  Pricing
-                </a>
-                <a href="#faq" className="transition-colors hover:text-[var(--text-primary)]">
-                  FAQ
-                </a>
-              </nav>
-
-              <div className="flex items-center gap-2.5">
-                <Link
-                  href="/login"
-                  className="hidden rounded-full px-3.5 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)] sm:inline-block"
-                >
-                  Log in
-                </Link>
-                <Link
-                  href="/app"
-                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-5 py-2 text-sm font-medium text-[var(--nav-cta-text)] hover:opacity-90"
-                >
-                  Open Desk
-                </Link>
-              </div>
-            </div>
-          </LiquidGlass>
-        </div>
-      </header>
+      <LandingNavbar isHome />
 
       <main>
         {/* EDITORIAL HERO (ABOVE THE FOLD) */}
-        <section className="relative mx-auto flex min-h-[calc(100dvh-76px)] max-w-6xl flex-col justify-center px-4 py-10 sm:px-6 sm:py-14">
-          {/* Soft ambient wash behind the hero */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 -top-24 -z-10 h-[640px] bg-[radial-gradient(60%_50%_at_50%_0%,color-mix(in_oklab,var(--accent-terracotta)_10%,transparent),transparent_70%)]"
-          />
-          <div className="mx-auto max-w-3xl text-center">
-            <h1 className="hero-stagger font-display font-medium text-4xl leading-[1.08] tracking-[-0.02em] text-balance text-[var(--text-primary)] sm:text-5xl lg:text-[3.5rem]">
-              A calm daily desk that{" "}
-              <span className="text-[var(--accent-terracotta)]">
-                adapts to your energy.
+        <section className="relative mx-auto flex min-h-[calc(100dvh-76px)] max-w-6xl flex-col justify-center px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16">
+          <div className="mx-auto max-w-4xl text-center">
+            <h1 className="hero-stagger -mt-4 font-display font-medium text-5xl leading-[1.06] tracking-[-0.025em] text-balance text-[var(--text-primary)] sm:-mt-6 sm:text-6xl lg:text-[4.25rem]">
+              Too much{" "}
+              <span className="text-[var(--accent-terracotta)]/80">
+                on your mind?
               </span>
             </h1>
 
-            <div className="hero-stagger mt-6 flex flex-wrap items-center justify-center gap-3">
+            <p className="hero-stagger mx-auto mt-4 max-w-xl text-base text-[var(--text-secondary)] text-pretty sm:text-lg">
+              Untangle your thoughts in a minute and track your life in one place.
+            </p>
+
+            <div className="hero-stagger mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
               <Link
-                href="/app"
+                href="/app?guest=1"
+                target="_blank"
+                rel="noopener noreferrer"
                 className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-6 py-3 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
               >
-                <span>Try Live Workspace</span>
+                <span>Try without sign-up</span>
                 <ArrowRight className="size-4" />
               </Link>
-              <a
-                href="#waitlist"
-                className="btn-tactile inline-flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-              >
-                Reserve Founding Beta
-              </a>
             </div>
 
           </div>
@@ -342,214 +454,319 @@ export function LandingPage() {
           <HeroYarnStage />
         </section>
 
-        {/* INTERACTIVE MINIATURE UNTANGLE DESK */}
+        {/* INTERACTIVE MINIATURE UNTANGLE DESK (Matches Current Bento UI) */}
         <section className="mx-auto max-w-5xl px-4 pb-20 sm:px-6 sm:pb-28">
           <div className="hero-stagger">
-            <div className="rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-xs sm:p-7">
-              {/* Top Bar of Desk */}
-              <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border-hairline)] pb-5">
-                <div className="flex items-center gap-4">
-                  <DeskAtmosphereIllustration className="hidden h-12 w-20 shrink-0 sm:block" />
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h2 className="font-display font-medium text-xl tracking-tight sm:text-2xl">
-                        Today&apos;s Desk
-                      </h2>
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium tabular-nums transition-colors ${
-                          goalReached
-                            ? "bg-[var(--accent-sage)]/18 text-[var(--accent-sage)]"
-                            : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                        }`}
-                      >
-                        {doneCount} / {targetCount} {energy === "low" ? "anchor goal" : "anchors"}
-                      </span>
-                      <RitualSparkBadge done={goalReached} className="size-6" />
-                    </div>
-                    <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                      {ENERGY_META[energy].subtitle}
-                    </p>
-                  </div>
+            <LiquidGlass variant="panel" className="flex gap-4 p-4 sm:p-5">
+              {/* Sleek Dark Left Rail */}
+              <div className="hidden w-12 shrink-0 flex-col items-center justify-between rounded-2xl bg-[#111214] py-4 md:flex">
+                <div className="flex flex-col items-center gap-3">
+                  <span className="size-6 rounded-lg bg-[var(--accent-lime)]" />
+                  <span className="mt-1 size-5 rounded-full bg-white/15" />
+                  <span className="size-5 rounded-full bg-white/10" />
+                  <span className="size-5 rounded-full bg-white/10" />
+                  <span className="size-5 rounded-full bg-white/10" />
                 </div>
-
-                {/* Energy Mode Switcher (Liquid Glass Control Pill) */}
-                <LiquidGlass
-                  variant="pill"
-                  className="inline-flex p-1"
-                  role="group"
-                  aria-label="Try Energy Mode"
-                >
-                  {(
-                    [
-                      { id: "low", label: "Low", icon: BatteryLow },
-                      { id: "mid", label: "Mid", icon: BatteryMedium },
-                      { id: "high", label: "High", icon: BatteryFull },
-                    ] as const
-                  ).map((item) => {
-                    const Icon = item.icon;
-                    const active = energy === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleEnergySwitch(item.id)}
-                        className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                          active
-                            ? "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-primary)]"
-                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        <Icon className="size-3.5" />
-                        {item.label}
-                      </button>
-                    );
-                  })}
-                </LiquidGlass>
+                <span className="size-6 rounded-full bg-[var(--accent-terracotta)]/90" />
               </div>
 
-              {/* Clickable Anchors + Quick Dump + 7-Day Stones */}
-              <div className="mt-5 grid gap-6 lg:grid-cols-12">
-                <div className="min-w-0 space-y-3 lg:col-span-8">
-                  <div className="flex items-center justify-between text-[11px] text-[var(--text-secondary)]">
-                    <span>Tap any anchor to check it off</span>
-                    {goalReached && (
-                      <span className="inline-flex items-center gap-1 font-medium text-[var(--accent-sage)]">
-                        <Sparkles className="size-3" />
-                        Enough for today
-                      </span>
-                    )}
-                  </div>
+              {/* Bento Workspace Grid */}
+              <div className="min-w-0 flex-1 space-y-4">
+                {/* Top Row: Today's Desk Hero (8 cols) + Dark Concentric Ring (4 cols) */}
+                <div className="grid gap-4 lg:grid-cols-12">
+                  <div className="desk-card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
+                    <div>
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <h2 className="font-display text-xl font-medium tracking-tight sm:text-2xl">
+                            Today&apos;s Desk
+                          </h2>
+                          <p className="mt-0.5 min-h-[2rem] text-xs leading-4 text-[var(--text-secondary)]">
+                            {ENERGY_META[energy].subtitle}
+                          </p>
+                        </div>
+                        <DeskAtmosphereIllustration className="desk-illustration-float hidden h-12 w-16 shrink-0 will-change-transform sm:block" />
+                      </div>
 
-                  <div className="grid gap-2.5 sm:grid-cols-3">
-                    {activeAnchors.map((anchor, idx) => (
-                      <button
-                        key={anchor.id}
-                        type="button"
-                        onClick={(e) => toggleDemoAnchor(anchor.id, e)}
-                        className={`demo-anchor-card btn-tactile card-interactive flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors ${
-                          anchor.done
-                            ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/10"
-                            : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-terracotta)]/60"
-                        }`}
-                      >
-                        <div className="flex w-full items-center justify-between">
-                          <span className="text-[10px] font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
-                            0{idx + 1} · {anchor.track}
-                          </span>
-                          <span
-                            className={`demo-check-badge flex size-4 items-center justify-center rounded-full border ${
+                      {/* Interactive Top 3 Anchors */}
+                      <div className="mt-4 grid min-h-[112px] gap-2.5 sm:grid-cols-3">
+                        {activeAnchors.map((anchor, idx) => (
+                          <button
+                            key={anchor.id}
+                            type="button"
+                            onClick={(e) => toggleDemoAnchor(anchor.id, e)}
+                            className={`demo-anchor-card btn-tactile card-interactive flex min-h-[112px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors ${
                               anchor.done
-                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
-                                : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                                ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/10"
+                                : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-terracotta)]/60"
                             }`}
                           >
-                            {anchor.done && <Check className="size-2.5" />}
-                          </span>
-                        </div>
-                        <p
-                          className={`mt-3 text-sm font-medium leading-snug ${
-                            anchor.done ? "line-through text-[var(--text-secondary)]" : ""
-                          }`}
-                        >
-                          {anchor.title}
-                        </p>
+                            <div className="flex w-full items-center justify-between gap-2">
+                              <span className="truncate text-[10px] font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
+                                0{idx + 1} · {anchor.track}
+                              </span>
+                              <span
+                                className={`demo-check-badge flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                                  anchor.done
+                                    ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
+                                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
+                                }`}
+                              >
+                                {anchor.done && <Check className="size-2.5" />}
+                              </span>
+                            </div>
+                            <p
+                              className={`mt-2.5 line-clamp-2 text-xs font-medium leading-snug sm:text-sm ${
+                                anchor.done ? "line-through text-[var(--text-secondary)]" : ""
+                              }`}
+                            >
+                              {anchor.title}
+                            </p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Interactive Quick Brain Dump */}
+                    <form onSubmit={handleQuickDump} className="mt-4 flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={quickDumpInput}
+                        onChange={(e) => setQuickDumpInput(e.target.value)}
+                        placeholder="Try typing a quick thought (e.g. Email Prof. Chen)..."
+                        className="h-9 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        className="btn-tactile inline-flex h-9 items-center gap-1 rounded-full bg-[var(--text-primary)] px-3.5 text-xs font-medium text-[var(--bg-canvas)] hover:opacity-90"
+                      >
+                        <Plus className="dump-plus-icon size-3.5" />
+                        <span>{dumpFeedback || "Dump"}</span>
                       </button>
-                    ))}
+                    </form>
                   </div>
 
-                  {/* Interactive Quick Brain Dump */}
-                  <form onSubmit={handleQuickDump} className="flex items-center gap-2 pt-1">
-                    <input
-                      type="text"
-                      value={quickDumpInput}
-                      onChange={(e) => setQuickDumpInput(e.target.value)}
-                      placeholder="Try typing a quick thought (e.g. Email Prof. Chen)..."
-                      className="h-9 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/70 focus:border-[var(--text-primary)] focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="btn-tactile inline-flex h-9 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                    >
-                      <Plus className="size-3.5" />
-                      <span>{dumpFeedback || "Dump"}</span>
-                    </button>
-                  </form>
+                  {/* Dark Concentric Year / Month / Day Ring Card */}
+                  <div className="concentric-rings-card rail-panel flex flex-col justify-between p-5 lg:col-span-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-[var(--rail-muted)]">Year 2026</span>
+                      <span className="text-[11px] font-medium text-[var(--rail-muted)]">
+                        Year · Month · Day
+                      </span>
+                    </div>
+                    <div className="relative my-3 flex items-center justify-center">
+                      <svg className="size-36 -rotate-90" viewBox="0 0 140 140" aria-hidden="true">
+                        <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+                        <circle
+                          className="concentric-ring-arc"
+                          cx="70"
+                          cy="70"
+                          r="60"
+                          fill="none"
+                          stroke="var(--accent-lime)"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeDasharray="377"
+                          strokeDashoffset="20"
+                        />
+                        <circle cx="70" cy="70" r="49" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+                        <circle
+                          className="concentric-ring-arc"
+                          cx="70"
+                          cy="70"
+                          r="49"
+                          fill="none"
+                          stroke="#4ECDC4"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeDasharray="308"
+                          strokeDashoffset="188"
+                        />
+                        <circle cx="70" cy="70" r="38" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
+                        <circle
+                          className="concentric-ring-arc"
+                          cx="70"
+                          cy="70"
+                          r="38"
+                          fill="none"
+                          stroke="#F27B58"
+                          strokeWidth="7"
+                          strokeLinecap="round"
+                          strokeDasharray="239"
+                          strokeDashoffset="100"
+                        />
+                      </svg>
+                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                        <span className="text-base font-semibold tracking-tight tabular-nums text-[var(--rail-ink)]">
+                          346/365
+                        </span>
+                        <span className="text-[10px] text-[var(--rail-muted)]">95% · days</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-center gap-3 text-[11px] text-[var(--rail-muted)] tabular-nums">
+                      <span className="inline-flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-[var(--accent-lime)]" />
+                        Year 95%
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-[#4ECDC4]" />
+                        Month 39%
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <span className="size-1.5 rounded-full bg-[#F27B58]" />
+                        Day 58%
+                      </span>
+                    </div>
+                  </div>
                 </div>
 
-                {/* Live River Stones */}
-                <div className="min-w-0 flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4 lg:col-span-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold">7-Day Stones</span>
-                    <span className="text-xs font-medium text-[var(--accent-sage)] tabular-nums">
-                      {doneCount > 0 ? "5 of 7 days" : "4 of 7 days"}
-                    </span>
+                {/* Bottom Row: Soft Lime Energy Slider Card + Lilac Active Days Card */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  {/* Soft Lime Energy Card with Monocolor Human Figure & 0-100% Scrubber */}
+                  <div className="card-lime flex flex-col justify-between rounded-3xl p-5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div>
+                        <h3 className="text-sm font-semibold">Your energy level</h3>
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                          Slide from 0–100% — watch your anchors adapt live.
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-col items-center gap-0.5 text-[var(--text-primary)]">
+                        <EnergyFigureIllustration level={energy} className="size-9" />
+                        <span className="text-[11px] font-semibold tabular-nums opacity-80">
+                          {demoEnergyPct}%
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 px-2.5">
+                      <div className="relative flex h-8 touch-none items-center">
+                        <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--text-primary)]/12">
+                          <div
+                            className={`h-full w-full origin-left rounded-full bg-[var(--energy-pill-bg)] ${
+                              isDemoDragging ? "" : "transition-transform duration-200 ease-[var(--ease-out)]"
+                            }`}
+                            style={{ transform: `scaleX(${Math.max(0.03, demoEnergyPct / 100)})` }}
+                          />
+                        </div>
+                        <div
+                          aria-hidden="true"
+                          className={`pointer-events-none absolute top-1/2 -ml-2.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--energy-pill-bg)] text-[var(--energy-pill-text)] ring-2 ring-[var(--bg-surface)] ${
+                            isDemoDragging
+                              ? "scale-110"
+                              : "transition-[left,transform] duration-200 ease-[var(--ease-out)]"
+                          }`}
+                          style={{ left: `${demoEnergyPct}%` }}
+                        >
+                          <span className="size-1.5 rounded-full bg-current" />
+                        </div>
+                        <input
+                          type="range"
+                          min={0}
+                          max={100}
+                          step={1}
+                          value={demoEnergyPct}
+                          onPointerDown={() => setIsDemoDragging(true)}
+                          onPointerUp={() => setIsDemoDragging(false)}
+                          onPointerCancel={() => setIsDemoDragging(false)}
+                          onBlur={() => setIsDemoDragging(false)}
+                          onChange={(e) => {
+                            const val = Number(e.target.value);
+                            setDemoEnergyPct(val);
+                            const nextZone: DemoEnergy =
+                              val <= 33 ? "low" : val <= 66 ? "mid" : "high";
+                            if (nextZone !== energy) handleEnergySwitch(nextZone);
+                          }}
+                          aria-label="Try interactive energy slider"
+                          className="absolute -inset-x-2.5 inset-y-0 h-full w-[calc(100%+1.25rem)] cursor-pointer opacity-0"
+                        />
+                      </div>
+                    </div>
                   </div>
-                  <RiverStonesGraphic
-                    days={[true, true, false, true, true, false, doneCount > 0]}
-                    labels={["M", "T", "W", "T", "F", "S", "S"]}
-                  />
-                  <p className="text-[11px] text-[var(--text-secondary)]">
-                    Grace days protected · Missing a day never resets your stack.
-                  </p>
+
+                  {/* Lilac Active Days Card */}
+                  <div className="card-lilac flex flex-col justify-between rounded-3xl p-5">
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <h3 className="text-sm font-semibold">Active days this week</h3>
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                          Grace days protected · Missing a day never resets your stack.
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-semibold tabular-nums">
+                        {doneCount > 0 ? "5/7" : "4/7"} days
+                      </span>
+                    </div>
+                    <RiverStonesGraphic
+                      days={[true, true, false, true, true, false, doneCount > 0]}
+                      labels={["M", "T", "W", "T", "F", "S", "S"]}
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
+            </LiquidGlass>
           </div>
         </section>
 
         {/* EDITORIAL CONTRAST + ILLUSTRATIONS */}
-        <section id="contrast" className="border-y border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
+        <section id="contrast" className="scroll-reveal-group border-y border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
             <div className="grid gap-10 md:grid-cols-2 md:gap-14">
-              <div className="space-y-4">
+              <div className="scroll-reveal-item space-y-4">
                 <h2 className="font-display font-medium text-3xl leading-tight tracking-tight">
-                  Traditional apps punish you for having an irregular week.
+                  A workspace that{" "}
+                  <span className="text-[var(--text-primary)]/40">adapts to your energy.</span>
                 </h2>
-                <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]">
-                  <li className="flex items-baseline gap-3 border-b border-[var(--border-hairline)] pb-3">
-                    <span className="font-mono text-xs text-[var(--accent-terracotta)]">24 overdue</span>
-                    <span>Red badges pile up after one busy exam week or sick day.</span>
+                <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]/85">
+                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
+                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
+                      1–3 tasks
+                    </span>
+                    <span>Focus on your top tasks. On low-energy days, finish one task and stop.</span>
                   </li>
-                  <li className="flex items-baseline gap-3 border-b border-[var(--border-hairline)] pb-3">
-                    <span className="font-mono text-xs text-[var(--accent-terracotta)]">0d streak</span>
-                    <span>Missing Sunday resets weeks of quiet consistency back to zero.</span>
+                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
+                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
+                      Active days
+                    </span>
+                    <span>Track active days instead of strict streaks. Rest days do not erase your progress.</span>
                   </li>
-                  <li className="flex items-baseline gap-3">
-                    <span className="font-mono text-xs text-[var(--accent-terracotta)]">3 hrs setup</span>
-                    <span>Blank-canvas templates turn planning into another chore.</span>
+                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4">
+                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
+                      1 min setup
+                    </span>
+                    <span>Open your desk and start immediately. No empty templates to build first.</span>
                   </li>
                 </ul>
               </div>
 
-              <div className="flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 sm:p-8">
+              <div className="focus-tracks-card scroll-reveal-item flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 sm:p-8">
                 <div className="flex items-start justify-between gap-4">
                   <h3 className="font-display tracking-tight font-medium text-2xl leading-snug">
-                    Pick 2–3 life tracks. Park the rest without guilt.
+                    Keep 2 to 3 focus areas.{" "}
+                    <span className="text-[var(--text-primary)]/40">Pause the rest.</span>
                   </h3>
-                  <CalmThreadSpoolIllustration className="h-14 w-16 shrink-0" />
+                  <FocusTracksIllustration className="h-16 w-28 shrink-0 sm:h-[72px] sm:w-32" />
                 </div>
 
                 <ol className="mt-6 space-y-4 text-sm">
-                  <li className="flex gap-3">
+                  <li className="focus-step-item flex gap-3">
                     <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">01</span>
                     <div>
-                      <span className="font-medium">Dump the noise</span> — offload thoughts in{" "}
+                      <span className="font-medium">Save thoughts in Dump</span> — Press{" "}
                       <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px]">⌘D</kbd>{" "}
-                      before sorting.
+                      to record notes fast. Sort them later.
                     </div>
                   </li>
-                  <li className="flex gap-3">
-                    <span className="tabular-nums font-semibold text-[var(--accent-sage)]">02</span>
+                  <li className="focus-step-item flex gap-3">
+                    <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">02</span>
                     <div>
-                      <span className="font-medium">Protect 3 Anchors</span> — only three things need
-                      to move today.
+                      <span className="font-medium">Set 3 top tasks</span> — Choose only three items to finish today.
                     </div>
                   </li>
-                  <li className="flex gap-3">
-                    <span className="tabular-nums font-semibold text-[var(--accent-slate)]">03</span>
+                  <li className="focus-step-item flex gap-3">
+                    <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">03</span>
                     <div>
-                      <span className="font-medium">Sync Google or Work Calendar</span> — pull real
-                      commitments into one calm month.
+                      <span className="font-medium">Connect your calendar</span> — View Google or work events in one monthly view.
                     </div>
                   </li>
                 </ol>
@@ -559,18 +776,21 @@ export function LandingPage() {
         </section>
 
         {/* ASYMMETRIC BENTO LIFE PACKS WITH LIVE MICROINTERACTIONS */}
-        <section id="packs" className="mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+        <section id="packs" className="scroll-reveal-group mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="scroll-reveal-item flex flex-wrap items-end justify-between gap-4">
             <div>
               <h2 className="font-display font-medium text-3xl tracking-tight sm:text-4xl">
-                Modular Life Packs
+                Life Packs{" "}
+                <span className="text-[var(--text-primary)]/40">when you need them.</span>
               </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                Interactive tools that only appear when you need them. Try them right here.
+              <p className="mt-2 text-sm text-[var(--text-secondary)]/80">
+                Tools that appear only when you need them. Test them below.
               </p>
             </div>
             <Link
               href="/app"
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-xs font-medium text-[var(--text-primary)] underline underline-offset-4 hover:opacity-80"
             >
               Open Packs in workspace →
@@ -579,17 +799,17 @@ export function LandingPage() {
 
           <div className="mt-8 grid gap-4 md:grid-cols-12">
             {/* Pack 1: Live Pomodoro Timer */}
-            <div className="card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
+            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-base font-semibold">Study &amp; Deep Work</h3>
                   <div className="flex items-center gap-1.5">
-                    <span className="rounded-full bg-[var(--accent-slate)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-slate)] tabular-nums">
+                    <span className="pomo-readout rounded-full bg-[var(--accent-slate)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-slate)] tabular-nums">
                       {pomoMins}:{pomoSecs}
                     </span>
                     <button
                       type="button"
-                      onClick={() => setPomoRunning((r) => !r)}
+                      onClick={handlePomoToggle}
                       aria-label={pomoRunning ? "Pause focus timer" : "Start focus timer"}
                       className="btn-tactile flex size-7 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
                     >
@@ -597,14 +817,11 @@ export function LandingPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setPomoRunning(false);
-                        setPomoSeconds(25 * 60);
-                      }}
+                      onClick={handlePomoReset}
                       aria-label="Reset focus timer"
                       className="btn-tactile flex size-7 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                     >
-                      <RotateCcw className="size-3" />
+                      <RotateCcw className="pomo-reset-icon size-3" />
                     </button>
                   </div>
                 </div>
@@ -619,12 +836,12 @@ export function LandingPage() {
             </div>
 
             {/* Pack 2: Live Money Safe-to-Spend */}
-            <div className="card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
+            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
               <div>
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-semibold">Money Reality Check</h3>
-                  <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-3 py-1 text-xs font-semibold text-[var(--accent-terracotta)] tabular-nums">
-                    ${safeToSpend} left
+                  <span className="money-left-pill rounded-full bg-[var(--accent-terracotta)]/15 px-3 py-1 text-xs font-semibold text-[var(--accent-terracotta)] tabular-nums">
+                    {formatMoney(safeToSpend, demoCurrency, { wholeNumbers: true })} left
                   </span>
                 </div>
                 <p className="mt-2 text-sm text-[var(--text-secondary)]">
@@ -634,21 +851,23 @@ export function LandingPage() {
               <div className="mt-5 space-y-2.5">
                 <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
                   <div
-                    className="h-full rounded-full bg-[var(--accent-terracotta)] transition-all duration-300"
-                    style={{ width: `${Math.min(100, Math.round((safeToSpend / 220) * 100))}%` }}
+                    className="money-progress-fill h-full w-full origin-left rounded-full bg-[var(--accent-terracotta)] will-change-transform"
+                    style={{
+                      transform: `scaleX(${Math.min(1, Math.max(0, safeToSpend / moneyPreset.budget))})`,
+                    }}
                   />
                 </div>
                 <div className="flex items-center justify-between text-[11px]">
                   <button
                     type="button"
-                    onClick={() => setSafeToSpend((s) => Math.max(0, s - 6))}
+                    onClick={() => animateMoneyChange(Math.max(0, safeToSpend - moneyPreset.coffee))}
                     className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium hover:bg-[var(--bg-subtle)]"
                   >
-                    − $6 Coffee
+                    − {formatMoney(moneyPreset.coffee, demoCurrency, { wholeNumbers: true })} Coffee
                   </button>
                   <button
                     type="button"
-                    onClick={() => setSafeToSpend(142)}
+                    onClick={() => animateMoneyChange(moneyPreset.initial)}
                     className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   >
                     Reset
@@ -658,7 +877,7 @@ export function LandingPage() {
             </div>
 
             {/* Pack 3: Health & Live Growing Garden */}
-            <div className="card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
+            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-base font-semibold">Health &amp; Rituals</h3>
@@ -688,7 +907,7 @@ export function LandingPage() {
             </div>
 
             {/* Pack 4: Custom Packs & Weekly Reset Illustrations */}
-            <div className="card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
+            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h3 className="text-base font-semibold">Self-Care, Weekly Reset &amp; Custom Packs</h3>
@@ -697,7 +916,7 @@ export function LandingPage() {
                     or build your own custom Life Packs for internships and side projects.
                   </p>
                 </div>
-                <PacksTrayIllustration className="hidden h-14 w-24 shrink-0 sm:block" />
+                <PacksTrayIllustration className="hidden h-16 w-24 shrink-0 sm:block" />
               </div>
 
               <div className="mt-5 flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3">
@@ -709,6 +928,8 @@ export function LandingPage() {
                 </div>
                 <Link
                   href="/app"
+                  target="_blank"
+                  rel="noopener noreferrer"
                   className="text-xs font-medium text-[var(--text-primary)] hover:underline"
                 >
                   Try it →
@@ -718,161 +939,73 @@ export function LandingPage() {
           </div>
         </section>
 
-        {/* PRICING & WAITLIST */}
-        <section id="pricing" className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
+        {/* PRICING & PILOT */}
+        <section id="pricing" className="scroll-reveal-group border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-20 sm:py-24">
           <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-              {/* Left: Clean 2-Tier Pricing */}
-              <div className="space-y-6 lg:col-span-6">
-                <div>
-                  <h2 className="font-display font-medium text-3xl tracking-tight sm:text-4xl">
-                    Free local desk.{" "}
-                    <span className="text-[var(--text-secondary)]">Pro when you sync.</span>
-                  </h2>
-                  <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                    Use the full local-first workspace today at $0. Founding Beta members lock 50%
-                    off Cloud Sync &amp; Mobile Companion for life.
-                  </p>
-                </div>
+            <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-10">
+              {/* Left: Pilot Message + What I'm Building Next (outside card) */}
+              <div className="scroll-reveal-item lg:col-span-6">
+                <h2 className="font-display font-medium text-3xl leading-[1.12] tracking-tight sm:text-4xl">
+                  Free during the pilot.
+                  <br />
+                  <span className="text-[var(--text-primary)]/40">
+                    Help me to shape what comes next.
+                  </span>
+                </h2>
+                <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
+                  Use Untangle free while I&apos;m building (I promise it won&apos;t be expensive
+                  later). Let&apos;s co-create a better place to track and win in life.
+                </p>
 
-                <div className="divide-y divide-[var(--border-hairline)] rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]">
-                  <div className="p-5">
-                    <div className="flex items-baseline justify-between">
-                      <span className="text-sm font-semibold">Desk (Local-First)</span>
-                      <span className="tabular-nums text-lg font-semibold">$0 forever</span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                      Energy Modes, Top 3 Anchors, 7-Day Stones, Calendar &amp; .ics sync, and
-                      browser storage.
-                    </p>
+                <div className="mt-8 border-t border-[var(--border-hairline)] pt-6">
+                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
+                    Coming Next
                   </div>
-
-                  <div className="p-5">
-                    <div className="flex items-baseline justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold">Flow Pro</span>
-                        <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-2 py-0.5 text-[10px] font-semibold text-[var(--accent-terracotta)]">
-                          $4/mo Student
-                        </span>
-                      </div>
-                      <span className="tabular-nums text-lg font-semibold">$7 / mo</span>
-                    </div>
-                    <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                      Encrypted Supabase Cloud Sync across laptop &amp; mobile PWA, unlimited Tracks,
-                      custom Life Packs, and Weekly Reset history.
-                    </p>
-                  </div>
+                  <ul className="mt-3 space-y-2.5 text-sm leading-snug text-[var(--text-secondary)]">
+                    {[
+                      "Add a friend to view your progress, share updates, and reach your goals together.",
+                      "Use new Life Packs for study, work, and daily habits.",
+                      "View your top tasks on your home screen with widgets.",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--accent-ochre)]" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
 
-              {/* Right: Founding Beta Waitlist Card */}
-              <div id="waitlist" className="lg:col-span-6">
-                <LiquidGlass variant="panel" className="p-6 sm:p-7">
-                  <div className="flex items-start justify-between gap-3">
-                    <div>
-                      <h3 className="font-display font-medium text-2xl tracking-tight">
-                        Reserve Founding Beta access
-                      </h3>
-                      <p className="mt-1.5 text-xs text-[var(--text-secondary)]">
-                        Lock in 50% off Flow Pro for life (first 500 members). No credit card needed.
-                      </p>
-                    </div>
+              {/* Right: Live in Pilot Card */}
+              <div className="scroll-reveal-item lg:col-span-6">
+                <LiquidGlass variant="panel" className="p-6 sm:p-8">
+                  <div className="flex items-start justify-between gap-4">
+                    <h3 className="font-display text-xl font-medium leading-snug tracking-tight sm:text-2xl">
+                      Ready to use in your browser right now.
+                    </h3>
                     <QuietSpaceIllustration className="h-10 w-14 shrink-0" />
                   </div>
 
-                  {result ? (
-                    <div className="mt-5 rounded-2xl border border-[var(--accent-sage)]/40 bg-[var(--bg-canvas)] p-4">
-                      <div className="flex items-center gap-2 text-sm font-semibold">
-                        <CheckCircle2 className="size-4 text-[var(--accent-sage)]" />
-                        {result.message}
-                      </div>
-                      <p className="mt-2 text-xs text-[var(--text-secondary)]">
-                        Share your invite link with a classmate to move up the queue:
-                      </p>
-                      <div className="mt-3 flex items-center gap-2">
-                        <code className="flex-1 truncate rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs">
-                          {typeof window !== "undefined"
-                            ? `${window.location.origin}/?ref=${result.referralCode}`
-                            : `/?ref=${result.referralCode}`}
-                        </code>
-                        <button
-                          type="button"
-                          onClick={copyReferralLink}
-                          className="btn-tactile inline-flex items-center gap-1.5 rounded-xl bg-[var(--text-primary)] px-3 py-2 text-xs font-medium text-[var(--bg-canvas)]"
-                        >
-                          <Copy className="size-3.5" />
-                          {copied ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    <form onSubmit={handleWaitlistSubmit} className="mt-5 space-y-3.5">
-                      <div>
-                        <label htmlFor="waitlist-email" className="block text-xs font-medium text-[var(--text-secondary)]">
-                          Email (.edu or personal)
-                        </label>
-                        <input
-                          id="waitlist-email"
-                          type="email"
-                          required
-                          value={email}
-                          onChange={(e) => setEmail(e.target.value)}
-                          placeholder="alex@university.edu"
-                          className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--text-primary)]"
-                        />
-                      </div>
+                  <ul className="mt-6 space-y-3 text-sm leading-snug text-[var(--text-primary)]">
+                    {[
+                      "Track your top tasks, energy level, quick notes, and calendar in one place.",
+                      "Log in to sync your tasks across your devices.",
+                      "Activate starter Life Packs only when you need extra tools.",
+                    ].map((item) => (
+                      <li key={item} className="flex items-start gap-2.5">
+                        <Check className="mt-0.5 size-4 shrink-0 text-[var(--accent-sage)]" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
 
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
-                          <label htmlFor="waitlist-segment" className="block text-xs font-medium text-[var(--text-secondary)]">
-                            What are you untangling?
-                          </label>
-                          <select
-                            id="waitlist-segment"
-                            value={segment}
-                            onChange={(e) => setSegment(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs outline-none focus:border-[var(--text-primary)]"
-                          >
-                            <option value="college-early-career">Classes &amp; Internships</option>
-                            <option value="career-pivot">Career &amp; Side Projects</option>
-                            <option value="adhd-overwhelm">Daily Overwhelm &amp; Focus</option>
-                            <option value="student-teen">High School / Under 18</option>
-                          </select>
-                        </div>
-
-                        <div>
-                          <label htmlFor="waitlist-wtp" className="block text-xs font-medium text-[var(--text-secondary)]">
-                            Fair price for Cloud Sync?
-                          </label>
-                          <select
-                            id="waitlist-wtp"
-                            value={wtpTier}
-                            onChange={(e) => setWtpTier(e.target.value)}
-                            className="mt-1 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2.5 text-xs outline-none focus:border-[var(--text-primary)]"
-                          >
-                            <option value="4-mo">$4 / mo (Student)</option>
-                            <option value="7-mo">$7 / mo (Pro)</option>
-                            <option value="39-founding">$39 once (Founding lock)</option>
-                            <option value="free">$0 (Local-first only)</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {errorMsg && (
-                        <p className="text-xs font-medium text-[var(--accent-terracotta)]">
-                          {errorMsg}
-                        </p>
-                      )}
-
-                      <button
-                        type="submit"
-                        disabled={submitting}
-                        className="btn-tactile w-full rounded-full bg-[var(--text-primary)] py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90 disabled:opacity-60"
-                      >
-                        {submitting ? "Reserving..." : "Reserve Founding Spot"}
-                      </button>
-                    </form>
-                  )}
+                  <Link
+                    href="/login"
+                    className="btn-tactile mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] py-3 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
+                  >
+                    <span>Start untangling</span>
+                    <ArrowRight className="size-4" />
+                  </Link>
                 </LiquidGlass>
               </div>
             </div>
@@ -880,31 +1013,39 @@ export function LandingPage() {
         </section>
 
         {/* QUIET ACCORDION FAQ */}
-        <section id="faq" className="mx-auto max-w-3xl px-4 py-16 sm:px-6">
-          <h2 className="font-display font-medium text-3xl tracking-tight">Common questions</h2>
-          <div className="mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
+        <section id="faq" className="scroll-reveal-group mx-auto max-w-5xl px-4 py-16 sm:px-6">
+          <h2 className="scroll-reveal-item font-display font-medium text-3xl tracking-tight">
+            Common <span className="text-[var(--text-primary)]/40">questions</span>
+          </h2>
+          <div className="scroll-reveal-item mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
             {FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
+              const isOpen = openFaqs.includes(idx);
               return (
                 <div key={item.q}>
                   <button
                     type="button"
-                    onClick={() => setOpenFaq(isOpen ? null : idx)}
+                    onClick={() => toggleFaq(idx)}
                     className="flex w-full items-center justify-between gap-4 py-4 text-left text-sm font-medium"
                     aria-expanded={isOpen}
                   >
                     <span>{item.q}</span>
                     <ChevronDown
-                      className={`size-4 shrink-0 text-[var(--text-secondary)] transition-transform ${
+                      className={`size-4 shrink-0 text-[var(--text-secondary)] transition-transform duration-200 ease-out ${
                         isOpen ? "rotate-180" : ""
                       }`}
                     />
                   </button>
-                  {isOpen && (
-                    <p className="pb-4 text-sm leading-relaxed text-[var(--text-secondary)]">
-                      {item.a}
-                    </p>
-                  )}
+                  <div
+                    className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                      isOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    }`}
+                  >
+                    <div className="overflow-hidden">
+                      <p className="pb-4 text-sm leading-relaxed text-[var(--text-secondary)]">
+                        {item.a}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -915,19 +1056,32 @@ export function LandingPage() {
       <footer className="border-t border-[var(--border-hairline)] py-8">
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-xs text-[var(--text-secondary)] sm:flex-row sm:px-6">
           <UntangleLogo size="sm" wordmark="Untangle" />
-          <div className="flex items-center gap-6">
-            <Link href="/app" className="hover:text-[var(--text-primary)]">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
+            <Link
+              href="/app"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--text-primary)]"
+            >
               Workspace
             </Link>
-            <Link href="/login" className="hover:text-[var(--text-primary)]">
+            <Link
+              href="/login"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-[var(--text-primary)]"
+            >
               Log in
             </Link>
             <a href="#pricing" className="hover:text-[var(--text-primary)]">
               Pricing
             </a>
-            <a href="#waitlist" className="hover:text-[var(--text-primary)]">
-              Beta
-            </a>
+            <Link href="/privacy" className="hover:text-[var(--text-primary)]">
+              Privacy Policy
+            </Link>
+            <Link href="/gdpr" className="hover:text-[var(--text-primary)]">
+              GDPR
+            </Link>
           </div>
         </div>
       </footer>

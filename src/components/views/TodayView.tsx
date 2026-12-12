@@ -6,20 +6,20 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
   Check,
-  Clock,
   MoonStar,
   Plus,
   RotateCw,
-  Sparkles,
   Star,
   X,
 } from "lucide-react";
+import { TodayRightWidget } from "@/components/TodayRightWidget";
 import { useUntangle } from "@/context/UntangleContext";
 import { trackEvent } from "@/lib/analytics";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { EnergyMode, TimeBlock } from "@/types/untangle";
 import {
   DeskAtmosphereIllustration,
+  EnergyFigureIllustration,
   QuietSpaceIllustration,
   RiverStonesGraphic,
 } from "@/components/Illustrations";
@@ -76,10 +76,9 @@ export function TodayView() {
     state,
     user,
     loginWithGoogle,
-    setEnergyMode,
+    setEnergyLevel,
     toggleFeatureUnlock,
     setSelectedDayIndex,
-    toggleTimestamps,
     toggleTaskStatus,
     toggleTaskAnchor,
     deleteTask,
@@ -135,6 +134,9 @@ export function TodayView() {
   );
 
   const todayIso = new Date().toISOString().slice(0, 10);
+  const todayWeekIdx = (new Date().getDay() + 6) % 7;
+  const [isTodayHovered, setIsTodayHovered] = useState(false);
+  const [energyDraft, setEnergyDraft] = useState<number | null>(null);
   const isClosedToday = state.dailyClosure?.date === todayIso && !editingClosure;
   // "Write 1 thing for tomorrow" comes back on the next day, at the top of Today
   const carriedNote =
@@ -390,6 +392,11 @@ export function TodayView() {
     );
 
   // Active days card: beside the hero on desktop, after the schedule on phone
+  // Extra cards under the bento grid share one full row, so it never leaves a hole
+  const showMoneyCard = state.settings.activePacks.includes("money");
+  const showEveningCard = hour >= 17 || isClosedToday;
+  const extraSpan = showMoneyCard && showEveningCard ? "lg:col-span-6" : "lg:col-span-12";
+
   const renderActiveDays = (extraClass: string) => (
     <div className={`bento-card flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 ${extraClass}`}>
       <div className="flex items-start justify-between">
@@ -426,7 +433,7 @@ export function TodayView() {
               detail: `${doneCount} done`,
             };
           })}
-          color="var(--accent-sage)"
+          color="var(--text-primary)"
           height={54}
         />
       </div>
@@ -447,32 +454,19 @@ export function TodayView() {
   return (
     <div
       ref={containerRef}
-      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14"
+      className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0"
     >
       {/* HERO: greeting, top tasks, add bar (the practical job first) */}
-      <section className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8">
+      <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8 lg:row-start-1">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <h1 className="font-display font-medium text-2xl tracking-tight text-balance sm:text-3xl">
-                  {timeGreeting},{" "}
-                  {user?.name && (!state.settings.name || state.settings.name === "Alex")
-                    ? user.name
-                    : state.settings.name || user?.name || "friend"}
-                </h1>
-                <span
-                  className={`rounded-full px-3 py-1 text-xs font-medium tabular-nums transition-colors ${
-                    dailyGoalReached
-                      ? "bg-[var(--accent-sage)]/18 text-[var(--accent-sage)]"
-                      : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
-                  }`}
-                >
-                  {anchors.length === 0
-                    ? "No top tasks yet"
-                    : `${doneAnchorsCount} / ${dailyTarget} ${dailyTarget === 1 ? "top task" : "top tasks"} done`}
-                </span>
-              </div>
+              <h1 className="font-display font-medium text-2xl tracking-tight text-balance sm:text-3xl">
+                {timeGreeting},{" "}
+                {user?.name && (!state.settings.name || state.settings.name === "Alex")
+                  ? user.name
+                  : state.settings.name || user?.name || "friend"}
+              </h1>
               <p className="text-sm text-[var(--text-secondary)]">
                 {selectedDateLabel} ·{" "}
                 {energy === "low"
@@ -497,12 +491,6 @@ export function TodayView() {
               >
                 {momentumCopy}
               </span>
-              {dailyGoalReached && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-sage)]">
-                  <Sparkles className="size-3" />
-                  Goal done
-                </span>
-              )}
             </div>
             {dailyGoalReached ? (
               <svg
@@ -593,7 +581,7 @@ export function TodayView() {
                 {renderAnchorComposer()}
               </div>
             ) : (
-              anchors.map((anchor, idx) => {
+              anchors.map((anchor) => {
                 const done = anchor.status === "done";
                 const isUpNext = !done && anchor.id === nextAnchorId;
                 return (
@@ -612,18 +600,17 @@ export function TodayView() {
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
-                        Top task {idx + 1}
-                        {isUpNext && (
-                          <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-xs font-semibold normal-case tracking-normal text-[var(--accent-terracotta)]">
-                            Do next
-                          </span>
-                        )}
-                      </span>
+                      {isUpNext ? (
+                        <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-xs font-semibold text-[var(--accent-terracotta)]">
+                          Do next
+                        </span>
+                      ) : (
+                        <span />
+                      )}
                       <span
                         className={`anchor-check-badge flex size-5 items-center justify-center rounded-full border ${
                           done
-                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                             : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
                         }`}
                       >
@@ -695,7 +682,7 @@ export function TodayView() {
                 <p className="text-xs text-[var(--text-secondary)] text-pretty">
                   Now your tasks are only in this browser. Log in to keep them and see them on your phone and laptop.
                 </p>
-                <p className="text-xs text-[var(--text-secondary)]/80 text-pretty">
+                <p className="text-xs text-[var(--text-secondary)] text-pretty">
                   If your account already has tasks, those tasks show instead.
                 </p>
               </div>
@@ -733,49 +720,71 @@ export function TodayView() {
           )}
         </div>
 
-        {renderActiveDays("hidden lg:col-span-4 lg:flex")}
+        {/* Customizable dark widget hub (defaults to Days/Year Pie Chart) */}
+        <TodayRightWidget
+          doneAnchorsCount={doneAnchorsCount}
+          dailyTarget={dailyTarget}
+          anchorsCount={anchors.length}
+          dayTasksCount={dayTasks.length}
+          activeDaysCount={activeDaysCount}
+          onAddTopTask={() => setIsAddingAnchor(true)}
+          setActiveTab={setActiveTab}
+        />
+          {/* WEEKLY STRIP: fills the width under the greeting */}
+          <div className="bento-card lg:col-span-8 lg:row-start-2">
+          <div className="flex w-full items-center gap-1.5 overflow-x-auto rounded-full border border-[var(--border-hairline)]/60 bg-[var(--bg-surface)]/80 p-1.5">
+            {WEEK_DAYS.map((day, idx) => {
+              const active = selectedDay === idx;
+              const isTodayPill = idx === todayWeekIdx;
+              const showTodayHint = isTodayPill && (isTodayHovered || active);
+              const dateNum = weekDates[idx]?.getDate() ?? idx + 1;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => setSelectedDayIndex(idx)}
+                  onMouseEnter={() => isTodayPill && setIsTodayHovered(true)}
+                  onMouseLeave={() => isTodayPill && setIsTodayHovered(false)}
+                  onFocus={() => isTodayPill && setIsTodayHovered(true)}
+                  onBlur={() => isTodayPill && setIsTodayHovered(false)}
+                  aria-pressed={active}
+                  aria-label={isTodayPill ? `Today, ${day} ${dateNum}` : `${day} ${dateNum}`}
+                  className="rail-pill-btn relative grid flex-1 shrink-0 place-items-center px-3.5 py-2 text-xs font-medium whitespace-nowrap tabular-nums"
+                >
+                  {isTodayPill ? (
+                    <>
+                      <span
+                        className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 font-semibold transition-all duration-200 ease-[var(--ease-out)] ${
+                          showTodayHint ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
+                        }`}
+                      >
+                        <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
+                        <span>Today</span>
+                      </span>
+                      <span
+                        className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 transition-all duration-200 ease-[var(--ease-out)] ${
+                          showTodayHint ? "translate-y-1 opacity-0" : "translate-y-0 opacity-100"
+                        }`}
+                      >
+                        <span className="size-1.5 rounded-full bg-[var(--accent-lime)]" aria-hidden="true" />
+                        <span>{day} {dateNum}</span>
+                      </span>
+                    </>
+                  ) : (
+                    <span>{day} {dateNum}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </section>
 
-      {/* WEEKLY STRIP */}
-      {/* WEEKLY STRIP */}
-      <div className="bento-card flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-          {WEEK_DAYS.map((day, idx) => {
-            const active = selectedDay === idx;
-            const dateNum = weekDates[idx]?.getDate() ?? idx + 1;
-            return (
-              <button
-                key={day}
-                type="button"
-                onClick={() => setSelectedDayIndex(idx)}
-                className={`btn-tactile rounded-full px-3.5 py-1.5 text-xs font-medium tabular-nums ${
-                  active
-                    ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                    : "border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {day} {dateNum}
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          onClick={toggleTimestamps}
-          aria-pressed={state.settings.showTimestamps}
-          className="btn-tactile hit-44 inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-        >
-          <Clock className="size-3.5" />
-          <span>{state.settings.showTimestamps ? "Hide times" : "Show times"}</span>
-        </button>
-      </div>
-
       {/* MAIN GRID: schedule, energy, what is next */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-5 lg:grid-flow-row-dense lg:grid-cols-12">
         {/* COLUMN 1: Schedule */}
         {/* COLUMN 1: Schedule */}
-        <section className="bento-card flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+        <section id="today-schedule" className="scroll-mt-6 bento-card lg:col-span-5 lg:row-span-2 flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
           <div className="space-y-5">
             <div className="flex items-center justify-between">
               <h2 className="text-sm font-semibold">Schedule for this day</h2>
@@ -855,14 +864,12 @@ export function TodayView() {
                 <div key={block} className="space-y-1.5">
                   <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-[var(--text-secondary)]">
                     <span className="capitalize">{block}</span>
-                    {state.settings.showTimestamps && (
-                      <span className="text-xs font-normal tabular-nums text-[var(--text-secondary)]/80">
-                        {BLOCK_HOURS[block]}
-                      </span>
-                    )}
+                    <span className="text-xs font-normal tabular-nums text-[var(--text-secondary)]">
+                      {BLOCK_HOURS[block]}
+                    </span>
                   </div>
                   {blockTasks.length === 0 ? (
-                    <p className="px-1 py-1 text-xs text-[var(--text-secondary)]/70">
+                    <p className="px-1 py-1 text-xs text-[var(--text-secondary)]">
                       No tasks
                     </p>
                   ) : (
@@ -887,7 +894,7 @@ export function TodayView() {
                               <span
                                 className={`row-check flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-150 ${
                                   done
-                                    ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                    ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                                     : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
                                 }`}
                               >
@@ -903,7 +910,7 @@ export function TodayView() {
                             </button>
 
                             <div className="flex shrink-0 items-center md:gap-2">
-                              {state.settings.showTimestamps && task.timestamp && (
+                              {task.timestamp && (
                                 <span className="mr-1 text-xs text-[var(--text-secondary)] tabular-nums">
                                   {task.timestamp}
                                 </span>
@@ -1009,85 +1016,258 @@ export function TodayView() {
           </div>
         </section>
 
-        {/* COLUMN 2: Energy (+ money pack) + end of day */}
-        <section className="space-y-6">
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Your energy level</h2>
-            </div>
-            <p className="mt-1 text-xs text-[var(--text-secondary)] text-pretty">
-              Select your energy today. With low energy, only your top tasks stay bright.
-              <span className="hidden md:inline"> Shortcut: E.</span>
-            </p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {(["low", "mid", "high"] as EnergyMode[]).map((mode) => {
-                const active = energy === mode;
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => setEnergyMode(mode)}
-                    className={`btn-tactile hit-44 rounded-2xl border py-2.5 text-xs font-medium capitalize ${
-                      active
-                        ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    {mode === "low" ? "Low" : mode === "mid" ? "Normal" : "High"}
-                  </button>
-                );
-              })}
-            </div>
+        {/* COLUMN 2: Energy Check-In (compact width) + Reminders right below */}
+        <section className="flex flex-col gap-5 lg:col-span-3 lg:row-span-2">
+          {(() => {
+            const committedEnergyLevel =
+              state.settings.energyLevel ??
+              (energy === "low" ? 20 : energy === "mid" ? 55 : 90);
+            const energyLevel = energyDraft ?? committedEnergyLevel;
+            const displayZone: EnergyMode =
+              energyLevel <= 33 ? "low" : energyLevel <= 66 ? "mid" : "high";
+            const energyLabel =
+              displayZone === "low" ? "Low" : displayZone === "mid" ? "Normal" : "High";
+            const isDragging = energyDraft !== null;
+            const triggerHaptic = (ms: number) => {
+              if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+                navigator.vibrate(ms);
+              }
+            };
 
-            {energy === "low" && (lowEnergyAnchor || lowEnergyRituals.length > 0) && (
-              <div className="mt-4 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
-                <div className="text-xs font-medium text-[var(--text-secondary)]">
-                  Low energy: do only these today
+            const commitDraft = () => {
+              if (energyDraft === null) return;
+              const val = energyDraft;
+              setEnergyDraft(null);
+              if (val !== committedEnergyLevel) {
+                setEnergyLevel(val);
+              }
+            };
+
+            return (
+              <div className="bento-card card-lime rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-semibold">Your energy level</h2>
+                    <p className="mt-1 text-xs text-[var(--text-secondary)] text-pretty">
+                      Slide to set your energy from 0–100%.
+                      <span className="hidden md:inline"> Shortcut: E.</span>
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-center gap-0.5 text-[var(--text-primary)]">
+                    <EnergyFigureIllustration level={displayZone} className="size-9" />
+                    <span className="text-[11px] font-semibold tabular-nums opacity-80">
+                      {energyLevel}%
+                    </span>
+                  </div>
                 </div>
-                {lowEnergyAnchor && (
-                  <button
-                    type="button"
-                    onClick={() => toggleTaskStatus(lowEnergyAnchor.id)}
-                    className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
-                  >
-                    <span className="size-3.5 shrink-0 rounded-full border border-[var(--text-secondary)]/50" />
-                    <span className="truncate font-medium">{lowEnergyAnchor.title}</span>
-                  </button>
+
+                {/* Smooth 120fps GPU-composited 0–100% Energy Scrubber */}
+                <div className="mt-3 px-2.5">
+                  <div className="relative flex h-8 touch-none items-center">
+                    <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--text-primary)]/12">
+                      <div
+                        className={`h-full w-full origin-left rounded-full bg-[var(--energy-pill-bg)] ${
+                          isDragging ? "" : "transition-transform duration-200 ease-[var(--ease-out)]"
+                        }`}
+                        style={{
+                          transform: `scaleX(${Math.max(0.03, energyLevel / 100)})`,
+                        }}
+                      />
+                    </div>
+                    <div
+                      aria-hidden="true"
+                      className={`pointer-events-none absolute top-1/2 -ml-2.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--energy-pill-bg)] text-[var(--energy-pill-text)] ring-2 ring-[var(--bg-surface)] ${
+                        isDragging
+                          ? "scale-110"
+                          : "transition-[left,transform] duration-200 ease-[var(--ease-out)]"
+                      }`}
+                      style={{
+                        left: `${energyLevel}%`,
+                      }}
+                    >
+                      <span className="size-1.5 rounded-full bg-current" />
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      step={1}
+                      value={energyLevel}
+                      onPointerDown={() => setEnergyDraft(committedEnergyLevel)}
+                      onChange={(e) => {
+                        const nextVal = Number(e.target.value);
+                        const nextZone: EnergyMode =
+                          nextVal <= 33 ? "low" : nextVal <= 66 ? "mid" : "high";
+                        if (nextZone !== displayZone) {
+                          triggerHaptic(14);
+                        } else if (Math.floor(nextVal / 10) !== Math.floor(energyLevel / 10)) {
+                          triggerHaptic(6);
+                        }
+                        setEnergyDraft(nextVal);
+                      }}
+                      onPointerUp={commitDraft}
+                      onPointerCancel={commitDraft}
+                      onBlur={commitDraft}
+                      onKeyUp={commitDraft}
+                      aria-label="Your energy level percentage"
+                      aria-valuetext={`${energyLevel}% (${energyLabel})`}
+                      className="absolute -inset-x-2.5 inset-y-0 h-full w-[calc(100%+1.25rem)] cursor-pointer opacity-0"
+                    />
+                  </div>
+                </div>
+
+                {energy === "low" && (lowEnergyAnchor || lowEnergyRituals.length > 0) && (
+                  <div className="mt-3.5 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
+                    <div className="text-xs font-medium text-[var(--text-secondary)]">
+                      Low energy: do only these today
+                    </div>
+                    {lowEnergyAnchor && (
+                      <button
+                        type="button"
+                        onClick={() => toggleTaskStatus(lowEnergyAnchor.id)}
+                        className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
+                      >
+                        <span className="size-3.5 shrink-0 rounded-full border border-[var(--text-secondary)]/50" />
+                        <span className="truncate font-medium">{lowEnergyAnchor.title}</span>
+                      </button>
+                    )}
+                    {lowEnergyRituals.map((ritual) => {
+                      const done = Boolean(ritual.weeklyLog[state.settings.selectedDayIndex]);
+                      return (
+                        <button
+                          key={ritual.id}
+                          type="button"
+                          onClick={() => toggleHabitToday(ritual.id)}
+                          className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
+                        >
+                          <span
+                            className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
+                              done
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
+                                : "border-[var(--border-hairline)]"
+                            }`}
+                          >
+                            {done && <Check className="size-2.5" />}
+                          </span>
+                          <span
+                            className={`truncate ${
+                              done ? "line-through text-[var(--text-secondary)]" : ""
+                            }`}
+                          >
+                            {ritual.title}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
-                {lowEnergyRituals.map((ritual) => {
-                  const done = Boolean(ritual.weeklyLog[state.settings.selectedDayIndex]);
-                  return (
+              </div>
+            );
+          })()}
+
+          {/* Reminders card right below Energy check-in */}
+          <div className="bento-card flex-1 rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-5">
+            <h2 className="text-sm font-semibold">Reminders</h2>
+            <div className="mt-2.5 space-y-1.5">
+              {state.reminders.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  Pin quick reminders here so they stay in sight.
+                </p>
+              ) : (
+                state.reminders.map((r) => (
+                  <div
+                    key={r.id}
+                    className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-subtle)]"
+                  >
                     <button
-                      key={ritual.id}
                       type="button"
-                      onClick={() => toggleHabitToday(ritual.id)}
-                      className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
+                      onClick={() => toggleReminder(r.id)}
+                      className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs"
                     >
                       <span
-                        className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
-                          done
-                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                        className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${
+                          r.done
+                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                             : "border-[var(--border-hairline)]"
                         }`}
                       >
-                        {done && <Check className="size-2.5" />}
+                        {r.done && <Check className="size-2.5" />}
                       </span>
-                      <span
-                        className={`truncate ${
-                          done ? "line-through text-[var(--text-secondary)]" : ""
-                        }`}
-                      >
-                        {ritual.title}
+                      <span className={`truncate ${r.done ? "line-through text-[var(--text-secondary)]" : ""}`}>
+                        {r.title}
                       </span>
                     </button>
-                  );
-                })}
-              </div>
-            )}
+                    <button
+                      type="button"
+                      onClick={() => deleteReminder(r.id)}
+                      aria-label={`Delete reminder ${r.title}`}
+                      className="shrink-0 rounded p-0.5 text-[var(--text-secondary)] opacity-50 hover:text-[var(--accent-terracotta)] hover:opacity-100"
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newReminder.trim()) return;
+                addReminder(newReminder);
+                setNewReminder("");
+              }}
+              className="mt-2.5 flex gap-1.5"
+            >
+              <input
+                type="text"
+                value={newReminder}
+                onChange={(e) => setNewReminder(e.target.value)}
+                placeholder="Add a reminder"
+                aria-label="Add a reminder (press Enter)"
+                className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+              />
+            </form>
           </div>
+        </section>
 
-          {state.settings.activePacks.includes("money") && (
-            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+        {/* COLUMN 3: Active days (lilac) + next events */}
+        <section className="flex flex-col gap-5 lg:col-span-4 lg:row-span-2">
+          {renderActiveDays("flex card-lilac")}
+          <div className="bento-card flex-1 rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold">Next events</h2>
+              <button
+                type="button"
+                onClick={() => setActiveTab("calendar")}
+                className="hit-44 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                Calendar →
+              </button>
+            </div>
+            <div className="mt-3 space-y-2">
+              {state.calendarEvents.length === 0 ? (
+                <p className="text-xs text-[var(--text-secondary)]">
+                  You have no events. Add events in the Calendar tab.
+                </p>
+              ) : (
+                state.calendarEvents.slice(0, 3).map((ev) => (
+                  <div
+                    key={ev.id}
+                    className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-xs"
+                  >
+                    <span className="truncate font-medium">{ev.title}</span>
+                    <span className="shrink-0 text-[var(--text-secondary)] tabular-nums">
+                      Dec {ev.dayOfMonth}
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        </section>
+
+        {showMoneyCard && (
+            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6`}>
               <div className="flex items-center justify-between">
                 <h2 className="text-sm font-semibold">Money this week</h2>
               <button
@@ -1204,8 +1384,8 @@ export function TodayView() {
             )}
             </div>
           )}
-          {(hour >= 17 || isClosedToday) && (
-            <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+          {showEveningCard && (
+            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <MoonStar className="size-4 text-[var(--accent-ochre)]" />
@@ -1278,46 +1458,6 @@ export function TodayView() {
             )}
             </div>
           )}
-        </section>
-
-        {/* COLUMN 3: Next events */}
-        <section className="space-y-6">
-          <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold">Next events</h2>
-              <button
-                type="button"
-                onClick={() => setActiveTab("calendar")}
-                className="hit-44 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
-                Calendar →
-              </button>
-            </div>
-            <div className="mt-3 space-y-2">
-              {state.calendarEvents.length === 0 ? (
-                <p className="text-xs text-[var(--text-secondary)]">
-                  You have no events. Add events in the Calendar tab.
-                </p>
-              ) : (
-                state.calendarEvents.slice(0, 3).map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="flex items-center justify-between rounded-xl bg-[var(--bg-canvas)] px-3 py-2 text-xs"
-                  >
-                    <span className="truncate font-medium">{ev.title}</span>
-                    <span className="shrink-0 text-[var(--text-secondary)] tabular-nums">
-                      Dec {ev.dayOfMonth}
-                    </span>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-
-        </section>
-
-        {/* Phone only: active days after the schedule */}
-        {renderActiveDays("flex lg:hidden")}
       </div>
 
       {/* MORE FOR TODAY: secondary cards, grouped below the main work */}
@@ -1350,7 +1490,7 @@ export function TodayView() {
         </div>
       )}
         </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div
           className={`bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 transition-opacity ${
             energy === "low" ? "opacity-65" : "opacity-100"
@@ -1417,62 +1557,6 @@ export function TodayView() {
               />
             </div>
           )}
-        </div>
-
-        <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
-          <h2 className="text-sm font-semibold">Reminders</h2>
-          <div className="mt-2.5 space-y-1.5">
-            {state.reminders.map((r) => (
-              <div
-                key={r.id}
-                className="flex items-center justify-between gap-2 rounded-xl px-2 py-1.5 hover:bg-[var(--bg-subtle)]"
-              >
-                <button
-                  type="button"
-                  onClick={() => toggleReminder(r.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left text-xs"
-                >
-                  <span
-                    className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${
-                      r.done
-                        ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
-                        : "border-[var(--border-hairline)]"
-                    }`}
-                  >
-                    {r.done && <Check className="size-2.5" />}
-                  </span>
-                  <span className={`truncate ${r.done ? "line-through text-[var(--text-secondary)]" : ""}`}>
-                    {r.title}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteReminder(r.id)}
-                  aria-label={`Delete reminder ${r.title}`}
-                  className="shrink-0 rounded p-0.5 text-[var(--text-secondary)] opacity-50 hover:text-[var(--accent-terracotta)] hover:opacity-100"
-                >
-                  <X className="size-3" />
-                </button>
-              </div>
-            ))}
-          </div>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!newReminder.trim()) return;
-              addReminder(newReminder);
-              setNewReminder("");
-            }}
-            className="mt-2.5 flex gap-1.5"
-          >
-            <input
-              type="text"
-              value={newReminder}
-              onChange={(e) => setNewReminder(e.target.value)}
-              placeholder="Add a reminder" aria-label="Add a reminder (press Enter)"
-              className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs focus:border-[var(--text-primary)] focus:outline-none"
-            />
-          </form>
         </div>
 
         <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">

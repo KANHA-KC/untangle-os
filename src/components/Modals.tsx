@@ -105,7 +105,7 @@ export function GlobalModalsAndShortcuts() {
       {/* Command Palette (Cmd/Ctrl + K) — Zero animation per frequency gate */}
       {isCommandOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 backdrop-blur-xs pt-24 px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/18 pt-24 px-4"
           onClick={() => setIsCommandOpen(false)}
         >
           <LiquidGlass
@@ -251,7 +251,7 @@ export function GlobalModalsAndShortcuts() {
       {/* Instant Quick Dump Modal (Cmd/Ctrl + D) — Zero animation per frequency gate */}
       {isQuickDumpOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 backdrop-blur-xs pt-24 px-4"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/18 pt-24 px-4"
           onClick={() => setIsQuickDumpOpen(false)}
         >
           <LiquidGlass
@@ -291,7 +291,7 @@ export function GlobalModalsAndShortcuts() {
                 </button>
                 <button
                   type="submit"
-                  className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-1.5 text-xs font-medium text-white"
+                  className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-1.5 text-xs font-medium text-[var(--on-terracotta)]"
                 >
                   Save to Dump tab
                 </button>
@@ -304,7 +304,7 @@ export function GlobalModalsAndShortcuts() {
       {/* Fresh Start AlertDialog */}
       {isFreshStartOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs px-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/18 px-4"
           onClick={() => setIsFreshStartOpen(false)}
         >
           <LiquidGlass
@@ -334,7 +334,7 @@ export function GlobalModalsAndShortcuts() {
               <button
                 type="button"
                 onClick={performFreshStart}
-                className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-2 text-xs font-medium text-white"
+                className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-4 py-2 text-xs font-medium text-[var(--on-terracotta)]"
               >
                 Start again
               </button>

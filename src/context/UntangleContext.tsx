@@ -1,10 +1,12 @@
 "use client";
 
+import { DEFAULT_PALETTE, isPaletteId } from "@/lib/palettes";
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
 import { trackEvent } from "@/lib/analytics";
 import { CurrencyCode, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currency";
+import { playFeedback } from "@/lib/soundEngine";
 import {
   AuthUser,
   CustomPack,
@@ -21,6 +23,7 @@ import {
   DumpNote,
   PmosDailyLog,
   PmosExperiment,
+  UiDesignerSettings,
 } from "@/types/untangle";
 
 const STORAGE_KEY = "untangle_os_state_v2";
@@ -129,6 +132,7 @@ const STATE_OWNER_KEY = "untangle_os_state_owner_v1";
  * layout.tsx reads the same key (as a literal) before first paint.
  */
 const THEME_STORAGE_KEY = "untangle_os_theme_v1";
+const PALETTE_STORAGE_KEY = "untangle_os_palette_v1";
 
 function readStoredTheme(): ThemeMode | null {
   try {
@@ -164,7 +168,7 @@ const DEFAULT_STATE: UntangleState = {
     activePacks: [],
     unlockedCalendar: false,
     unlockedPacks: false,
-    showTimestamps: false,
+    showTimestamps: true,
     hasCompletedOnboarding: false,
     selectedDayIndex: (new Date().getDay() + 6) % 7,
   },
@@ -213,6 +217,7 @@ interface UntangleContextValue {
   toggleTheme: (origin?: { x: number; y: number }) => void;
   cycleEnergyMode: () => void;
   setEnergyMode: (mode: EnergyMode) => void;
+  setEnergyLevel: (level: number) => void;
   setSelectedDayIndex: (idx: number) => void;
   toggleTimestamps: () => void;
   toggleTaskStatus: (id: string) => void;
@@ -242,6 +247,8 @@ interface UntangleContextValue {
   resolveCarriedNote: () => void;
   saveRhythmReflection: (note: string, feeling: "light" | "steady" | "stretched") => void;
   deleteRhythmReflection: (id: string) => void;
+  updateUiDesigner: (patch: Partial<UiDesignerSettings>) => void;
+  resetUiDesigner: () => void;
 
   // Path Actions
   promoteTrack: (id: string) => void;
@@ -284,7 +291,16 @@ interface UntangleContextValue {
   deleteExpense: (id: string) => void;
   addStudyAssignment: (title: string, subject: string, dueInDays: number) => void;
   deleteStudyAssignment: (id: string) => void;
-  addCalendarEvent: (title: string, dayOfMonth: number, color: TrackColor) => void;
+  addCalendarEvent: (
+    title: string,
+    dayOfMonth: number,
+    color: TrackColor,
+    dateMeta?: { year?: number; month?: number }
+  ) => void;
+  updateCalendarEvent: (
+    id: string,
+    updates: { title: string; dayOfMonth: number; color: TrackColor }
+  ) => void;
   deleteCalendarEvent: (id: string) => void;
   updateMeal: (day: string, meal: string) => void;
   logPmosPeriodStart: (date: string) => void;
@@ -485,7 +501,6 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       void hydrate();
     }, 0);
 
-
     return () => {
       active = false;
       clearTimeout(id);
@@ -558,6 +573,41 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     };
   }, [hydrated, user]);
 
+  useEffect(() => {
+    const root = document.documentElement;
+    const ui = state.settings.uiDesigner;
+
+    const buttonStyle = ui?.buttonStyle ?? "matte";
+    root.setAttribute("data-ui-style", buttonStyle);
+
+    const glassIntensity = ui?.glassIntensity ?? 65;
+    root.style.setProperty("--glass-blur", `${Math.round(4 + (glassIntensity / 100) * 10)}px`);
+    root.style.setProperty("--glass-opacity", `${(0.06 + (glassIntensity / 100) * 0.16).toFixed(2)}`);
+
+    const radiusMap = {
+      soft: { panel: "18px", menu: "14px", card: "12px", control: "10px" },
+      default: { panel: "24px", menu: "18px", card: "16px", control: "12px" },
+      pillowy: { panel: "30px", menu: "22px", card: "20px", control: "16px" },
+    }[ui?.cornerRadius ?? "default"];
+    root.style.setProperty("--radius-panel", radiusMap.panel);
+    root.style.setProperty("--radius-menu", radiusMap.menu);
+    root.style.setProperty("--radius-card", radiusMap.card);
+    root.style.setProperty("--radius-control", radiusMap.control);
+
+    // Palettes set every color token in CSS (light + dark, contrast-checked).
+    // Clear inline colors left by the old custom color pickers.
+    for (const prop of ["--accent-terracotta", "--accent-sage", "--bg-canvas", "--bg-surface"]) {
+      root.style.removeProperty(prop);
+    }
+    const paletteId = isPaletteId(ui?.paletteId) ? ui.paletteId : DEFAULT_PALETTE;
+    root.setAttribute("data-palette", paletteId);
+    try {
+      localStorage.setItem(PALETTE_STORAGE_KEY, paletteId);
+    } catch {
+      // ignore
+    }
+  }, [state.settings.uiDesigner]);
+
   // Persist locally (offline-first, immediate) & sync to Supabase (debounced + keepalive)
   useEffect(() => {
     if (!hydrated) return;
@@ -624,6 +674,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
   const toggleTheme = useCallback(
     (origin?: { x: number; y: number }) => {
+      playFeedback("toggle");
       const nextTheme = state.settings.theme === "light" ? "dark" : "light";
       const reduced =
         typeof window !== "undefined" &&
@@ -687,7 +738,21 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setEnergyMode = useCallback((mode: EnergyMode) => {
-    setState((prev) => ({ ...prev, settings: { ...prev.settings, energyMode: mode } }));
+    playFeedback("toggle");
+    const defaultLevel = mode === "low" ? 20 : mode === "mid" ? 55 : 90;
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, energyMode: mode, energyLevel: defaultLevel },
+    }));
+  }, []);
+
+  const setEnergyLevel = useCallback((level: number) => {
+    const clamped = Math.round(Math.min(100, Math.max(0, level)));
+    const nextMode: EnergyMode = clamped <= 33 ? "low" : clamped <= 66 ? "mid" : "high";
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, energyLevel: clamped, energyMode: nextMode },
+    }));
   }, []);
 
   const setSelectedDayIndex = useCallback((idx: number) => {
@@ -701,14 +766,21 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const toggleTaskStatus = useCallback((id: string) => {
-    setState((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === id ? { ...t, status: t.status === "done" ? "todo" : "done" } : t
-      ),
-    }));
-  }, []);
+  const toggleTaskStatus = useCallback(
+    (id: string) => {
+      const target = state.tasks.find((t) => t.id === id);
+      if (target) {
+        playFeedback(target.status === "done" ? "uncheck" : "check");
+      }
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === id ? { ...t, status: t.status === "done" ? "todo" : "done" } : t
+        ),
+      }));
+    },
+    [state.tasks]
+  );
 
   const toggleTaskAnchor = useCallback((id: string) => {
     setState((prev) => {
@@ -730,6 +802,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
   const deleteTask = useCallback(
     (id: string) => {
+      playFeedback("delete");
       setState((prev) => {
         const target = prev.tasks.find((t) => t.id === id);
         if (target) {
@@ -753,6 +826,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     ) => {
       const clean = title.trim();
       if (!clean) return undefined;
+      playFeedback("add");
       const newTask: Task = {
         id: `t-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         title: clean,
@@ -840,26 +914,34 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     return open.length;
   }, [state.settings.selectedDayIndex, state.tasks, pushUndoToast]);
 
-  const toggleHabitDay = useCallback((habitId: string, dayIdx: number) => {
-    setState((prev) => ({
-      ...prev,
-      habits: prev.habits.map((h) => {
-        if (h.id !== habitId) return h;
-        const nextDone = !h.weeklyLog[dayIdx];
-        const baseTotal = h.totalDays ?? h.weeklyLog.filter(Boolean).length;
-        return {
-          ...h,
-          weeklyLog: h.weeklyLog.map((val, i) => (i === dayIdx ? nextDone : val)),
-          totalDays: Math.max(0, baseTotal + (nextDone ? 1 : -1)),
-        };
-      }),
-    }));
-  }, []);
+  const toggleHabitDay = useCallback(
+    (habitId: string, dayIdx: number) => {
+      const target = state.habits.find((h) => h.id === habitId);
+      if (target) {
+        playFeedback(target.weeklyLog[dayIdx] ? "uncheck" : "check");
+      }
+      setState((prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) => {
+          if (h.id !== habitId) return h;
+          const nextDone = !h.weeklyLog[dayIdx];
+          const baseTotal = h.totalDays ?? h.weeklyLog.filter(Boolean).length;
+          return {
+            ...h,
+            weeklyLog: h.weeklyLog.map((val, i) => (i === dayIdx ? nextDone : val)),
+            totalDays: Math.max(0, baseTotal + (nextDone ? 1 : -1)),
+          };
+        }),
+      }));
+    },
+    [state.habits]
+  );
 
   const addHabit = useCallback(
     (title: string, opts?: { cue?: string; color?: TrackColor; showInLowEnergy?: boolean }) => {
       const clean = title.trim();
       if (!clean) return;
+      playFeedback("add");
       setState((prev) => ({
         ...prev,
         habits: [
@@ -907,6 +989,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
   const deleteHabit = useCallback(
     (habitId: string) => {
+      playFeedback("delete");
       setState((prev) => {
         const target = prev.habits.find((h) => h.id === habitId);
         if (target) {
@@ -1060,6 +1143,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const completeTrack = useCallback((id: string) => {
+    playFeedback("celebrate");
     setState((prev) => ({
       ...prev,
       tracks: prev.tracks.map((tr) =>
@@ -1071,6 +1155,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const addTrack = useCallback((title: string, milestone: string, color: TrackColor) => {
     const clean = title.trim();
     if (!clean) return;
+    playFeedback("add");
     const newTrack: Track = {
       id: `tr-${Date.now()}`,
       title: clean,
@@ -1098,6 +1183,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
   const deleteTrack = useCallback(
     (id: string) => {
+      playFeedback("delete");
       setState((prev) => {
         const target = prev.tracks.find((tr) => tr.id === id);
         if (target) {
@@ -1132,6 +1218,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   const addTrackStep = useCallback((trackId: string, title: string) => {
     const clean = title.trim();
     if (!clean) return;
+    playFeedback("add");
     setState((prev) => ({
       ...prev,
       tracks: prev.tracks.map((tr) => {
@@ -1170,20 +1257,29 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [state.tracks, pushUndoToast]);
 
-  const toggleTrackStep = useCallback((trackId: string, stepId: string) => {
-    setState((prev) => ({
-      ...prev,
-      tracks: prev.tracks.map((tr) => {
-        if (tr.id !== trackId) return tr;
-        const nextSteps = tr.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s));
-        const doneCount = nextSteps.filter((s) => s.done).length;
-        const progress = nextSteps.length > 0 ? Math.round((doneCount / nextSteps.length) * 100) : tr.progress;
-        return { ...tr, steps: nextSteps, progress };
-      }),
-    }));
-  }, []);
+  const toggleTrackStep = useCallback(
+    (trackId: string, stepId: string) => {
+      const track = state.tracks.find((tr) => tr.id === trackId);
+      const step = track?.steps.find((s) => s.id === stepId);
+      if (step) {
+        playFeedback(step.done ? "uncheck" : "check");
+      }
+      setState((prev) => ({
+        ...prev,
+        tracks: prev.tracks.map((tr) => {
+          if (tr.id !== trackId) return tr;
+          const nextSteps = tr.steps.map((s) => (s.id === stepId ? { ...s, done: !s.done } : s));
+          const doneCount = nextSteps.filter((s) => s.done).length;
+          const progress = nextSteps.length > 0 ? Math.round((doneCount / nextSteps.length) * 100) : tr.progress;
+          return { ...tr, steps: nextSteps, progress };
+        }),
+      }));
+    },
+    [state.tracks]
+  );
 
   const addWeeklyReset = useCallback((drainedNote: string, winNote: string) => {
+    playFeedback("celebrate");
     setState((prev) => ({
       ...prev,
       weeklyResets: [
@@ -1313,6 +1409,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const togglePack = useCallback((pack: PackId) => {
+    playFeedback("toggle");
     setState((prev) => {
       const exists = prev.settings.activePacks.includes(pack);
       return {
@@ -1350,7 +1447,15 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         if (!parsed || typeof parsed.title !== "string" || !Array.isArray(parsed.blocks)) {
           return { ok: false, error: "This file is not a pack. A pack file must have a title and blocks." };
         }
-        const validColors: TrackColor[] = ["terracotta", "sage", "ochre", "slate"];
+        const validColors: TrackColor[] = [
+          "terracotta",
+          "sage",
+          "ochre",
+          "slate",
+          "lavender",
+          "rose",
+          "teal",
+        ];
         const color: TrackColor = validColors.includes(parsed.color as TrackColor)
           ? (parsed.color as TrackColor)
           : "sage";
@@ -1531,19 +1636,53 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, [state.packData.studyAssignments, pushUndoToast]);
 
-  const addCalendarEvent = useCallback((title: string, dayOfMonth: number, color: TrackColor) => {
-    if (!title.trim()) return;
-    setState((prev) => ({
-      ...prev,
-      calendarEvents: [
-        ...prev.calendarEvents,
-        { id: `c-${Date.now()}`, title: title.trim(), dayOfMonth, color },
-      ],
-    }));
-  }, []);
+  const addCalendarEvent = useCallback(
+    (
+      title: string,
+      dayOfMonth: number,
+      color: TrackColor,
+      dateMeta?: { year?: number; month?: number }
+    ) => {
+      if (!title.trim()) return;
+      playFeedback("add");
+      setState((prev) => ({
+        ...prev,
+        calendarEvents: [
+          ...prev.calendarEvents,
+          {
+            id: `c-${Date.now()}`,
+            title: title.trim(),
+            dayOfMonth,
+            color,
+            ...(dateMeta?.year !== undefined ? { year: dateMeta.year } : {}),
+            ...(dateMeta?.month !== undefined ? { month: dateMeta.month } : {}),
+          },
+        ],
+      }));
+    },
+    []
+  );
+
+  const updateCalendarEvent = useCallback(
+    (id: string, updates: { title: string; dayOfMonth: number; color: TrackColor }) => {
+      const clean = updates.title.trim();
+      if (!clean) return;
+      const clampedDay = Math.min(31, Math.max(1, Math.round(updates.dayOfMonth)));
+      setState((prev) => ({
+        ...prev,
+        calendarEvents: prev.calendarEvents.map((ev) =>
+          ev.id === id
+            ? { ...ev, title: clean, dayOfMonth: clampedDay, color: updates.color }
+            : ev
+        ),
+      }));
+    },
+    []
+  );
 
   const deleteCalendarEvent = useCallback(
     (id: string) => {
+      playFeedback("delete");
       setState((prev) => {
         const target = prev.calendarEvents.find((e) => e.id === id);
         if (target) {
@@ -1620,6 +1759,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, [pushUndoToast]);
 
   const upsertPmosLog = useCallback((log: PmosDailyLog) => {
+    playFeedback("celebrate");
     setState((prev) => {
       const existing = prev.packData.pmosLogs ?? [];
       const filtered = existing.filter((l) => l.date !== log.date);
@@ -2063,6 +2203,38 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const updateUiDesigner = useCallback((patch: Partial<UiDesignerSettings>) => {
+    setState((prev) => {
+      const current: UiDesignerSettings = prev.settings.uiDesigner ?? {
+        buttonStyle: "matte",
+        cornerRadius: "default",
+        glassIntensity: 65,
+      };
+      return {
+        ...prev,
+        settings: {
+          ...prev.settings,
+          uiDesigner: { ...current, ...patch },
+        },
+      };
+    });
+  }, []);
+
+  const resetUiDesigner = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        uiDesigner: {
+          paletteId: DEFAULT_PALETTE,
+          buttonStyle: "matte",
+          cornerRadius: "default",
+          glassIntensity: 65,
+        },
+      },
+    }));
+  }, []);
+
   return (
     <UntangleContext.Provider
       value={{
@@ -2086,6 +2258,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         toggleTheme,
         cycleEnergyMode,
         setEnergyMode,
+        setEnergyLevel,
         setSelectedDayIndex,
         toggleTimestamps,
         toggleTaskStatus,
@@ -2141,6 +2314,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         addStudyAssignment,
         deleteStudyAssignment,
         addCalendarEvent,
+        updateCalendarEvent,
         deleteCalendarEvent,
         updateMeal,
         logPmosPeriodStart,
@@ -2154,6 +2328,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         skipOnboarding,
         reopenOnboarding,
         performFreshStart,
+        updateUiDesigner,
+        resetUiDesigner,
         user,
         login,
         signup,

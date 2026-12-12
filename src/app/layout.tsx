@@ -51,7 +51,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FDFBF6" },
+    { media: "(prefers-color-scheme: light)", color: "#F3F5F2" },
     { media: "(prefers-color-scheme: dark)", color: "#161514" },
   ],
   viewportFit: "cover",
@@ -65,18 +65,19 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      data-palette="volt"
       className={`${plusJakarta.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
-        {/* Apply this device's saved theme before first paint, so the page never flashes the other one */}
+        {/* Apply this device's saved theme and palette before first paint, so the page never flashes the other one */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `try{var t=localStorage.getItem("untangle_os_theme_v1");if(t!=="light"&&t!=="dark"){var s=JSON.parse(localStorage.getItem("untangle_os_state_v2")||"null");t=s&&s.settings&&s.settings.theme==="dark"?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}`,
+            __html: `try{var t=localStorage.getItem("untangle_os_theme_v1");if(t!=="light"&&t!=="dark"){var s=JSON.parse(localStorage.getItem("untangle_os_state_v2")||"null");t=s&&s.settings&&s.settings.theme==="dark"?"dark":"light"}document.documentElement.setAttribute("data-theme",t);var p=localStorage.getItem("untangle_os_palette_v1");if(["volt","butter","glacier","matcha","apricot"].indexOf(p)<0){var q=JSON.parse(localStorage.getItem("untangle_os_state_v2")||"null");p=q&&q.settings&&q.settings.uiDesigner&&q.settings.uiDesigner.paletteId;if(["volt","butter","glacier","matcha","apricot"].indexOf(p)<0)p="volt"}document.documentElement.setAttribute("data-palette",p)}catch(e){}`,
           }}
         />
       </head>
-      <body className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans selection:bg-[var(--accent-terracotta)]/20">
+      <body className="min-h-dvh flex flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)] font-sans">
         <Providers>{children}</Providers>
         <PwaInstallBanner />
       </body>

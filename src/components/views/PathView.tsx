@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { TrackColor } from "@/types/untangle";
+import { TRACK_COLORS, TrackColor } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { WeeklyResetIllustration } from "@/components/Illustrations";
 import { CalmBarChart } from "@/components/CalmCharts";
@@ -29,6 +29,9 @@ const COLOR_DOT: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]",
   ochre: "bg-[var(--accent-ochre)]",
   slate: "bg-[var(--accent-slate)]",
+  lavender: "bg-[var(--accent-lavender)]",
+  rose: "bg-[var(--accent-rose)]",
+  teal: "bg-[var(--accent-teal)]",
 };
 
 export function PathView() {
@@ -151,12 +154,12 @@ export function PathView() {
   };
 
   return (
-    <div ref={containerRef} className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
+    <div ref={containerRef} className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0">
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
-            Your projects
+            Project paths
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
             Work on 2 to 4 projects at a time. Put all other projects in your Later list.
@@ -167,13 +170,13 @@ export function PathView() {
           <div
             role="tablist"
             aria-label="Show projects by status"
-            className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
+            className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1"
           >
             {(
               [
-                { id: "active", label: "Active", count: activeTracks.length },
-                { id: "completed", label: "Completed", count: completedTracks.length },
-                { id: "deleted", label: "Deleted", count: deletedTracks.length },
+                { id: "active", label: "Active" },
+                { id: "completed", label: "Completed" },
+                { id: "deleted", label: "Deleted" },
               ] as const
             ).map((tab) => {
               const selected = pathFilter === tab.id;
@@ -184,20 +187,13 @@ export function PathView() {
                   role="tab"
                   aria-selected={selected}
                   onClick={() => setPathFilter(tab.id)}
-                  className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                  className={`btn-tactile inline-flex items-center rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                     selected
                       ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                       : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                   }`}
                 >
                   <span>{tab.label}</span>
-                  <span
-                    className={`tabular-nums text-xs ${
-                      selected ? "opacity-75" : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
                 </button>
               );
             })}
@@ -246,7 +242,7 @@ export function PathView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-[var(--text-secondary)]">Color:</span>
-              {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+              {TRACK_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -424,14 +420,7 @@ export function PathView() {
               label: t.title,
               value: t.progress,
               max: 100,
-              color:
-                t.color === "sage"
-                  ? "var(--accent-sage)"
-                  : t.color === "ochre"
-                  ? "var(--accent-ochre)"
-                  : t.color === "slate"
-                  ? "var(--accent-slate)"
-                  : "var(--accent-terracotta)",
+              color: `var(--accent-${t.color})`,
               hint: `${t.title}: ${t.progress}%`,
             }))}
             height={72}
@@ -637,7 +626,7 @@ export function PathView() {
                           >
                             <span
                               className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${step.done
-                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                                 : "border-[var(--border-hairline)]"
                                 }`}
                             >
@@ -798,7 +787,7 @@ export function PathView() {
 
       {/* Weekly Reset Modal */}
       {resetModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 backdrop-blur-xs p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/18 p-4">
           <LiquidGlass variant="panel" className="animate-panel-in w-full max-w-lg p-6">
             <div className="flex items-center justify-between">
               <h2 className="font-display tracking-tight font-medium text-2xl">Weekly review</h2>
@@ -847,7 +836,7 @@ export function PathView() {
                 </button>
                 <button
                   type="submit"
-                  className="btn-tactile rounded-full bg-[var(--accent-terracotta)] px-5 py-2 text-xs font-medium text-white"
+                  className="btn-tactile rounded-full bg-[var(--text-primary)] px-5 py-2 text-xs font-medium text-[var(--bg-canvas)]"
                 >
                   Save review
                 </button>

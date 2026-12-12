@@ -123,7 +123,7 @@ export function CalendarMoonIllustration({ className = "w-28 h-16" }: { classNam
   );
 }
 
-/** Isometric Bauhaus cube for Modular Life Packs */
+/** Delicate line-art modular cards illustration for Life Packs */
 export function PacksTrayIllustration({ className = "w-28 h-16" }: { className?: string }) {
   return (
     <svg
@@ -133,18 +133,120 @@ export function PacksTrayIllustration({ className = "w-28 h-16" }: { className?:
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
     >
-      {/* Left accent block */}
-      <path d="M24 44 L38 38 L52 44 L38 50 Z" fill="var(--accent-ochre)" />
-      <path d="M24 44 L38 50 V62 L24 56 Z" fill="var(--accent-slate)" />
-      <path d="M38 50 L52 44 V56 L38 62 Z" fill="var(--text-primary)" fillOpacity="0.85" />
+      {/* Soft warm halo */}
+      <circle
+        cx="60"
+        cy="34"
+        r="22"
+        fill="var(--accent-ochre)"
+        fillOpacity="0.1"
+      />
 
-      {/* Hero center Isometric Bauhaus Cube */}
-      <path d="M44 26 L68 16 L92 26 L68 36 Z" fill="var(--bg-surface)" stroke="var(--text-primary)" strokeWidth="1.2" strokeLinejoin="round" />
-      <path d="M44 26 L68 36 V60 L44 50 Z" fill="var(--accent-terracotta)" />
-      <path d="M68 36 L92 26 V50 L68 60 Z" fill="var(--accent-sage)" />
+      {/* Desk horizon line */}
+      <path
+        d="M14 60 H106"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+      />
 
-      {/* Top geometric sun sphere */}
-      <circle cx="96" cy="18" r="6" fill="var(--accent-ochre)" />
+      {/* Back left pack card */}
+      <rect
+        x="22"
+        y="24"
+        width="34"
+        height="36"
+        rx="6"
+        fill="var(--bg-subtle)"
+        stroke="var(--text-secondary)"
+        strokeWidth="1.2"
+      />
+      <circle
+        cx="31"
+        cy="33"
+        r="3"
+        fill="var(--accent-slate)"
+        fillOpacity="0.3"
+        stroke="var(--accent-slate)"
+        strokeWidth="1.15"
+      />
+      <path
+        d="M28 42 H44 M28 48 H40"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+
+      {/* Back right pack card */}
+      <rect
+        x="64"
+        y="20"
+        width="34"
+        height="40"
+        rx="6"
+        fill="var(--bg-subtle)"
+        stroke="var(--text-secondary)"
+        strokeWidth="1.2"
+      />
+      <circle
+        cx="73"
+        cy="29"
+        r="3"
+        fill="var(--accent-sage)"
+        fillOpacity="0.3"
+        stroke="var(--accent-sage)"
+        strokeWidth="1.15"
+      />
+      <path
+        d="M70 38 H88 M70 44 H84"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+
+      {/* Front center pack card */}
+      <rect
+        x="41"
+        y="14"
+        width="38"
+        height="46"
+        rx="7"
+        fill="var(--bg-surface)"
+        stroke="var(--text-primary)"
+        strokeOpacity="0.75"
+        strokeWidth="1.25"
+      />
+      <circle
+        cx="51"
+        cy="24"
+        r="3.2"
+        fill="var(--accent-terracotta)"
+        fillOpacity="0.28"
+        stroke="var(--accent-terracotta)"
+        strokeWidth="1.2"
+      />
+      <path
+        d="M58 24 H70"
+        stroke="var(--text-secondary)"
+        strokeOpacity="0.6"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+      />
+      <path
+        d="M49 34 H71 M49 41 H67 M49 48 H62"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+
+      {/* Subtle sparkle / add accent */}
+      <path
+        d="M96 11 V15 M94 13 H98"
+        stroke="var(--accent-ochre)"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <circle cx="24" cy="15" r="1.5" fill="var(--accent-sage)" fillOpacity="0.7" />
     </svg>
   );
 }
@@ -248,6 +350,99 @@ export function CalmThreadSpoolIllustration({ className = "w-20 h-16" }: { class
         strokeLinecap="round"
       />
       <circle cx="84" cy="36" r="4" fill="var(--text-primary)" />
+    </svg>
+  );
+}
+
+/** Bauhaus 3 active focus tracks with paused items resting quietly behind */
+export function FocusTracksIllustration({ className = "w-32 h-[72px]" }: { className?: string }) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 128 72"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {/* Quiet paused cards resting in the background */}
+      <rect
+        className="focus-track-paused"
+        x="76"
+        y="12"
+        width="44"
+        height="22"
+        rx="6"
+        fill="var(--bg-subtle)"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.25"
+        strokeDasharray="3 2.5"
+      />
+      <rect
+        className="focus-track-paused"
+        x="82"
+        y="40"
+        width="38"
+        height="20"
+        rx="6"
+        fill="var(--bg-subtle)"
+        stroke="var(--border-hairline)"
+        strokeWidth="1.25"
+        strokeDasharray="3 2.5"
+      />
+      {/* Subtle pause bars inside the resting card */}
+      <g className="focus-track-paused">
+        <rect x="95" y="19" width="2.5" height="8" rx="1.25" fill="var(--text-secondary)" fillOpacity="0.45" />
+        <rect x="100" y="19" width="2.5" height="8" rx="1.25" fill="var(--text-secondary)" fillOpacity="0.45" />
+      </g>
+
+      {/* Warm Bauhaus ochre sun accent */}
+      <circle className="focus-track-sun" cx="72" cy="14" r="6.5" fill="var(--accent-ochre)" fillOpacity="0.85" />
+
+      {/* 3 active focus area cards (terracotta, sage, slate) */}
+      <g className="focus-track-active">
+        <rect
+          x="8"
+          y="10"
+          width="58"
+          height="15"
+          rx="5"
+          fill="var(--bg-surface)"
+          stroke="var(--text-primary)"
+          strokeWidth="1.25"
+        />
+        <circle cx="17" cy="17.5" r="3.5" fill="var(--accent-terracotta)" />
+        <rect x="25" y="16" width="32" height="3" rx="1.5" fill="var(--text-primary)" fillOpacity="0.8" />
+      </g>
+
+      <g className="focus-track-active">
+        <rect
+          x="14"
+          y="29"
+          width="58"
+          height="15"
+          rx="5"
+          fill="var(--bg-surface)"
+          stroke="var(--text-primary)"
+          strokeWidth="1.25"
+        />
+        <circle cx="23" cy="36.5" r="3.5" fill="var(--accent-sage)" />
+        <rect x="31" y="35" width="28" height="3" rx="1.5" fill="var(--text-primary)" fillOpacity="0.65" />
+      </g>
+
+      <g className="focus-track-active">
+        <rect
+          x="8"
+          y="48"
+          width="58"
+          height="15"
+          rx="5"
+          fill="var(--bg-surface)"
+          stroke="var(--text-primary)"
+          strokeWidth="1.25"
+        />
+        <circle cx="17" cy="55.5" r="3.5" fill="var(--accent-slate)" />
+        <rect x="25" y="54" width="24" height="3" rx="1.5" fill="var(--text-primary)" fillOpacity="0.5" />
+      </g>
     </svg>
   );
 }
@@ -668,6 +863,73 @@ export function ProfileCardIllustration({
         stroke="var(--border-hairline)"
         strokeWidth="1"
       />
+    </svg>
+  );
+}
+
+/** Monocolor geometric human figure reflecting current energy state (sleepy / steady / sporty) */
+export function EnergyFigureIllustration({
+  level,
+  className = "size-9",
+}: {
+  level: "low" | "mid" | "high";
+  className?: string;
+}) {
+  return (
+    <svg
+      className={className}
+      viewBox="0 0 40 40"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      {level === "low" && (
+        /* Sleepy / resting seated figure with tilted head & gentle 'z' */
+        <g stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          {/* Head */}
+          <circle cx="15.5" cy="17" r="3.6" fill="currentColor" stroke="none" />
+          {/* Curved resting torso & legs */}
+          <path d="M16 21.5 C16 26.5, 19.5 29, 24.5 29 L29 33" />
+          {/* Relaxed resting arm */}
+          <path d="M16.5 23.5 C19.5 24, 21.5 26, 22.5 28.5" />
+          {/* Gentle sleepy 'z' */}
+          <path d="M25.5 9.5 H30 L25.5 14 H30" strokeWidth="1.5" />
+          <path d="M31.5 15 H34.5 L31.5 18 H34.5" strokeWidth="1.35" opacity="0.7" />
+        </g>
+      )}
+
+      {level === "mid" && (
+        /* Steady, balanced walking figure */
+        <g stroke="currentColor" strokeWidth="1.85" strokeLinecap="round" strokeLinejoin="round">
+          {/* Head */}
+          <circle cx="20" cy="9.5" r="3.5" fill="currentColor" stroke="none" />
+          {/* Upright torso */}
+          <path d="M20 14.5 L19.5 23.5" />
+          {/* Easy striding arms */}
+          <path d="M14 19.5 L20 16.5 L25.5 20.5" />
+          {/* Balanced stride legs */}
+          <path d="M19.5 23.5 L15.5 33" />
+          <path d="M19.5 23.5 L24 33" />
+        </g>
+      )}
+
+      {level === "high" && (
+        /* Sporty, energized sprinting/leaping figure with motion lines */
+        <g stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+          {/* Head */}
+          <circle cx="24" cy="9" r="3.5" fill="currentColor" stroke="none" />
+          {/* Forward-leaning athletic torso */}
+          <path d="M22.5 14 L18.5 22.5" />
+          {/* Pumping runner arms */}
+          <path d="M13 17 L21.5 15.5 L28 13" />
+          {/* Dynamic sprint stride */}
+          <path d="M18.5 22.5 L25.5 26 L23.5 33" />
+          <path d="M18.5 22.5 L12.5 28.5 L8.5 27.5" />
+          {/* Crisp speed lines */}
+          <path d="M7 13 H10.5" strokeWidth="1.5" opacity="0.7" />
+          <path d="M5.5 18 H9.5" strokeWidth="1.5" opacity="0.55" />
+        </g>
+      )}
     </svg>
   );
 }

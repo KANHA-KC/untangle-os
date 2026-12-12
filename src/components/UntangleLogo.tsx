@@ -147,7 +147,7 @@ export function UntangleLogo({
       <path
         className="thread-word"
         d={WORDMARK_THREAD_PATH}
-        stroke="var(--text-primary)"
+        stroke="currentColor"
         strokeWidth="2.15"
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -187,7 +187,7 @@ export function UntangleLogo({
       <path
         className="thread-word"
         d={MONOGRAM_THREAD_PATH}
-        stroke="var(--text-primary)"
+        stroke="currentColor"
         strokeWidth="2.15"
         strokeLinecap="round"
         strokeLinejoin="round"

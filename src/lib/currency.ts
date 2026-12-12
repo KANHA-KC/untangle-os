@@ -67,3 +67,148 @@ export function currencySymbol(code: string = DEFAULT_CURRENCY): string {
       .find((p) => p.type === "currency")?.value ?? safe
   );
 }
+
+const REGION_TO_CURRENCY: Record<string, CurrencyCode> = {
+  US: "USD",
+  GB: "GBP",
+  UK: "GBP",
+  IN: "INR",
+  CA: "CAD",
+  AU: "AUD",
+  NZ: "NZD",
+  SG: "SGD",
+  AE: "AED",
+  JP: "JPY",
+  CN: "CNY",
+  KR: "KRW",
+  CH: "CHF",
+  LI: "CHF",
+  SE: "SEK",
+  BR: "BRL",
+  MX: "MXN",
+  ZA: "ZAR",
+  NG: "NGN",
+  PH: "PHP",
+  // Eurozone
+  AT: "EUR",
+  BE: "EUR",
+  CY: "EUR",
+  DE: "EUR",
+  EE: "EUR",
+  ES: "EUR",
+  FI: "EUR",
+  FR: "EUR",
+  GR: "EUR",
+  HR: "EUR",
+  IE: "EUR",
+  IT: "EUR",
+  LT: "EUR",
+  LU: "EUR",
+  LV: "EUR",
+  MT: "EUR",
+  NL: "EUR",
+  PT: "EUR",
+  SI: "EUR",
+  SK: "EUR",
+};
+
+const TIMEZONE_TO_CURRENCY: Record<string, CurrencyCode> = {
+  "Asia/Kolkata": "INR",
+  "Asia/Calcutta": "INR",
+  "Europe/London": "GBP",
+  "Europe/Belfast": "GBP",
+  "Europe/Zurich": "CHF",
+  "Europe/Stockholm": "SEK",
+  "Asia/Tokyo": "JPY",
+  "Asia/Shanghai": "CNY",
+  "Asia/Chongqing": "CNY",
+  "Asia/Harbin": "CNY",
+  "Asia/Urumqi": "CNY",
+  "Asia/Seoul": "KRW",
+  "Asia/Singapore": "SGD",
+  "Asia/Dubai": "AED",
+  "Asia/Manila": "PHP",
+  "Pacific/Auckland": "NZD",
+  "Africa/Johannesburg": "ZAR",
+  "Africa/Lagos": "NGN",
+  // Canada
+  "America/Toronto": "CAD",
+  "America/Vancouver": "CAD",
+  "America/Montreal": "CAD",
+  "America/Edmonton": "CAD",
+  "America/Winnipeg": "CAD",
+  "America/Halifax": "CAD",
+  "America/St_Johns": "CAD",
+  "America/Regina": "CAD",
+  // Brazil
+  "America/Sao_Paulo": "BRL",
+  "America/Fortaleza": "BRL",
+  "America/Recife": "BRL",
+  "America/Manaus": "BRL",
+  "America/Belem": "BRL",
+  // Mexico
+  "America/Mexico_City": "MXN",
+  "America/Monterrey": "MXN",
+  "America/Cancun": "MXN",
+  "America/Tijuana": "MXN",
+  "America/Merida": "MXN",
+  // Eurozone capitals & major zones
+  "Europe/Amsterdam": "EUR",
+  "Europe/Athens": "EUR",
+  "Europe/Berlin": "EUR",
+  "Europe/Bratislava": "EUR",
+  "Europe/Brussels": "EUR",
+  "Europe/Dublin": "EUR",
+  "Europe/Helsinki": "EUR",
+  "Europe/Lisbon": "EUR",
+  "Europe/Ljubljana": "EUR",
+  "Europe/Luxembourg": "EUR",
+  "Europe/Madrid": "EUR",
+  "Europe/Malta": "EUR",
+  "Europe/Nicosia": "EUR",
+  "Europe/Paris": "EUR",
+  "Europe/Riga": "EUR",
+  "Europe/Rome": "EUR",
+  "Europe/Tallinn": "EUR",
+  "Europe/Vienna": "EUR",
+  "Europe/Vilnius": "EUR",
+  "Europe/Zagreb": "EUR",
+};
+
+/**
+ * Best-effort client-side currency detection from the viewer's IANA time zone
+ * and browser locale tags, falling back to DEFAULT_CURRENCY ("USD").
+ */
+export function detectLocalCurrency(
+  timeZone?: string,
+  locales?: readonly string[]
+): CurrencyCode {
+  const tz =
+    timeZone ??
+    (typeof Intl !== "undefined" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined);
+
+  if (tz) {
+    if (TIMEZONE_TO_CURRENCY[tz]) return TIMEZONE_TO_CURRENCY[tz];
+    if (tz.startsWith("Australia/")) return "AUD";
+  }
+
+  const localeList =
+    locales ??
+    (typeof navigator !== "undefined"
+      ? navigator.languages?.length
+        ? navigator.languages
+        : navigator.language
+          ? [navigator.language]
+          : []
+      : []);
+
+  for (const tag of localeList) {
+    const match = /[-_]([A-Za-z]{2})\b/.exec(tag);
+    if (match) {
+      const region = match[1].toUpperCase();
+      if (REGION_TO_CURRENCY[region]) return REGION_TO_CURRENCY[region];
+    }
+  }
+
+  return DEFAULT_CURRENCY;
+}

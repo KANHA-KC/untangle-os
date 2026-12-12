@@ -4,6 +4,7 @@ import React, { useMemo, useRef } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { buildThreads } from "@/lib/untangleGeometry";
+import { LiquidGlass } from "@/components/LiquidGlass";
 
 gsap.registerPlugin(useGSAP);
 
@@ -41,19 +42,19 @@ const CHIPS: Chip[] = [
     text: "Midterm prep",
     colorIndex: 0,
     chaos: { x: 118, y: 66, r: -8 },
-    sorted: { x: 260, y: LINE_Y },
+    sorted: { x: 245, y: LINE_Y },
   },
   {
     text: "Internship app",
     colorIndex: 1,
     chaos: { x: 352, y: 46, r: 7 },
-    sorted: { x: 470, y: LINE_Y },
+    sorted: { x: 460, y: LINE_Y },
   },
   {
     text: "Gym 3×/week",
     colorIndex: 2,
     chaos: { x: 448, y: 146, r: -6 },
-    sorted: { x: 685, y: LINE_Y },
+    sorted: { x: 680, y: LINE_Y },
   },
   {
     text: "Sleep by 12",
@@ -78,7 +79,9 @@ const CHIPS: Chip[] = [
 /** Resting opacity of the destination track before the yarn lands on it */
 const GHOST = 0.32;
 
-const chipWidth = (text: string) => Math.round(text.length * 8.4 + 34);
+const VIEW_H = H - VIEW_TOP;
+const toPctX = (x: number) => `${(x / W) * 100}%`;
+const toPctY = (y: number) => `${((y - VIEW_TOP) / VIEW_H) * 100}%`;
 
 export function HeroYarnStage() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -105,139 +108,207 @@ export function HeroYarnStage() {
       if (!root) return;
 
       const paths = gsap.utils.toArray<SVGPathElement>(".hs-thread", root);
-      const chips = gsap.utils.toArray<SVGGElement>(".hs-chip", root);
+      const chips = gsap.utils.toArray<HTMLElement>(".hs-chip", root);
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-      const toSorted = (el: SVGGElement, i: number) => ({
-        x: CHIPS[i].sorted.x - chipWidth(CHIPS[i].text) / 2,
-        y: CHIPS[i].sorted.y - 17,
-        rotation: 0,
-      });
+      const toChaosVars = (i: number) => {
+        const c = CHIPS[i];
+        return {
+          x: () => ((c.chaos.x - c.sorted.x) / W) * root.clientWidth,
+          y: () => ((c.chaos.y - c.sorted.y) / VIEW_H) * root.clientHeight,
+          rotation: c.chaos.r,
+        };
+      };
 
       if (reduced) {
         paths.forEach((el, i) => {
           el.setAttribute("d", threads[i].straight);
-          gsap.set(el, { opacity: i === 0 ? 1 : 0 });
+          gsap.set(el, {
+            opacity: i === 0 ? 1 : 0,
+            stroke: i === 0 ? "var(--text-secondary)" : THREAD_COLORS[i % THREAD_COLORS.length],
+            strokeOpacity: i === 0 ? 0.28 : 1,
+          });
         });
         chips.forEach((el, i) =>
           gsap.set(el, {
-            ...toSorted(el, i),
-            opacity: CHIPS[i].colorIndex === null ? 0.6 : 1,
+            x: 0,
+            y: 0,
+            xPercent: -50,
+            yPercent: -50,
+            rotation: 0,
+            scale: 1,
+            opacity: CHIPS[i].colorIndex === null ? 0.65 : 1,
           })
         );
         gsap.set(".hs-end, .hs-parking", { opacity: 1 });
         return;
       }
 
-      const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.2, paused: true });
+      const tl = gsap.timeline({ repeat: -1, repeatDelay: 0.25, paused: true });
 
-      /* Reset: tangled ball, thoughts scattered, destination ghosted */
+      /* Reset: tangled ball, thoughts scattered via pure transforms, destination ghosted */
       tl.set(".hs-scene", { opacity: 1 })
         .set(".hs-ball", {
-          rotation: -24,
-          scale: 0.9,
+          rotation: -18,
+          scale: 0.88,
           svgOrigin: `${BALL.cx} ${BALL.cy}`,
         })
         .set(".hs-end, .hs-parking", { opacity: GHOST })
-        .set(".hs-end-ring", { scale: 0.4, transformOrigin: "50% 50%" });
+        .set(".hs-end-ring", { scale: 0.35, transformOrigin: "50% 50%" });
+
       paths.forEach((el, i) =>
-        tl.set(el, { attr: { d: threads[i].ball }, opacity: 1 }, 0)
-      );
-      chips.forEach((el, i) => {
-        const c = CHIPS[i];
         tl.set(
           el,
           {
-            x: c.chaos.x - chipWidth(c.text) / 2,
-            y: c.chaos.y - 17,
-            rotation: c.chaos.r,
-            svgOrigin: "0 0",
+            attr: { d: threads[i].ball },
+            opacity: 1,
+            stroke: THREAD_COLORS[i % THREAD_COLORS.length],
+            strokeOpacity: 1,
+          },
+          0
+        )
+      );
+
+      chips.forEach((el, i) => {
+        tl.set(
+          el,
+          {
+            ...toChaosVars(i),
+            xPercent: -50,
+            yPercent: -50,
             opacity: 0,
-            scale: 0.72,
+            scale: 0.78,
           },
           0
         );
       });
 
-      /* 1. Everything in your head: yarn winds up, thoughts pop in */
+      /* 1. Everything in your head: yarn winds up, thoughts pop & drift organically */
       tl.fromTo(
         paths,
         { strokeDashoffset: 1 },
         {
           strokeDashoffset: 0,
-          duration: 1.2,
-          ease: "power2.out",
-          stagger: 0.04,
+          duration: 1.1,
+          ease: "expo.out",
+          stagger: 0.035,
         },
         0
       )
-        .to(".hs-ball", { rotation: 0, scale: 1, duration: 1.5, ease: "power3.out" }, 0)
+        .to(".hs-ball", { rotation: 0, scale: 1, duration: 1.35, ease: "power4.out" }, 0)
         .to(
           chips,
           {
             opacity: 1,
             scale: 1,
-            duration: 0.5,
-            ease: "back.out(2)",
-            stagger: 0.07,
+            duration: 0.48,
+            ease: "back.out(1.45)",
+            stagger: 0.055,
           },
-          0.3
-        )
-        .to(
-          chips,
+          0.25
+        );
+
+      // Gentle staggered weightless drift while tangled
+      chips.forEach((el, i) => {
+        const dir = i % 2 === 0 ? -1 : 1;
+        tl.to(
+          el,
           {
-            y: "-=6",
-            duration: 0.9,
+            y: `+=${dir * 7}`,
+            rotation: `+=${dir * 2.4}`,
+            duration: 0.85,
             ease: "sine.inOut",
             yoyo: true,
             repeat: 1,
-            stagger: 0.05,
           },
-          1.1
+          0.85 + i * 0.06
         );
+      });
 
-      /* 2. Untangle: all threads pull into one calm single line */
+      /* 2. Untangle: smooth curved-arc physics into one calm single line */
       paths.forEach((el, i) => {
         tl.to(
           el,
           {
             attr: { d: threads[i].straight },
-            duration: 1.7,
-            ease: "power2.inOut",
+            duration: 1.45,
+            ease: "expo.inOut",
           },
-          2.9 + i * 0.04
+          2.65 + i * 0.03
         );
       });
+      tl.to(
+        paths[0],
+        {
+          stroke: "var(--text-secondary)",
+          strokeOpacity: 0.28,
+          duration: 0.7,
+          ease: "power2.out",
+        },
+        3.55
+      );
       tl.to(
         paths.slice(1),
         {
           opacity: 0,
-          duration: 0.45,
-          ease: "sine.out",
+          duration: 0.4,
+          ease: "power2.out",
         },
-        4.15
+        3.75
       );
+
+      // Split X & Y eases create a natural curved flight path instead of linear motion
       chips.forEach((el, i) => {
+        const tStart = 2.8 + i * 0.055;
+        const targetOpacity = CHIPS[i].colorIndex === null ? 0.65 : 1;
         tl.to(
           el,
           {
-            ...toSorted(el, i),
-            opacity: CHIPS[i].colorIndex === null ? 0.65 : 1,
-            duration: 1.35,
-            ease: "power3.inOut",
+            x: 0,
+            duration: 1.3,
+            ease: "expo.inOut",
           },
-          3.15 + i * 0.06
-        );
+          tStart
+        )
+          .to(
+            el,
+            {
+              y: 0,
+              duration: 1.22,
+              ease: "power3.inOut",
+            },
+            tStart
+          )
+          .to(
+            el,
+            {
+              rotation: 0,
+              opacity: targetOpacity,
+              duration: 1.15,
+              ease: "power3.out",
+            },
+            tStart
+          )
+          // Soft magnetic settle on arrival
+          .fromTo(
+            el,
+            { scale: 0.95 },
+            { scale: 1, duration: 0.35, ease: "back.out(1.7)" },
+            tStart + 1.0
+          );
       });
 
-      /* 3. Single line lands on Today; extras wait in the Parking Lot */
-      tl.to(".hs-end", { opacity: 1, duration: 0.45, ease: "power2.out" }, 4.5)
-        .to(".hs-end-ring", { scale: 1, duration: 0.6, ease: "back.out(2.2)" }, 4.5)
-        .to(".hs-parking", { opacity: 1, duration: 0.5, ease: "power2.out" }, 4.7);
+      /* 3. Single line lands on Today with an elastic ring settle */
+      tl.to(".hs-end", { opacity: 1, duration: 0.4, ease: "power2.out" }, 4.05)
+        .to(".hs-end-ring", { scale: 1, duration: 0.75, ease: "elastic.out(1, 0.55)" }, 4.05)
+        .to(".hs-parking", { opacity: 1, duration: 0.45, ease: "power2.out" }, 4.25);
 
-      /* 4. Rest on the calm single line, then reset */
-      tl.to(".hs-scene", { opacity: 0, duration: 0.5, ease: "power2.in" }, 8.4)
-        .to(".hs-end, .hs-parking", { opacity: GHOST, duration: 0.5 }, 8.4);
+      /* 4. Rest on the calm single line, then breathe out before next loop */
+      tl.to(".hs-scene", { opacity: 0, duration: 0.55, ease: "power2.inOut" }, 7.9)
+        .to(".hs-end, .hs-parking", { opacity: GHOST, duration: 0.55, ease: "power2.inOut" }, 7.9);
+
+      const handleResize = () => tl.invalidate();
+      window.addEventListener("resize", handleResize);
 
       const io = new IntersectionObserver(([entry]) => {
         if (entry.isIntersecting) tl.play();
@@ -245,7 +316,10 @@ export function HeroYarnStage() {
       });
       io.observe(root);
 
-      return () => io.disconnect();
+      return () => {
+        io.disconnect();
+        window.removeEventListener("resize", handleResize);
+      };
     },
     { scope: stageRef, dependencies: [threads] }
   );
@@ -257,12 +331,6 @@ export function HeroYarnStage() {
       role="img"
       aria-label="Scattered thoughts around a tangled ball of yarn unravel into one calm, single horizontal line for Today. Extra ideas wait in a Parking Lot."
     >
-      {/* Soft warm glow behind the illustration */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-[10%] inset-y-[5%] -z-10 rounded-full bg-[var(--accent-terracotta)] opacity-[0.07] blur-3xl"
-      />
-
       <svg
         className="block h-auto w-full overflow-visible"
         viewBox={`0 ${VIEW_TOP} ${W} ${H - VIEW_TOP}`}
@@ -321,7 +389,7 @@ export function HeroYarnStage() {
 
         <g className="hs-scene">
           {/* The yarn: 9 threads weaving into one calm single line */}
-          <g className="hs-ball">
+          <g className="hs-ball will-change-transform">
             {threads.map((t, i) => (
               <path
                 key={i}
@@ -337,33 +405,37 @@ export function HeroYarnStage() {
             ))}
           </g>
 
-          {/* Thought chips */}
-          {CHIPS.map((c) => {
-            const w = chipWidth(c.text);
-            const accent =
-              c.colorIndex === null ? "var(--text-secondary)" : THREAD_COLORS[c.colorIndex];
-            return (
-              <g key={c.text} className="hs-chip max-sm:hidden" opacity={0}>
-                <rect
-                  width={w}
-                  height={34}
-                  rx={17}
-                  fill="var(--bg-surface)"
-                  stroke="var(--border-hairline)"
-                  strokeWidth="1.2"
-                  style={{
-                    filter: "drop-shadow(0 4px 10px rgba(28,27,26,0.10))",
-                  }}
-                />
-                <circle cx={16} cy={17} r={4.5} fill={accent} />
-                <text x={27} y={22} fontSize="14" fontWeight="500" fill="var(--text-primary)">
-                  {c.text}
-                </text>
-              </g>
-            );
-          })}
         </g>
       </svg>
+
+      {/* Real Apple Liquid Glass Thought Pills (HTML layer so SVG displacement refraction works over the line) */}
+      <div className="hs-scene pointer-events-none absolute inset-0 max-sm:hidden">
+        {CHIPS.map((c) => {
+          const accent =
+            c.colorIndex === null ? "var(--text-secondary)" : THREAD_COLORS[c.colorIndex];
+          return (
+            <div
+              key={c.text}
+              className="hs-chip absolute opacity-0 will-change-transform"
+              style={{ left: toPctX(c.sorted.x), top: toPctY(c.sorted.y) }}
+            >
+              <LiquidGlass
+                variant="pill"
+                options={{ scale: -40, chroma: 1, border: 0.08, blur: 1.5, saturate: 1.2, fallbackBlur: 8 }}
+                className="inline-flex items-center gap-2.5 px-4 py-1.5"
+              >
+                <span
+                  className="size-2 shrink-0 rounded-full"
+                  style={{ backgroundColor: accent }}
+                />
+                <span className="whitespace-nowrap text-[13px] font-normal tracking-[-0.01em] text-[var(--text-primary)]">
+                  {c.text}
+                </span>
+              </LiquidGlass>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

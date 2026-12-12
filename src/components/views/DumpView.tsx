@@ -23,6 +23,9 @@ const COLOR_DOT: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]",
   ochre: "bg-[var(--accent-ochre)]",
   slate: "bg-[var(--accent-slate)]",
+  lavender: "bg-[var(--accent-lavender)]",
+  rose: "bg-[var(--accent-rose)]",
+  teal: "bg-[var(--accent-teal)]",
 };
 
 const TIME_BLOCK_LABEL: Record<string, string> = {
@@ -82,11 +85,11 @@ export function DumpView() {
     : [];
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
+    <div className="mx-auto w-full max-w-6xl px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0">
       <div className="mb-7 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
-            Notes
+            Notes Dump
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
             Write it here now. Sort it later.<span className="hidden md:inline"> Press ⌘D to write a note from any tab.</span>

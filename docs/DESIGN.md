@@ -147,3 +147,21 @@ Targets (agreed): INP < 200 ms · LCP < 2.5 s · CLS < 0.1 · ≤ 300 KB gz JS o
 | M8 Add-bar tip | Always shown / — / — / no long loop | Long loop: hidden after 3 add-bar uses (`settings.addBarUses`, saved with the workspace) | done (verified) |
 
 Phase 5 score (microinteractions): 6/10 → 9/10 (open: no sound/haptics, by choice for a calm app).
+
+### Palettes (2026-12-12)
+Settings > Look & colors offers 5 palettes: Volt & Iris (default), Butter & Periwinkle, Glacier Mint & Orchid, Matcha & Clay, Apricot & Slate Blue. Tokens live in `src/app/globals.css` under `:root[data-palette="…"]` (light) and `…[data-theme="dark"]`. The ids are in `src/lib/palettes.ts`.
+
+| Role | Token | Rule |
+|---|---|---|
+| Canvas / card | `--bg-canvas`, `--bg-surface` | brief hex; dark mode uses the dark bento and nested card colors |
+| Dark bento / rail | `--rail-bg`, `--rail-tile` | brief hex |
+| Primary accent (energy card, active) | `--accent-lime`, ink `--on-accent` | brief hex (pastel, dark ink on top) |
+| Secondary accent (weekly card) | `--accent-lilac` | brief hex |
+| Success (checks) | `--accent-sage`, `--on-sage` | brief hex if ≥4.5:1, else same hue, lightness moved |
+| Priority / star | `--accent-terracotta`, `--on-terracotta` | same rule |
+| Focus ring | `--focus-ring` | dark ink in light mode, primary accent in dark mode, ≥3:1 |
+| Hover border | `--border-strong` | ≥1.5:1 vs surface |
+
+Contrast check: 140 token pairs pass (WCAG AA). A DOM scan of Today, Ritual, Path and Dump at 375 px and 1280 px found 0 text failures in all 10 palette × mode combinations. Changes made for this: `text-white` on success/priority fills → `--on-sage`/`--on-terracotta` (white was 2.2:1 on dark-mode fills); faded `text-secondary/60–80` → full `text-secondary`; a global `:focus-visible` ring was added. The old free color pickers were removed: they set inline colors that overrode palettes and allowed unreadable text.
+
+**Light canvas update (2026-12-12):** the light-mode canvases moved from flat grey and beige to porcelain tones with a faint tint of each palette's secondary color: Volt `#E6E6EE`, Butter `#E4E7EF`, Glacier `#E7E8EF`, Matcha `#E6E8E3`, Apricot `#E6E7E9`. Matcha cards changed from cream to white. Cards are white with a fine 3-layer shadow, and the page has a soft top light. Contrast was re-checked: 140 token pairs and a DOM scan of 4 tabs × 10 combinations found 0 failures.

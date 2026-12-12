@@ -97,25 +97,23 @@ export function CustomDatePicker({
 
   return (
     <div ref={rootRef} className="relative inline-block">
-      <LiquidGlass variant="pill" className="inline-flex">
-        <button
-          type="button"
-          onClick={() => {
-            if (!open && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
-              const d = new Date(`${value}T00:00:00`);
-              setViewYear(d.getFullYear());
-              setViewMonth(d.getMonth());
-            }
-            setOpen((o) => !o);
-          }}
-          aria-label={ariaLabel}
-          aria-expanded={open}
-          className="btn-tactile inline-flex h-8 items-center gap-2 rounded-full px-3.5 text-xs font-medium text-[var(--text-primary)] tabular-nums"
-        >
-          <Calendar className="size-3.5 text-[var(--accent-terracotta)]" />
-          <span>{value ? formatIsoToDdMmYyyy(value) : placeholder}</span>
-        </button>
-      </LiquidGlass>
+      <button
+        type="button"
+        onClick={() => {
+          if (!open && value && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+            const d = new Date(`${value}T00:00:00`);
+            setViewYear(d.getFullYear());
+            setViewMonth(d.getMonth());
+          }
+          setOpen((o) => !o);
+        }}
+        aria-label={ariaLabel}
+        aria-expanded={open}
+        className="btn-tactile inline-flex h-8 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-xs font-medium text-[var(--text-primary)] tabular-nums hover:bg-[var(--bg-subtle)]"
+      >
+        <Calendar className="size-3.5 text-[var(--accent-terracotta)]" />
+        <span>{value ? formatIsoToDdMmYyyy(value) : placeholder}</span>
+      </button>
 
       {open && (
         <div

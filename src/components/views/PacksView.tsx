@@ -19,7 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { CustomPack, CustomPackBlock, PackId, TrackColor } from "@/types/untangle";
+import { CustomPack, CustomPackBlock, PackId, TRACK_COLORS, TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
 import {
   CURRENCIES,
@@ -42,6 +42,9 @@ const COLOR_DOT: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]",
   ochre: "bg-[var(--accent-ochre)]",
   slate: "bg-[var(--accent-slate)]",
+  lavender: "bg-[var(--accent-lavender)]",
+  rose: "bg-[var(--accent-rose)]",
+  teal: "bg-[var(--accent-teal)]",
 };
 
 const WEEK_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -51,6 +54,9 @@ const COLOR_NAME: Record<TrackColor, string> = {
   sage: "green",
   ochre: "yellow",
   slate: "blue",
+  lavender: "lavender",
+  rose: "rose",
+  teal: "teal",
 };
 
 export function PacksView() {
@@ -280,7 +286,7 @@ export function PacksView() {
   const customPacks = state.customPacks ?? [];
 
   return (
-    <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
+    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display tracking-tight font-medium text-2xl text-balance sm:text-3xl">
@@ -413,7 +419,7 @@ export function PacksView() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <span className="text-xs text-[var(--text-secondary)]">Color:</span>
-              {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+              {TRACK_COLORS.map((c) => (
                 <button
                   key={c}
                   type="button"
@@ -540,7 +546,7 @@ export function PacksView() {
                         deleteCustomPack(cp.id);
                         setConfirmDeletePackId(null);
                       }}
-                      className="rounded-full bg-[var(--accent-terracotta)] px-2.5 py-0.5 font-medium text-white"
+                      className="rounded-full bg-[var(--accent-terracotta)] px-2.5 py-0.5 font-medium text-[var(--on-terracotta)]"
                     >
                       Delete
                     </button>
@@ -732,23 +738,34 @@ export function PacksView() {
 
         {state.settings.activePacks.includes("money") && (
           <section className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold">Money</h2>
-              <button
-                type="button"
-                onClick={() => {
-                  setPeriodDraft(budgetPeriod);
-                  setCapDraft(
-                    state.packData.weeklyBudget > 0 ? String(state.packData.weeklyBudget) : ""
-                  );
-                  setShowCapEditor((s) => !s);
-                }}
-                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
-              >
-                {state.packData.weeklyBudget > 0
-                  ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} limit: ${formatMoney(state.packData.weeklyBudget, currency, { wholeNumbers: Number.isInteger(state.packData.weeklyBudget) })} · Edit`
-                  : "Set a spending limit"}
-              </button>
+              <div className="flex items-center gap-2">
+                <CustomSelect
+                  value={currency}
+                  onChange={setMoneyCurrency}
+                  ariaLabel="Currency"
+                  options={CURRENCIES.map((c) => ({
+                    value: c.code,
+                    label: `${c.code} (${currencySymbol(c.code)})`,
+                  }))}
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPeriodDraft(budgetPeriod);
+                    setCapDraft(
+                      state.packData.weeklyBudget > 0 ? String(state.packData.weeklyBudget) : ""
+                    );
+                    setShowCapEditor((s) => !s);
+                  }}
+                  className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] tabular-nums"
+                >
+                  {state.packData.weeklyBudget > 0
+                    ? `${budgetPeriod === "monthly" ? "Monthly" : "Weekly"} limit: ${formatMoney(state.packData.weeklyBudget, currency, { wholeNumbers: Number.isInteger(state.packData.weeklyBudget) })} · Edit`
+                    : "Set a spending limit"}
+                </button>
+              </div>
             </div>
 
             {showCapEditor && (
@@ -1152,7 +1169,7 @@ export function PacksView() {
                                 <span
                                   className={`flex size-3.5 shrink-0 items-center justify-center rounded border ${
                                     item.done
-                                      ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                      ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                                       : "border-[var(--border-hairline)]"
                                   }`}
                                 >

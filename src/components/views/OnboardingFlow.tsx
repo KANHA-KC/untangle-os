@@ -225,7 +225,6 @@ export function OnboardingFlow() {
                     className="text-xs font-medium tabular-nums text-[var(--text-secondary)]"
                   >
                     {selectedAnchors.length} of 3 top tasks selected
-                    {selectedAnchors.length >= 3 && " · Limit reached. Unselect 1 to change."}
                   </p>
                   {dumpLines.map((line, i) => {
                     const chosen = selectedAnchors.includes(line);
@@ -250,7 +249,7 @@ export function OnboardingFlow() {
                           aria-hidden="true"
                           className={`flex size-4.5 shrink-0 items-center justify-center rounded-md border ${
                             chosen
-                              ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)] text-white"
+                              ? "border-[var(--accent-terracotta)] bg-[var(--accent-terracotta)] text-[var(--on-terracotta)]"
                               : "border-[var(--text-secondary)]/40 bg-[var(--bg-surface)]"
                           }`}
                         >
@@ -266,18 +265,18 @@ export function OnboardingFlow() {
                 </div>
               )}
 
-              <div className="flex items-center justify-between pt-2">
+              <div className="flex items-center justify-end gap-3 pt-2">
                 <button
                   type="button"
                   onClick={() => setStep(1)}
-                  className="text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  className="btn-tactile rounded-full px-4 py-2.5 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
                 >
                   Back
                 </button>
                 <button
                   type="button"
                   onClick={handleFinish}
-                  className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--accent-terracotta)] px-5 py-2.5 text-sm font-medium text-white"
+                  className="btn-tactile inline-flex items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 py-2.5 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
                 >
                   <span>Go to Today</span>
                   <ArrowRight className="size-4" />

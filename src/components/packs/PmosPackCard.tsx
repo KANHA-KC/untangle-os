@@ -298,7 +298,7 @@ export function PmosPackCard() {
             <button
               type="button"
               onClick={() => logPmosPeriodStart(todayIso)}
-              className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1.5 text-xs font-medium text-white"
+              className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-terracotta)] px-3.5 py-1.5 text-xs font-medium text-[var(--on-terracotta)]"
             >
               <Plus className="size-3.5" />
               <span>My period started today</span>
@@ -596,7 +596,7 @@ export function PmosPackCard() {
                         <span
                           className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
                             checked
-                              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                               : "border-[var(--border-hairline)]"
                           }`}
                         >

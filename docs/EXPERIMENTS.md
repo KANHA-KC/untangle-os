@@ -63,3 +63,4 @@
 | F1 Carry "for tomorrow" note to the next morning | 7/8/9 | shipped 2026-12-11 — metric: `capture_created` with `source: carried_note` ÷ closures with a tomorrow note; next-day return of users who wrote one |
 | F2–F3 Branded 404/error pages + slow-load note | 3/8/9 | shipped 2026-12-11 — metric: exits from 404 via "Go to Today"; reloads after the slow-load note |
 | C1 Cut mood picker | 3/7/10 | shipped 2026-12-11 — guard: no support requests asking for mood |
+| P1 Five contrast-safe color palettes in Settings | 6/8/8 | shipped 2026-12-12 — metric: share of active users who change palette; guard: no contrast regressions (DOM scan = 0 failures) |

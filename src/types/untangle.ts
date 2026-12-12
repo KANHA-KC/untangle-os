@@ -2,7 +2,21 @@ export type ThemeMode = "light" | "dark";
 export type EnergyMode = "low" | "mid" | "high";
 export type NavTab = "today" | "rhythm" | "path" | "dump" | "calendar" | "packs";
 export type TimeBlock = "morning" | "afternoon" | "evening";
-export type TrackColor = "terracotta" | "sage" | "ochre" | "slate";
+export type TrackColor =
+  | "terracotta"
+  | "sage"
+  | "ochre"
+  | "slate"
+  | "lavender"
+  | "rose"
+  | "teal";
+
+export const TRACK_COLORS: TrackColor[] = [
+  "terracotta",
+  "sage",
+  "ochre",
+  "slate",
+];
 export type PackId = "study" | "money" | "meals" | "cycling" | "pmos";
 
 export type PmosFlow = "none" | "spotting" | "light" | "medium" | "heavy";
@@ -103,6 +117,10 @@ export interface CalendarEvent {
   id: string;
   title: string;
   dayOfMonth: number;
+  /** 4-digit year; defaults to 2026 for legacy events */
+  year?: number;
+  /** 0-indexed month (0 = Jan, 11 = Dec); defaults to 11 for legacy events */
+  month?: number;
   color: TrackColor;
   isHighlight?: boolean;
 }
@@ -165,10 +183,29 @@ export interface WeeklyResetEntry {
   createdAt: string;
 }
 
+export interface UiDesignerSettings {
+  /** Color palette id (see src/lib/palettes.ts). */
+  paletteId?: "volt" | "butter" | "glacier" | "matcha" | "apricot";
+  /** @deprecated old preset id; replaced by paletteId */
+  presetId?: string;
+  buttonStyle: "liquid-glass" | "matte" | "crisp";
+  /** @deprecated custom colors are no longer applied; palettes keep contrast safe */
+  primaryAccent?: string;
+  /** @deprecated */
+  secondaryAccent?: string;
+  /** @deprecated */
+  canvasColor?: string;
+  /** @deprecated */
+  surfaceColor?: string;
+  cornerRadius: "soft" | "default" | "pillowy";
+  glassIntensity: number; // 0..100
+}
+
 export interface UserSettings {
   name: string;
   theme: ThemeMode;
   energyMode: EnergyMode;
+  energyLevel?: number; // 0..100 continuous energy counter
   activePacks: PackId[];
   unlockedCalendar: boolean;
   unlockedPacks: boolean;
@@ -176,6 +213,7 @@ export interface UserSettings {
   hasCompletedOnboarding: boolean;
   selectedDayIndex: number; // 0..6
   addBarUses?: number; // times the Today add bar was used; hides the tip after 3
+  uiDesigner?: UiDesignerSettings;
 }
 
 export interface RhythmReflection {

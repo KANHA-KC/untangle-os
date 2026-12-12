@@ -72,7 +72,20 @@ function UntangleShell() {
     undoToast,
     triggerUndo,
     dismissUndoToast,
+    reopenOnboarding,
   } = useUntangle();
+
+  // Entry from "Start Free" / "Try without sign-up" opens the guest intro flow
+  useEffect(() => {
+    if (!localReady) return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("guest") === "1") {
+      if (state.settings.hasCompletedOnboarding) {
+        reopenOnboarding();
+      }
+      window.history.replaceState({}, "", "/app");
+    }
+  }, [localReady, state.settings.hasCompletedOnboarding, reopenOnboarding]);
 
   // New tab = new page: start at the top so the page title is not hidden under the header
   useEffect(() => {
@@ -95,7 +108,8 @@ function UntangleShell() {
   return (
     <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       <TopNav />
-      <main className="flex-1">
+      {/* Desktop leaves room for the fixed black rail (84px + 12px inset + gap) */}
+      <main className="flex-1 md:pl-[108px]">
         {activeTab === "today" && <TodayView />}
         {activeTab === "rhythm" && <RhythmView />}
         {activeTab === "path" && <PathView />}

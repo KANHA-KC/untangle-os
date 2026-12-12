@@ -9,6 +9,7 @@ import {
   ChevronRight,
   Clock,
   Download,
+  Pencil,
   Plus,
   RefreshCw,
   Sparkles,
@@ -16,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { TrackColor } from "@/types/untangle";
+import { CalendarEvent, TRACK_COLORS, TrackColor } from "@/types/untangle";
 import { CustomSelect } from "@/components/CustomSelect";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { CalmBarChart } from "@/components/CalmCharts";
@@ -40,6 +41,9 @@ const TRACK_LABELS: Record<TrackColor, string> = {
   sage: "Growth",
   ochre: "Focus",
   slate: "Life",
+  lavender: "Rest",
+  rose: "Care",
+  teal: "Deep Work",
 };
 
 const TRACK_DOTS: Record<TrackColor, string> = {
@@ -47,6 +51,9 @@ const TRACK_DOTS: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]",
   ochre: "bg-[var(--accent-ochre)]",
   slate: "bg-[var(--accent-slate)]",
+  lavender: "bg-[var(--accent-lavender)]",
+  rose: "bg-[var(--accent-rose)]",
+  teal: "bg-[var(--accent-teal)]",
 };
 
 const PILL_STYLES: Record<TrackColor, string> = {
@@ -55,7 +62,18 @@ const PILL_STYLES: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]/12 text-[var(--accent-sage)] border-[var(--accent-sage)]/25",
   ochre: "bg-[var(--accent-ochre)]/16 text-[var(--text-primary)] border-[var(--accent-ochre)]/30",
   slate: "bg-[var(--accent-slate)]/12 text-[var(--accent-slate)] border-[var(--accent-slate)]/25",
+  lavender:
+    "bg-[var(--accent-lavender)]/14 text-[var(--accent-lavender)] border-[var(--accent-lavender)]/28",
+  rose: "bg-[var(--accent-rose)]/14 text-[var(--accent-rose)] border-[var(--accent-rose)]/28",
+  teal: "bg-[var(--accent-teal)]/14 text-[var(--accent-teal)] border-[var(--accent-teal)]/28",
 };
+
+const CALENDAR_COLOR_OPTIONS: { value: TrackColor; label: string; dotClass: string }[] = [
+  { value: "terracotta", label: "Orange (Priority)", dotClass: "bg-[var(--accent-terracotta)]" },
+  { value: "slate", label: "Blue (Life)", dotClass: "bg-[var(--accent-slate)]" },
+  { value: "sage", label: "Green (Growth)", dotClass: "bg-[var(--accent-sage)]" },
+  { value: "ochre", label: "Yellow (Focus)", dotClass: "bg-[var(--accent-ochre)]" },
+];
 
 /** 0 → "12 AM", 13 → "1 PM" */
 function formatHourLabel(hour: number): string {
@@ -83,13 +101,20 @@ function getTaskMinutes(task: { timestamp?: string; title: string }): number | n
 
 const FEED_URL_STORAGE_KEY = "untangle_calendar_feed_url";
 
-function getWeekdayIndex(dayOfMonth: number): number {
-  // Dec 1, 2026 is Tuesday (index 1 when Mon = 0)
-  return dayOfMonth % 7;
+function getWeekdayIndex(year: number, month: number, dayOfMonth: number): number {
+  return (new Date(year, month, dayOfMonth).getDay() + 6) % 7;
 }
 
 export function CalendarView() {
-  const { state, addCalendarEvent, deleteCalendarEvent, toggleTaskStatus } = useUntangle();
+  const {
+    state,
+    addCalendarEvent,
+    updateCalendarEvent,
+    deleteCalendarEvent,
+    toggleTaskStatus,
+  } = useUntangle();
+  const [viewYear, setViewYear] = useState(2026);
+  const [viewMonth, setViewMonth] = useState(11); // 0-indexed: 11 = December
   const [viewMode, setViewMode] = useState<CalendarViewMode>("month");
   const [colorFilter, setColorFilter] = useState<"all" | TrackColor>("all");
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -103,11 +128,161 @@ export function CalendarView() {
   })();
   const [day, setDay] = useState(todayDate);
   const [color, setColor] = useState<TrackColor>("terracotta");
+  const [editingEventId, setEditingEventId] = useState<string | null>(null);
+  const [editEventTitle, setEditEventTitle] = useState("");
+  const [editEventDay, setEditEventDay] = useState(todayDate);
+  const [editEventColor, setEditEventColor] = useState<TrackColor>("terracotta");
+
+  const startEditingEvent = (ev: CalendarEvent) => {
+    setEditingEventId(ev.id);
+    setEditEventTitle(ev.title);
+    setEditEventDay(ev.dayOfMonth);
+    setEditEventColor(ev.color);
+  };
+
+  const handleSaveEventEdit = (e: React.FormEvent, id: string) => {
+    e.preventDefault();
+    if (!editEventTitle.trim()) return;
+    updateCalendarEvent(id, {
+      title: editEventTitle,
+      dayOfMonth: editEventDay,
+      color: editEventColor,
+    });
+    setEditingEventId(null);
+  };
+
+  const renderEventCard = (ev: CalendarEvent, compact = false) => {
+    if (editingEventId === ev.id) {
+      return (
+        <form
+          key={ev.id}
+          onSubmit={(e) => handleSaveEventEdit(e, ev.id)}
+          className="space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 text-xs"
+        >
+          <div className="flex items-center gap-1.5">
+            <input
+              autoFocus
+              type="text"
+              value={editEventTitle}
+              onChange={(e) => setEditEventTitle(e.target.value)}
+              aria-label="Event name"
+              className="h-8 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+            />
+            <input
+              type="number"
+              min={1}
+              max={31}
+              value={editEventDay}
+              onChange={(e) => setEditEventDay(Number(e.target.value) || 1)}
+              aria-label="Day of December"
+              title="Day of December"
+              className="h-8 w-14 shrink-0 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-center text-xs tabular-nums text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+            />
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {TRACK_COLORS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setEditEventColor(c)}
+                aria-label={`Select ${TRACK_LABELS[c]} color`}
+                className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium transition-colors ${
+                  editEventColor === c
+                    ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                    : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/60"
+                }`}
+              >
+                <span className={`size-1.5 rounded-full ${TRACK_DOTS[c]}`} />
+                <span>{TRACK_LABELS[c]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="flex justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => setEditingEventId(null)}
+              className="rounded-full px-3 py-1 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={!editEventTitle.trim()}
+              className="btn-tactile rounded-full bg-[var(--text-primary)] px-3 py-1 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+            >
+              Save
+            </button>
+          </div>
+        </form>
+      );
+    }
+
+    return (
+      <div
+        key={ev.id}
+        className={`flex items-center justify-between gap-2 rounded-2xl border text-xs ${
+          compact ? "px-3.5 py-2.5" : "px-4 py-3"
+        } ${PILL_STYLES[ev.color]}`}
+      >
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span
+            className={`shrink-0 rounded-full ${compact ? "size-2" : "size-2.5"} ${TRACK_DOTS[ev.color]}`}
+          />
+          <div className="min-w-0">
+            <p className={`truncate ${compact ? "font-medium" : "font-semibold"}`}>{ev.title}</p>
+            <p className="text-xs opacity-80">{TRACK_LABELS[ev.color]}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-0.5">
+          <button
+            type="button"
+            onClick={() => startEditingEvent(ev)}
+            aria-label={`Edit ${ev.title}`}
+            className="rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/70 hover:opacity-100"
+          >
+            <Pencil className={compact ? "size-3" : "size-3.5"} />
+          </button>
+          <button
+            type="button"
+            onClick={() => deleteCalendarEvent(ev.id)}
+            aria-label={`Delete ${ev.title}`}
+            className="rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/70 hover:opacity-100"
+          >
+            <X className={compact ? "size-3" : "size-3.5"} />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  const monthName = new Date(viewYear, viewMonth, 1).toLocaleString("en-US", { month: "long" });
+  const monthShort = new Date(viewYear, viewMonth, 1).toLocaleString("en-US", { month: "short" });
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const leadingOffset = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;
+  const isCurrentRealMonth = viewYear === 2026 && viewMonth === 11;
+
+  const stepMonth = (delta: -1 | 1) => {
+    const next = new Date(viewYear, viewMonth + delta, 1);
+    const nextYear = next.getFullYear();
+    const nextMonth = next.getMonth();
+    const maxDay = new Date(nextYear, nextMonth + 1, 0).getDate();
+    setViewYear(nextYear);
+    setViewMonth(nextMonth);
+    setDay((prev) => Math.min(prev, maxDay));
+  };
+
+  const monthEvents = useMemo(
+    () =>
+      state.calendarEvents.filter(
+        (e) => (e.year ?? 2026) === viewYear && (e.month ?? 11) === viewMonth
+      ),
+    [state.calendarEvents, viewYear, viewMonth]
+  );
 
   const filteredEvents = useMemo(() => {
-    if (colorFilter === "all") return state.calendarEvents;
-    return state.calendarEvents.filter((e) => e.color === colorFilter);
-  }, [state.calendarEvents, colorFilter]);
+    if (colorFilter === "all") return monthEvents;
+    return monthEvents.filter((e) => e.color === colorFilter);
+  }, [monthEvents, colorFilter]);
 
   const weeklyDensityData = useMemo(() => {
     const ranges = [
@@ -115,7 +290,7 @@ export function CalendarView() {
       { label: "Week 2", min: 7, max: 13 },
       { label: "Week 3", min: 14, max: 20 },
       { label: "Week 4", min: 21, max: 27 },
-      { label: "Week 5", min: 28, max: 31 },
+      { label: "Week 5", min: 28, max: daysInMonth },
     ];
     return ranges.map((r) => ({
       label: r.label,
@@ -123,27 +298,34 @@ export function CalendarView() {
       // Neutral color: the 4 accent colors mean event types (Priority, Growth, Focus, Life)
       color: "var(--text-secondary)",
     }));
-  }, [filteredEvents]);
+  }, [filteredEvents, daysInMonth]);
 
-  const selectedWeekdayIdx = getWeekdayIndex(day);
+  const selectedWeekdayIdx = getWeekdayIndex(viewYear, viewMonth, day);
   const weekStartDay = day - selectedWeekdayIdx;
   const weekDays = Array.from({ length: 7 }, (_, idx) => weekStartDay + idx);
 
   const getTasksForDay = (d: number) => {
-    if (d < 7 || d > 13) return [];
-    const weekday = getWeekdayIndex(d);
+    if (!isCurrentRealMonth || d < 7 || d > 13) return [];
+    const weekday = getWeekdayIndex(viewYear, viewMonth, d);
     return state.tasks.filter((t) => t.dayIndex === weekday);
   };
 
   const stepDate = (direction: -1 | 1) => {
+    if (viewMode === "month") {
+      stepMonth(direction);
+      return;
+    }
     const delta = viewMode === "week" ? 7 * direction : direction;
-    setDay((prev) => Math.min(31, Math.max(1, prev + delta)));
+    const next = new Date(viewYear, viewMonth, day + delta);
+    setViewYear(next.getFullYear());
+    setViewMonth(next.getMonth());
+    setDay(next.getDate());
   };
 
   const handleInlineAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!inlineTitle.trim()) return;
-    addCalendarEvent(inlineTitle.trim(), day, inlineColor);
+    addCalendarEvent(inlineTitle.trim(), day, inlineColor, { year: viewYear, month: viewMonth });
     setInlineTitle("");
   };
 
@@ -157,9 +339,8 @@ export function CalendarView() {
   const [syncStatus, setSyncStatus] = useState("");
   const [showFeedHelp, setShowFeedHelp] = useState(false);
 
-  // December 2026 starts on Tuesday (offset 1 from Monday)
-  const days = Array.from({ length: 31 }, (_, i) => i + 1);
-  const highlights = state.calendarEvents.filter((e) => e.isHighlight);
+  const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
+  const highlights = monthEvents.filter((e) => e.isHighlight);
 
   useEffect(() => {
     if (!isAddOpen && !isSyncOpen) return;
@@ -273,7 +454,7 @@ export function CalendarView() {
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
     if (!title.trim()) return;
-    addCalendarEvent(title.trim(), day, color);
+    addCalendarEvent(title.trim(), day, color, { year: viewYear, month: viewMonth });
     setTitle("");
     setIsAddOpen(false);
   };
@@ -321,7 +502,7 @@ export function CalendarView() {
         <span
           className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
             task.status === "done"
-              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+              ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
               : "border-[var(--border-hairline)]"
           }`}
         >
@@ -349,10 +530,10 @@ export function CalendarView() {
     </button>
   );
   const weekRangeLabel = (() => {
-    const validDays = weekDays.filter((d) => d >= 1 && d <= 31);
+    const validDays = weekDays.filter((d) => d >= 1 && d <= daysInMonth);
     const first = validDays[0] ?? 1;
-    const last = validDays[validDays.length - 1] ?? 31;
-    return `Dec ${first} – ${last}, 2026`;
+    const last = validDays[validDays.length - 1] ?? daysInMonth;
+    return `${monthShort} ${first} – ${last}, ${viewYear}`;
   })();
 
   // Important events + events per week. In day view they sit in the right column (stacked).
@@ -367,7 +548,7 @@ export function CalendarView() {
       </div>
       {highlights.length === 0 ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-4 text-xs text-[var(--text-secondary)]">
-          <span>No important events in December yet.</span>
+          <span>No important events in {monthName} yet.</span>
           <button
             type="button"
             onClick={() => setIsAddOpen(true)}
@@ -390,7 +571,7 @@ export function CalendarView() {
                 <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[h.color]}`} />
                 <span className="truncate font-medium">{h.title}</span>
               </span>
-              <span className="shrink-0 opacity-80 tabular-nums">Dec {h.dayOfMonth}</span>
+              <span className="shrink-0 opacity-80 tabular-nums">{monthShort} {h.dayOfMonth}</span>
             </button>
           ))}
         </div>
@@ -405,7 +586,7 @@ export function CalendarView() {
         </span>
       </div>
       <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-        Number of events in each week of December
+        Number of events in each week of {monthName}
       </p>
       <div className="mt-4">
         <CalmBarChart data={weeklyDensityData} height={92} />
@@ -415,17 +596,15 @@ export function CalendarView() {
   );
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14">
+    <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0">
       {/* Top Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
-              December 2026
-            </h1>
-          </div>
+          <h1 className="font-display font-medium text-2xl tracking-tight sm:text-3xl">
+            {monthName} {viewYear}
+          </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            See your events and tasks for each day of December.
+            See your events and tasks for each day of {monthName}.
           </p>
         </div>
 
@@ -457,19 +636,28 @@ export function CalendarView() {
       {/* Modern Toolbar: Date Nav + View Switcher + Color Filter */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 py-2.5">
         <div className="flex items-center gap-2">
-          <div className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5">
+          <div className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1">
             <button
               type="button"
               onClick={() => stepDate(-1)}
-              disabled={day <= 1}
-              aria-label={viewMode === "week" ? "Go to previous week" : "Go to previous day"}
-              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
+              aria-label={
+                viewMode === "month"
+                  ? "Previous month"
+                  : viewMode === "week"
+                    ? "Go to previous week"
+                    : "Go to previous day"
+              }
+              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               <ChevronLeft className="size-3.5" />
             </button>
             <button
               type="button"
-              onClick={() => setDay(todayDate)}
+              onClick={() => {
+                setViewYear(2026);
+                setViewMonth(11);
+                setDay(todayDate);
+              }}
               className="btn-tactile rounded-full px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
             >
               Today
@@ -477,46 +665,53 @@ export function CalendarView() {
             <button
               type="button"
               onClick={() => stepDate(1)}
-              disabled={day >= 31}
-              aria-label={viewMode === "week" ? "Go to next week" : "Go to next day"}
-              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] disabled:opacity-35"
+              aria-label={
+                viewMode === "month"
+                  ? "Next month"
+                  : viewMode === "week"
+                    ? "Go to next week"
+                    : "Go to next day"
+              }
+              className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
             >
               <ChevronRight className="size-3.5" />
             </button>
           </div>
           <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
             {viewMode === "day"
-              ? `${WEEKDAYS_FULL[selectedWeekdayIdx]}, Dec ${day}`
+              ? `${WEEKDAYS_FULL[selectedWeekdayIdx]}, ${monthShort} ${day}`
               : viewMode === "week"
                 ? weekRangeLabel
-                : `Selected: Dec ${day}`}
+                : `Selected: ${monthShort} ${day}`}
           </span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
           {/* Track Color Filter */}
-          <div className="hidden items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-0.5 sm:inline-flex">
+          <div className="hidden items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1 sm:inline-flex">
             <button
               type="button"
               onClick={() => setColorFilter("all")}
+              aria-pressed={colorFilter === "all"}
               className={`rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
                 colorFilter === "all"
-                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                  ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
                   : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
               }`}
             >
               All colors
             </button>
-            {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+            {TRACK_COLORS.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => setColorFilter(c)}
+                aria-pressed={colorFilter === c}
                 title={TRACK_LABELS[c]}
                 aria-label={`Show only ${TRACK_LABELS[c]} events`}
                 className={`flex items-center gap-1 rounded-full px-2 py-1 text-xs font-medium transition-colors ${
                   colorFilter === c
-                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-xs"
+                    ? "bg-[var(--bg-surface)] text-[var(--text-primary)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -529,7 +724,7 @@ export function CalendarView() {
           <div
             role="tablist"
             aria-label="Calendar view"
-            className="inline-flex items-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5"
+            className="inline-flex items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1"
           >
             {(["day", "week", "month"] as CalendarViewMode[]).map((mode) => (
               <button
@@ -540,7 +735,7 @@ export function CalendarView() {
                 onClick={() => setViewMode(mode)}
                 className={`rounded-full px-3.5 py-1 text-xs font-medium capitalize transition-all ${
                   viewMode === mode
-                    ? "bg-[var(--text-primary)] text-[var(--bg-canvas)] shadow-xs"
+                    ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
                     : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
                 }`}
               >
@@ -554,7 +749,7 @@ export function CalendarView() {
       {/* Sync Google / Work Calendar Modal */}
       {isSyncOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/15 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/15 p-4"
           onClick={() => setIsSyncOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -628,7 +823,7 @@ export function CalendarView() {
                   value={feedUrl}
                   onChange={(e) => setFeedUrl(e.target.value)}
                   placeholder="https://calendar.google.com/calendar/ical/.../basic.ics"
-                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
 
@@ -644,12 +839,7 @@ export function CalendarView() {
                       ariaLabel="Color for imported events"
                       size="md"
                       className="w-full"
-                      options={[
-                        { value: "slate", label: "Blue (Life)", dotClass: "bg-[var(--accent-slate)]" },
-                        { value: "terracotta", label: "Orange (Priority)", dotClass: "bg-[var(--accent-terracotta)]" },
-                        { value: "sage", label: "Green (Growth)", dotClass: "bg-[var(--accent-sage)]" },
-                        { value: "ochre", label: "Yellow (Focus)", dotClass: "bg-[var(--accent-ochre)]" },
-                      ]}
+                      options={CALENDAR_COLOR_OPTIONS}
                     />
                   </div>
                 </div>
@@ -713,7 +903,7 @@ export function CalendarView() {
       {/* Add Event Popup Modal */}
       {isAddOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/15 backdrop-blur-xs p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/15 p-4"
           onClick={() => setIsAddOpen(false)}
           role="dialog"
           aria-modal="true"
@@ -730,7 +920,7 @@ export function CalendarView() {
                   Add event
                 </h2>
                 <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                  Add an event to a day in December 2026.
+                  Add an event to a day in {monthName} {viewYear}.
                 </p>
               </div>
               <button
@@ -754,23 +944,29 @@ export function CalendarView() {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="For example: Dentist appointment"
-                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                    Day (Dec 2026)
+                    Date
                   </label>
                   <input
-                    type="number"
-                    min={1}
-                    max={31}
-                    value={day}
-                    onChange={(e) => setDay(Math.min(31, Math.max(1, Number(e.target.value) || 1)))}
-                    aria-label="Day of month"
-                    className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
+                    type="date"
+                    min="2026-12-01"
+                    max="2026-12-31"
+                    value={`2026-12-${String(day).padStart(2, "0")}`}
+                    onChange={(e) => {
+                      const parts = e.target.value.split("-");
+                      const parsedDay = Number(parts[2]);
+                      if (!Number.isNaN(parsedDay) && parsedDay >= 1 && parsedDay <= 31) {
+                        setDay(parsedDay);
+                      }
+                    }}
+                    aria-label="Event date"
+                    className="mt-1.5 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-sm text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none"
                   />
                 </div>
 
@@ -785,12 +981,7 @@ export function CalendarView() {
                       ariaLabel="Event color"
                       size="md"
                       className="w-full"
-                      options={[
-                        { value: "terracotta", label: "Orange (Priority)", dotClass: "bg-[var(--accent-terracotta)]" },
-                        { value: "slate", label: "Blue (Life)", dotClass: "bg-[var(--accent-slate)]" },
-                        { value: "sage", label: "Green (Growth)", dotClass: "bg-[var(--accent-sage)]" },
-                        { value: "ochre", label: "Yellow (Focus)", dotClass: "bg-[var(--accent-ochre)]" },
-                      ]}
+                      options={CALENDAR_COLOR_OPTIONS}
                     />
                   </div>
                 </div>
@@ -832,13 +1023,17 @@ export function CalendarView() {
             </div>
 
             <div className="grid grid-cols-7">
-              {/* Dec 1, 2026 is Tuesday -> 1 leading spacer */}
-              <div className="min-h-[96px] border-r border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40" />
+              {Array.from({ length: leadingOffset }).map((_, idx) => (
+                <div
+                  key={`lead-${idx}`}
+                  className="min-h-[96px] border-r border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/40"
+                />
+              ))}
 
               {days.map((d) => {
                 const dayEvents = filteredEvents.filter((e) => e.dayOfMonth === d);
                 const dayTasks = getTasksForDay(d);
-                const isToday = d === todayDate;
+                const isToday = isCurrentRealMonth && d === todayDate;
                 const isSelected = d === day;
                 const visibleEvents = dayEvents.slice(0, 2);
                 const overflowCount = dayEvents.length - visibleEvents.length;
@@ -878,7 +1073,7 @@ export function CalendarView() {
                             setDay(d);
                             setIsAddOpen(true);
                           }}
-                          aria-label={`Add event on Dec ${d}`}
+                          aria-label={`Add event on ${monthShort} ${d}`}
                           className="flex size-5 items-center justify-center rounded-full text-[var(--text-secondary)] opacity-0 transition-opacity group-hover:opacity-100 hover:bg-[var(--bg-surface)] hover:text-[var(--text-primary)]"
                         >
                           <Plus className="size-3" />
@@ -925,16 +1120,11 @@ export function CalendarView() {
           {/* Selected Day Agenda Panel */}
           <aside className="flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
             <div>
-              <div className="flex items-start justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
-                <div>
-                  <p className="text-xs font-medium tracking-wide text-[var(--text-secondary)] uppercase">
-                    Selected Day
-                  </p>
-                  <h2 className="mt-0.5 font-display font-medium text-xl tracking-tight">
-                    {WEEKDAYS_FULL[selectedWeekdayIdx]}, Dec {day}
-                  </h2>
-                </div>
-                {day === todayDate && (
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border-hairline)] pb-4">
+                <h2 className="font-display font-medium text-xl tracking-tight">
+                  {WEEKDAYS_FULL[selectedWeekdayIdx]}, {monthShort} {day}
+                </h2>
+                {isCurrentRealMonth && day === todayDate && (
                   <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--bg-canvas)]">
                     Today
                   </span>
@@ -958,32 +1148,11 @@ export function CalendarView() {
 
                 {selectedDayEvents.length === 0 ? (
                   <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 px-3.5 py-4 text-center text-xs text-[var(--text-secondary)]">
-                    No events on Dec {day}. Add an event below.
+                    No events on {monthShort} {day}. Add an event below.
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    {selectedDayEvents.map((ev) => (
-                      <div
-                        key={ev.id}
-                        className={`flex items-center justify-between gap-2 rounded-2xl border px-3.5 py-2.5 text-xs ${PILL_STYLES[ev.color]}`}
-                      >
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className={`size-2 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
-                          <div className="min-w-0">
-                            <p className="truncate font-medium">{ev.title}</p>
-                            <p className="text-xs opacity-75">{TRACK_LABELS[ev.color]}</p>
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => deleteCalendarEvent(ev.id)}
-                          aria-label={`Delete ${ev.title}`}
-                          className="shrink-0 rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/60 hover:opacity-100"
-                        >
-                          <X className="size-3" />
-                        </button>
-                      </div>
-                    ))}
+                    {selectedDayEvents.map((ev) => renderEventCard(ev, true))}
                   </div>
                 )}
               </div>
@@ -1006,7 +1175,7 @@ export function CalendarView() {
                           <span
                             className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
                               task.status === "done"
-                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                                 : "border-[var(--border-hairline)]"
                             }`}
                           >
@@ -1035,15 +1204,15 @@ export function CalendarView() {
             {/* Inline Quick-Add Form */}
             <form onSubmit={handleInlineAdd} className="mt-5 border-t border-[var(--border-hairline)] pt-4">
               <label className="block text-xs font-medium text-[var(--text-secondary)]">
-                Add an event to Dec {day}
+                Add an event to {monthShort} {day}
               </label>
-              <div className="mt-2 flex items-center gap-1.5">
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <input
                   type="text"
                   value={inlineTitle}
                   onChange={(e) => setInlineTitle(e.target.value)}
                   placeholder="Event name"
-                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                  className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <button
                   type="submit"
@@ -1054,8 +1223,8 @@ export function CalendarView() {
                   <Plus className="size-3.5" />
                 </button>
               </div>
-              <div className="mt-2 flex items-center gap-1.5">
-                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+              <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                {TRACK_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -1079,8 +1248,8 @@ export function CalendarView() {
       {viewMode === "week" && (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
           {weekDays.map((d, idx) => {
-            const inMonth = d >= 1 && d <= 31;
-            const isToday = inMonth && d === todayDate;
+            const inMonth = d >= 1 && d <= daysInMonth;
+            const isToday = isCurrentRealMonth && inMonth && d === todayDate;
             const isSelected = inMonth && d === day;
             const dayEvents = inMonth ? filteredEvents.filter((e) => e.dayOfMonth === d) : [];
             const dayTasks = inMonth ? getTasksForDay(d) : [];
@@ -1114,8 +1283,8 @@ export function CalendarView() {
                       >
                         {WEEKDAYS_SHORT[idx]}
                       </span>
-                      <span className="text-sm font-semibold tabular-nums">
-                        {inMonth ? `Dec ${d}` : "—"}
+                      <span className="whitespace-nowrap text-sm font-semibold tabular-nums">
+                        {inMonth ? `${monthShort} ${d}` : "—"}
                       </span>
                     </div>
                     {isToday && (
@@ -1168,7 +1337,7 @@ export function CalendarView() {
                             <span
                               className={`mt-0.5 flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
                                 task.status === "done"
-                                  ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-white"
+                                  ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
                                   : "border-[var(--border-hairline)]"
                               }`}
                             >
@@ -1191,7 +1360,7 @@ export function CalendarView() {
                       ))}
 
                       {dayEvents.length === 0 && dayTasks.length === 0 && (
-                        <p className="py-6 text-center text-xs text-[var(--text-secondary)]/60">
+                        <p className="py-6 text-center text-xs text-[var(--text-secondary)]">
                           No events
                         </p>
                       )}
@@ -1229,7 +1398,7 @@ export function CalendarView() {
                   Schedule for this day
                 </p>
                 <h2 className="mt-0.5 font-display font-medium text-2xl tracking-tight">
-                  {WEEKDAYS_FULL[selectedWeekdayIdx]}, December {day}
+                  {WEEKDAYS_FULL[selectedWeekdayIdx]}, {monthName} {day}
                 </h2>
               </div>
               {day === todayDate && (
@@ -1247,32 +1416,11 @@ export function CalendarView() {
               </h3>
               {selectedDayEvents.length === 0 ? (
                 <p className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 px-4 py-3 text-xs text-[var(--text-secondary)]">
-                  No events on Dec {day}.
+                  No events on {monthShort} {day}.
                 </p>
               ) : (
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                  {selectedDayEvents.map((ev) => (
-                    <div
-                      key={ev.id}
-                      className={`flex items-center justify-between gap-2 rounded-2xl border px-4 py-3 text-xs ${PILL_STYLES[ev.color]}`}
-                    >
-                      <div className="flex min-w-0 items-center gap-2.5">
-                        <span className={`size-2.5 shrink-0 rounded-full ${TRACK_DOTS[ev.color]}`} />
-                        <div className="min-w-0">
-                          <p className="truncate font-semibold">{ev.title}</p>
-                          <p className="text-xs opacity-80">{TRACK_LABELS[ev.color]}</p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => deleteCalendarEvent(ev.id)}
-                        aria-label={`Delete ${ev.title}`}
-                        className="shrink-0 rounded-full p-1 opacity-60 hover:bg-[var(--bg-surface)]/70 hover:opacity-100"
-                      >
-                        <X className="size-3.5" />
-                      </button>
-                    </div>
-                  ))}
+                  {selectedDayEvents.map((ev) => renderEventCard(ev, false))}
                 </div>
               )}
             </div>
@@ -1305,7 +1453,7 @@ export function CalendarView() {
                       <div className="min-w-0 flex-1 space-y-2">
                         {isNowHour && (
                           <div className="flex items-center gap-2">
-                            <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-xs font-semibold text-white tabular-nums">
+                            <span className="rounded-full bg-[var(--accent-terracotta)] px-2 py-0.5 text-xs font-semibold text-[var(--on-terracotta)] tabular-nums">
                               Now · {nowMinutes.label}
                             </span>
                             <div className="h-px flex-1 border-t border-dashed border-[var(--accent-terracotta)]/60" />
@@ -1326,7 +1474,7 @@ export function CalendarView() {
               onSubmit={handleInlineAdd}
               className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
             >
-              <h3 className="text-sm font-semibold">Add an event to Dec {day}</h3>
+              <h3 className="text-sm font-semibold">Add an event to {monthShort} {day}</h3>
               <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
                 Type a name and select a color.
               </p>
@@ -1335,10 +1483,10 @@ export function CalendarView() {
                 value={inlineTitle}
                 onChange={(e) => setInlineTitle(e.target.value)}
                 placeholder="For example: Team meeting"
-                className="mt-3 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)]/60 focus:border-[var(--text-primary)] focus:outline-none"
+                className="mt-3 h-10 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
               />
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                {TRACK_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"

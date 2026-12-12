@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
-import { TrackColor } from "@/types/untangle";
+import { TRACK_COLORS, TrackColor } from "@/types/untangle";
 import { RitualGardenIllustration } from "@/components/Illustrations";
 import { CalmBarChart, CalmTrendLine } from "@/components/CalmCharts";
 
@@ -16,6 +16,9 @@ const COLOR_DOT: Record<TrackColor, string> = {
   sage: "bg-[var(--accent-sage)]",
   ochre: "bg-[var(--accent-ochre)]",
   slate: "bg-[var(--accent-slate)]",
+  lavender: "bg-[var(--accent-lavender)]",
+  rose: "bg-[var(--accent-rose)]",
+  teal: "bg-[var(--accent-teal)]",
 };
 
 const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -148,16 +151,16 @@ export function RhythmView() {
   return (
     <div
       ref={containerRef}
-      className="mx-auto max-w-6xl space-y-8 px-4 py-8 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:pb-14"
+      className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0"
     >
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="font-display tracking-tight font-medium text-2xl text-balance sm:text-3xl">
-            Daily habits
+            Daily rituals
           </h1>
           <p className="mt-1 text-sm text-[var(--text-secondary)] text-pretty">
-            Mark a habit when you do it. A missed day does not reset your count.
+            Mark a ritual when you do it. A missed day does not reset your count.
           </p>
         </div>
 
@@ -169,7 +172,7 @@ export function RhythmView() {
             className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
           >
             <Plus className="size-3.5" />
-            <span>Add habit</span>
+            <span>Add ritual</span>
           </button>
         )}
       </div>
@@ -185,7 +188,7 @@ export function RhythmView() {
               type="text"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="Habit name (example: Gym)"
+              placeholder="Ritual name (example: Gym)"
               className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
             />
             <input
@@ -201,7 +204,7 @@ export function RhythmView() {
             <div className="flex flex-wrap items-center gap-4">
               <div className="flex items-center gap-2">
                 <span className="text-xs text-[var(--text-secondary)]">Color:</span>
-                {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                {TRACK_COLORS.map((c) => (
                   <button
                     key={c}
                     type="button"
@@ -221,7 +224,7 @@ export function RhythmView() {
                   onChange={(e) => setNewLowEnergy(e.target.checked)}
                   className="size-3.5 accent-[var(--accent-sage)]"
                 />
-                <span>Show this habit on Low energy days</span>
+                <span>Show this ritual on Low energy days</span>
               </label>
             </div>
 
@@ -237,7 +240,7 @@ export function RhythmView() {
                 type="submit"
                 className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
               >
-                Add habit
+                Add ritual
               </button>
             </div>
           </div>
@@ -249,11 +252,8 @@ export function RhythmView() {
       <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
         <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1 space-y-2.5">
-            <p className="text-xs font-medium text-[var(--text-secondary)]">
-              {DAY_NAMES[selectedDayIndex]} summary
-            </p>
             <h2 className="font-display tracking-tight font-medium text-xl text-balance sm:text-2xl tabular-nums">
-              {doneTodayCount} of {totalCount} habits done today
+              {doneTodayCount} of {totalCount} {totalCount === 1 ? "ritual" : "rituals"} done today
             </h2>
             <p className="text-xs text-[var(--text-secondary)] text-pretty tabular-nums">
               {lifetimeDaysTotal} days done in total · {weeklyDoneTotal} of {weeklyPossibleTotal} this week
@@ -285,9 +285,9 @@ export function RhythmView() {
           <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold">Habits done in the last 7 days</h3>
+                <h3 className="text-sm font-semibold">Rituals done in the last 7 days</h3>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Percent of habits done each day
+                  Percent of rituals done each day
                 </p>
               </div>
               <span className="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs font-medium text-[var(--accent-sage)] tabular-nums">
@@ -317,9 +317,9 @@ export function RhythmView() {
           <div className="rhythm-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
             <div className="mb-3 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-semibold">Habits done each day</h3>
+                <h3 className="text-sm font-semibold">Rituals done each day</h3>
                 <p className="text-xs text-[var(--text-secondary)]">
-                  Number of habits done each day
+                  Number of rituals done each day
                 </p>
               </div>
               <span className="text-xs text-[var(--text-secondary)] tabular-nums">
@@ -351,7 +351,7 @@ export function RhythmView() {
         {habits.length === 0 ? (
           <div className="col-span-full rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
             <p className="text-sm text-[var(--text-secondary)] text-pretty">
-              No habits yet. Start with 1 small habit, for example: drink a glass of water after you wake up.
+              No rituals yet. Start with 1 small ritual, for example: drink a glass of water after you wake up.
             </p>
             <button
               type="button"
@@ -359,7 +359,7 @@ export function RhythmView() {
               className="btn-tactile mt-4 inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
             >
               <Plus className="size-3.5" />
-              <span>Add habit</span>
+              <span>Add ritual</span>
             </button>
           </div>
         ) : (
@@ -475,8 +475,8 @@ export function RhythmView() {
                         type="text"
                         value={editTitle}
                         onChange={(e) => setEditTitle(e.target.value)}
-                        placeholder="Habit name"
-                        aria-label="Habit name"
+                        placeholder="Ritual name"
+                        aria-label="Ritual name"
                         className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
                       />
                       <input
@@ -489,7 +489,7 @@ export function RhythmView() {
                       />
                       <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                         <div className="flex items-center gap-1.5">
-                          {(["terracotta", "sage", "ochre", "slate"] as TrackColor[]).map((c) => (
+                          {TRACK_COLORS.map((c) => (
                             <button
                               key={c}
                               type="button"
@@ -567,7 +567,7 @@ export function RhythmView() {
                     onClick={() => handleTickToday(habit.id, doneToday)}
                     className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium ${
                       doneToday
-                        ? "bg-[var(--accent-sage)] text-white"
+                        ? "bg-[var(--accent-sage)] text-[var(--on-sage)]"
                         : "bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90"
                     }`}
                   >

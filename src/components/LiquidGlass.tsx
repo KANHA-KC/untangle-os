@@ -30,11 +30,12 @@ export function LiquidGlass({
     const el = ref.current;
     if (!el) return;
 
+    // Tuned presets from the liquid-glass skill: pill navs, subtle cards, default panels
     const defaults: LiquidGlassOptions =
       variant === "pill"
-        ? { scale: -85, chroma: 4.5, border: 0.09, blur: 3, saturate: 1.5, fallbackBlur: 18 }
+        ? { scale: -85, chroma: 4.5, border: 0.09, blur: 2, saturate: 1.6, fallbackBlur: 12 }
         : variant === "card"
-        ? { scale: -65, chroma: 4, border: 0.07, blur: 2, saturate: 1.4, fallbackBlur: 14 }
+        ? { scale: -60, chroma: 4, border: 0.07, blur: 3, saturate: 1.5, fallbackBlur: 16 }
         : variant === "menu"
         ? { scale: -75, chroma: 4, border: 0.08, blur: 10, radius: 18, fallbackBlur: 20 }
         : { scale: -112, chroma: 6, border: 0.07, blur: 3, saturate: 1.5, fallbackBlur: 18 };
