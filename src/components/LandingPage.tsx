@@ -953,11 +953,10 @@ export function LandingPage() {
                   </span>
                 </h2>
                 <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
-                  Use Untangle free while I&apos;m building (I promise it won&apos;t be expensive
-                  later). Let&apos;s co-create a better place to track and win in life.
+                  Let&apos;s co-create a better place to track and win in life.
                 </p>
 
-                <div className="mt-8 border-t border-[var(--border-hairline)] pt-6">
+                <div className="mt-7">
                   <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
                     Coming Next
                   </div>
