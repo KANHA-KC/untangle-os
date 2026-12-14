@@ -4,6 +4,7 @@ import React, { useState } from "react";
 
 export interface TrendPoint {
   label: string;
+  shortLabel?: string;
   value: number;
   detail?: string;
 }
@@ -59,10 +60,8 @@ export function CalmTrendLine({
 
   const W = 280;
   const H = height;
-  const padX = 12;
   const padTop = 10;
   const padBot = 10;
-  const usableW = W - padX * 2;
   const usableH = H - padTop - padBot;
 
   const computedMax = Math.max(
@@ -72,10 +71,7 @@ export function CalmTrendLine({
   );
 
   const coords: [number, number][] = data.map((d, i) => {
-    const x =
-      data.length === 1
-        ? W / 2
-        : padX + (i / (data.length - 1)) * usableW;
+    const x = ((i + 0.5) / data.length) * W;
     const ratio = Math.min(1, Math.max(0, d.value / computedMax));
     const y = padTop + usableH - ratio * usableH;
     return [x, y];
@@ -109,79 +105,90 @@ export function CalmTrendLine({
           </span>
         )}
       </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        className="w-full overflow-visible"
-        style={{ height }}
-        role="img"
-        aria-label="Trendline chart"
-      >
-        {/* Subtle dashed baseline */}
-        <line
-          x1={padX}
-          y1={H - padBot}
-          x2={W - padX}
-          y2={H - padBot}
-          stroke="var(--border-hairline)"
-          strokeWidth="1"
-          strokeDasharray="2 4"
-        />
-        <line
-          x1={padX}
-          y1={padTop + usableH * 0.5}
-          x2={W - padX}
-          y2={padTop + usableH * 0.5}
-          stroke="var(--border-hairline)"
-          strokeOpacity="0.65"
-          strokeWidth="1"
-          strokeDasharray="2 4"
-        />
-
-        {/* Soft area tint */}
-        {areaPath && <path d={areaPath} fill={color} fillOpacity={0.12} />}
-
-        {/* Smooth trendline */}
-        {linePath && (
-          <path
-            d={linePath}
-            fill="none"
-            stroke={color}
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
+      <div className="relative w-full" style={{ height }}>
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className="h-full w-full overflow-visible"
+          role="img"
+          aria-label="Trendline chart"
+        >
+          {/* Subtle dashed baseline */}
+          <line
+            x1={0}
+            y1={H - padBot}
+            x2={W}
+            y2={H - padBot}
+            stroke="var(--border-hairline)"
+            strokeWidth="1"
+            strokeDasharray="2 4"
+            vectorEffect="non-scaling-stroke"
           />
-        )}
+          <line
+            x1={0}
+            y1={padTop + usableH * 0.5}
+            x2={W}
+            y2={padTop + usableH * 0.5}
+            stroke="var(--border-hairline)"
+            strokeOpacity="0.65"
+            strokeWidth="1"
+            strokeDasharray="2 4"
+            vectorEffect="non-scaling-stroke"
+          />
 
-        {/* Interactive nodes */}
-        {coords.map(([x, y], i) => {
+          {/* Soft area tint */}
+          {areaPath && <path d={areaPath} fill={color} fillOpacity={0.12} />}
+
+          {/* Smooth trendline */}
+          {linePath && (
+            <path
+              d={linePath}
+              fill="none"
+              stroke={color}
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+        </svg>
+
+        {/* Crisp non-stretched interactive nodes aligned to column centers */}
+        {coords.map(([, y], i) => {
           const isActive = activeIdx === i;
+          const leftPct = `${((i + 0.5) / data.length) * 100}%`;
+          const topPct = `${(y / H) * 100}%`;
           return (
-            <g key={data[i].label + i}>
-              <circle
-                cx={x}
-                cy={y}
-                r={10}
-                fill="transparent"
-                className="cursor-pointer"
-                onMouseEnter={() => setActiveIdx(i)}
-                onMouseLeave={() => setActiveIdx(null)}
+            <button
+              key={data[i].label + i}
+              type="button"
+              aria-label={`${data[i].label}: ${data[i].detail ?? `${data[i].value}${unit}`}`}
+              onMouseEnter={() => setActiveIdx(i)}
+              onMouseLeave={() => setActiveIdx(null)}
+              onFocus={() => setActiveIdx(i)}
+              onBlur={() => setActiveIdx(null)}
+              style={{ left: leftPct, top: topPct }}
+              className="absolute flex size-5 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center focus:outline-none"
+            >
+              <span
+                className="block rounded-full transition-transform duration-150"
+                style={{
+                  width: isActive ? 8 : 5.5,
+                  height: isActive ? 8 : 5.5,
+                  backgroundColor: isActive ? color : "var(--bg-surface)",
+                  border: `${isActive ? 2 : 1.75}px solid ${color}`,
+                }}
               />
-              <circle
-                cx={x}
-                cy={y}
-                r={isActive ? 4 : 2.6}
-                fill={isActive ? color : "var(--bg-surface)"}
-                stroke={color}
-                strokeWidth={isActive ? 2 : 1.75}
-                className="pointer-events-none transition-all duration-150"
-              />
-            </g>
+            </button>
           );
         })}
-      </svg>
+      </div>
 
       {showLabels && (
-        <div className="flex items-center justify-between px-1 text-xs text-[var(--text-secondary)] tabular-nums">
+        <div
+          className="grid text-center text-xs text-[var(--text-secondary)] tabular-nums"
+          style={{ gridTemplateColumns: `repeat(${data.length}, minmax(0, 1fr))` }}
+        >
           {data.map((d, i) => (
             <span
               key={d.label + i}
@@ -189,7 +196,7 @@ export function CalmTrendLine({
                 activeIdx === i ? "font-semibold text-[var(--text-primary)]" : ""
               }
             >
-              {d.label}
+              {d.shortLabel ?? d.label}
             </span>
           ))}
         </div>
@@ -408,6 +415,64 @@ export function CalmProgressRing({
           {label}
         </span>
       )}
+    </div>
+  );
+}
+
+/**
+ * GitHub / coding-platform style daily contribution tiles with fixed intensity levels
+ * (0, 1-2, 3-4, 5-7, 8+) and exact daily counts so progress visibly scales.
+ */
+export function CalmContributionHeatmap({
+  data,
+  todayIndex,
+  unit = "tasks",
+}: {
+  data: TrendPoint[];
+  todayIndex?: number;
+  unit?: string;
+}) {
+  const getLevel = (v: number): 0 | 1 | 2 | 3 | 4 => {
+    if (v <= 0) return 0;
+    if (v <= 2) return 1;
+    if (v <= 4) return 2;
+    if (v <= 7) return 3;
+    return 4;
+  };
+
+  const levelClasses: Record<0 | 1 | 2 | 3 | 4, string> = {
+    0: "bg-[var(--text-primary)]/8 text-[var(--text-secondary)]/70 border border-[var(--text-primary)]/10",
+    1: "bg-[var(--accent-sage)]/25 text-[var(--text-primary)] border border-[var(--accent-sage)]/30",
+    2: "bg-[var(--accent-sage)]/50 text-[var(--text-primary)] border border-[var(--accent-sage)]/55",
+    3: "bg-[var(--accent-sage)]/75 text-[var(--on-sage)] border border-[var(--accent-sage)]/80",
+    4: "bg-[var(--text-primary)] text-[var(--bg-canvas)] border border-[var(--text-primary)]",
+  };
+
+  return (
+    <div className="grid grid-cols-7 gap-1.5" role="list" aria-label="Daily tasks completed">
+      {data.map((d, idx) => {
+        const level = getLevel(d.value);
+        const isToday = todayIndex === idx;
+        return (
+          <div
+            key={`${d.label}-${idx}`}
+            role="listitem"
+            aria-label={`${d.label}: ${d.value} ${unit} done`}
+            className="flex flex-col items-center gap-1"
+          >
+            <span
+              className={`flex h-9 w-full items-center justify-center rounded-xl text-xs font-semibold tabular-nums transition-all duration-150 ${levelClasses[level]} ${
+                isToday ? "ring-2 ring-[var(--text-primary)]/35 ring-offset-1 ring-offset-transparent" : ""
+              }`}
+            >
+              {d.value}
+            </span>
+            <span className="text-[11px] font-medium text-[var(--text-secondary)]">
+              {d.shortLabel ?? d.label}
+            </span>
+          </div>
+        );
+      })}
     </div>
   );
 }

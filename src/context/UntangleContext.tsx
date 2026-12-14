@@ -402,6 +402,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
               totalDays: h.totalDays ?? h.weeklyLog.filter(Boolean).length,
               weeklyLog: [false, false, false, false, false, false, false],
             }));
+            parsed.tasks = (parsed.tasks ?? []).filter((t) => t.status !== "done");
           }
           const sanitized = sanitizeRemoteState(parsed);
           // Older saves kept the theme inside the workspace: use it once if no device theme is set yet
@@ -540,6 +541,17 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
         if (useRemote) {
           const remote = sanitizeRemoteState(data.state as UntangleState);
+          const currentWeek = getCurrentWeekKey();
+          const remoteFromEarlierWeek =
+            remoteUpdatedMs > 0 && getCurrentWeekKey(new Date(remoteUpdatedMs)) !== currentWeek;
+          if (remoteFromEarlierWeek) {
+            remote.habits = (remote.habits ?? []).map((h) => ({
+              ...h,
+              totalDays: h.totalDays ?? h.weeklyLog.filter(Boolean).length,
+              weeklyLog: [false, false, false, false, false, false, false],
+            }));
+            remote.tasks = (remote.tasks ?? []).filter((t) => t.status !== "done");
+          }
           const name =
             !remote.settings?.name || remote.settings.name === "Alex"
               ? user.name
@@ -553,7 +565,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
               JSON.stringify({ savedAt: new Date().toISOString(), owner, state: JSON.parse(localJson) })
             );
           }
-          syncedSnapshotRef.current = nextJson;
+          syncedSnapshotRef.current = remoteFromEarlierWeek ? null : nextJson;
           localStorage.setItem(STORAGE_KEY, nextJson);
           localStorage.setItem(STATE_UPDATED_AT_KEY, String(remoteUpdatedMs));
           // Keep this device's theme; the cloud copy's theme is ignored

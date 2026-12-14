@@ -31,6 +31,7 @@ import {
 import { CustomSelect } from "@/components/CustomSelect";
 import { formatMoney } from "@/lib/currency";
 import {
+  CalmContributionHeatmap,
   CalmProgressRing,
   CalmStackedBar,
   CalmTrendLine,
@@ -95,7 +96,6 @@ export function TodayView() {
     letGoYesterdayTask,
     rollOverRemainingToday,
     toggleHabitDay,
-    toggleHabitToday,
     toggleReminder,
     addReminder,
     deleteReminder,
@@ -162,10 +162,6 @@ export function TodayView() {
     state.dailyClosure.letGoNote
       ? state.dailyClosure.letGoNote
       : null;
-  const lowEnergyAnchor = state.tasks.find(
-    (t) => t.dayIndex === state.settings.selectedDayIndex && t.isAnchor && t.status === "todo"
-  );
-  const lowEnergyRituals = state.habits.filter((h) => h.showInLowEnergy).slice(0, 2);
 
   const { contextSafe } = useGSAP(
     () => {
@@ -261,6 +257,13 @@ export function TodayView() {
       setSmartRouteBadge("Added to Reminders");
     } else if (resolvedDest === "schedule") {
       const lower = raw.toLowerCase();
+      const currentHour = new Date().getHours();
+      const defaultBlock: TimeBlock =
+        currentHour >= 6 && currentHour < 12
+          ? "morning"
+          : currentHour >= 12 && currentHour < 17
+            ? "afternoon"
+            : "evening";
       const block: TimeBlock = clock
         ? clock.hour24 < 12
           ? "morning"
@@ -271,7 +274,9 @@ export function TodayView() {
           ? "evening"
           : lower.includes("afternoon")
             ? "afternoon"
-            : "morning";
+            : lower.includes("morning")
+              ? "morning"
+              : defaultBlock;
       flashTask(
         addTask(raw, {
           isAnchor: anchors.length < 3,
@@ -366,7 +371,9 @@ export function TodayView() {
     setTimeout(() => setNoteSavedToast(false), 2000);
   };
 
+  const todayDayIdx = (new Date().getDay() + 6) % 7;
   const stones = WEEK_DAYS.map((_, idx) => {
+    if (idx > todayDayIdx) return false;
     const hasCompletedTask = state.tasks.some(
       (t) => t.dayIndex === idx && t.status === "done"
     );
@@ -376,7 +383,7 @@ export function TodayView() {
   const activeDaysCount = stones.filter(Boolean).length;
 
   const doneAnchorsCount = anchors.filter((a) => a.status === "done").length;
-  const dailyTarget = energy === "low" ? 1 : Math.max(1, anchors.length);
+  const dailyTarget = Math.max(1, anchors.length);
   const dailyGoalReached = anchors.length > 0 && doneAnchorsCount >= dailyTarget;
   const nextAnchorId = anchors.find((a) => a.status === "todo")?.id;
 
@@ -507,25 +514,27 @@ export function TodayView() {
       <RiverStonesGraphic days={stones} labels={WEEK_DAYS} />
 
       <div className="mt-2 border-t border-[var(--border-hairline)] pt-3">
-        <div className="mb-1 flex items-center justify-between text-xs text-[var(--text-secondary)]">
+        <div className="mb-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
           <span>Tasks done each day</span>
           <span className="tabular-nums">
-            {state.tasks.filter((t) => t.status === "done").length} done this week
+            {state.tasks.filter((t) => t.status === "done" && t.dayIndex <= todayDayIdx).length} done this week
           </span>
         </div>
-        <CalmTrendLine
+        <CalmContributionHeatmap
+          todayIndex={todayDayIdx}
+          unit="tasks"
           data={WEEK_DAYS.map((d, idx) => {
-            const doneCount = state.tasks.filter(
-              (t) => t.dayIndex === idx && t.status === "done"
-            ).length;
+            const doneCount =
+              idx > todayDayIdx
+                ? 0
+                : state.tasks.filter((t) => t.dayIndex === idx && t.status === "done").length;
             return {
-              label: d[0],
+              label: d,
+              shortLabel: d[0],
               value: doneCount,
               detail: `${doneCount} done`,
             };
           })}
-          color="var(--text-primary)"
-          height={54}
         />
       </div>
 
@@ -560,11 +569,9 @@ export function TodayView() {
               </h1>
               <p className="text-sm text-[var(--text-secondary)]">
                 {selectedDateLabel} ·{" "}
-                {energy === "low"
-                  ? "Low energy. Do only 1 top task today. That is enough."
-                  : energy === "high"
-                  ? "High energy. All tools are open."
-                  : "Normal energy"}
+                {state.settings.energyLevel ??
+                  (energy === "low" ? 20 : energy === "mid" ? 55 : 90)}
+                % energy
               </p>
             </div>
             <DeskAtmosphereIllustration className="hidden h-14 w-24 shrink-0 sm:block" />
@@ -1134,7 +1141,6 @@ export function TodayView() {
                     <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                       {blockTasks.map((task) => {
                         const done = task.status === "done";
-                        const dimmed = energy === "low" && !task.isAnchor;
                         const isDragging = draggingTaskId === task.id;
                         return (
                           <div
@@ -1153,7 +1159,7 @@ export function TodayView() {
                               flashId === task.id
                                 ? "bg-[var(--accent-sage)]/15"
                                 : "hover:bg-[var(--bg-subtle)]/60"
-                            } ${isDragging ? "opacity-40" : dimmed ? "opacity-40" : "opacity-100"}`}
+                            } ${isDragging ? "opacity-40" : "opacity-100"}`}
                           >
                             <span
                               aria-hidden="true"
@@ -1474,52 +1480,6 @@ export function TodayView() {
                     />
                   </div>
                 </div>
-
-                {energy === "low" && (lowEnergyAnchor || lowEnergyRituals.length > 0) && (
-                  <div className="mt-3.5 space-y-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3">
-                    <div className="text-xs font-medium text-[var(--text-secondary)]">
-                      Low energy: do only these today
-                    </div>
-                    {lowEnergyAnchor && (
-                      <button
-                        type="button"
-                        onClick={() => toggleTaskStatus(lowEnergyAnchor.id)}
-                        className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
-                      >
-                        <span className="size-3.5 shrink-0 rounded-full border border-[var(--text-secondary)]/50" />
-                        <span className="truncate font-medium">{lowEnergyAnchor.title}</span>
-                      </button>
-                    )}
-                    {lowEnergyRituals.map((ritual) => {
-                      const done = Boolean(ritual.weeklyLog[state.settings.selectedDayIndex]);
-                      return (
-                        <button
-                          key={ritual.id}
-                          type="button"
-                          onClick={() => toggleHabitToday(ritual.id)}
-                          className="btn-tactile flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-xs hover:bg-[var(--bg-subtle)]"
-                        >
-                          <span
-                            className={`flex size-3.5 shrink-0 items-center justify-center rounded-full border ${
-                              done
-                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
-                                : "border-[var(--border-hairline)]"
-                            }`}
-                          >
-                            {done && <Check className="size-2.5" />}
-                          </span>
-                          <span
-                            className={`truncate ${
-                              done ? "line-through text-[var(--text-secondary)]" : ""
-                            }`}
-                          >
-                            {ritual.title}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
             );
           })()}
@@ -1941,11 +1901,7 @@ export function TodayView() {
       )}
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        <div
-          className={`bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)] transition-opacity ${
-            energy === "low" ? "opacity-65" : "opacity-100"
-          }`}
-        >
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="size-2 rounded-full bg-[var(--accent-sage)]" />
@@ -1965,13 +1921,10 @@ export function TodayView() {
               </p>
             ) : (
               state.habits.map((habit) => {
-              const hiddenInLow = energy === "low" && !habit.showInLowEnergy;
               return (
                 <div
                   key={habit.id}
-                  className={`flex items-center justify-between gap-2 ${
-                    hiddenInLow ? "opacity-40" : ""
-                  }`}
+                  className="flex items-center justify-between gap-2"
                 >
                   <span className="truncate text-xs font-medium text-[var(--text-primary)]">{habit.title}</span>
                   <div className="flex shrink-0 items-center gap-1">
