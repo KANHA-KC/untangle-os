@@ -349,7 +349,8 @@ export function TodayRightWidget({
 
   const radius = 86;
   const circumference = 2 * Math.PI * radius;
-  const isConcentricTimeMode = mode === "year" || mode === "month" || mode === "day";
+  const isConcentricTimeMode =
+    mode === "year" || mode === "month" || mode === "week" || mode === "day";
 
   const taskPct =
     dailyTarget > 0 ? Math.min(100, Math.round((doneAnchorsCount / dailyTarget) * 100)) : 0;
@@ -394,11 +395,8 @@ export function TodayRightWidget({
 
   const dashOffset = circumference * (1 - Math.min(100, Math.max(0, view.pct)) / 100);
 
-  const menuOptions: { id: WidgetMode; label: string }[] = [
-    { id: "year", label: "Year days" },
-    { id: "month", label: "Month days" },
-    { id: "week", label: "Week days" },
-    { id: "day", label: "Day hours" },
+  const menuOptions: { id: WidgetMode | "time"; label: string }[] = [
+    { id: "time", label: "Time" },
     { id: "packs", label: "Active packs" },
     { id: "money", label: "Money pack" },
     { id: "pmos", label: "Period tracker" },
@@ -454,12 +452,21 @@ export function TodayRightWidget({
           {menuOpen && (
             <div className="animate-panel-in absolute right-0 top-full z-40 mt-2 w-44 rounded-2xl bg-[var(--rail-tile)] p-1.5 shadow-xl ring-1 ring-white/10">
               {menuOptions.map((opt) => {
-                const selected = opt.id === mode;
+                const selected =
+                  opt.id === "time" ? isConcentricTimeMode : opt.id === mode;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => selectMode(opt.id)}
+                    onClick={() =>
+                      selectMode(
+                        opt.id === "time"
+                          ? isConcentricTimeMode
+                            ? mode
+                            : "year"
+                          : opt.id
+                      )
+                    }
                     className={`flex w-full items-center justify-between rounded-xl px-3 py-1.5 text-left text-xs transition-colors ${
                       selected
                         ? "bg-[var(--accent-lime)] font-medium text-[var(--on-accent)]"
@@ -484,8 +491,9 @@ export function TodayRightWidget({
               (
                 [
                   { id: "year", r: 98, pct: timeData.year.pct, color: "var(--accent-lime)" },
-                  { id: "month", r: 82, pct: timeData.month.pct, color: "#4ECDC4" },
-                  { id: "day", r: 66, pct: timeData.day.pct, color: "#F27B58" },
+                  { id: "month", r: 84, pct: timeData.month.pct, color: "#4ECDC4" },
+                  { id: "week", r: 70, pct: timeData.week.pct, color: "var(--accent-sky)" },
+                  { id: "day", r: 56, pct: timeData.day.pct, color: "#F27B58" },
                 ] as const
               ).map((ring) => {
                 const c = 2 * Math.PI * ring.r;
@@ -499,7 +507,7 @@ export function TodayRightWidget({
                       r={ring.r}
                       fill="none"
                       stroke="rgba(255,255,255,0.08)"
-                      strokeWidth="10"
+                      strokeWidth="9"
                     />
                     <circle
                       cx="110"
@@ -507,7 +515,7 @@ export function TodayRightWidget({
                       r={ring.r}
                       fill="none"
                       stroke={ring.color}
-                      strokeWidth="10"
+                      strokeWidth="9"
                       strokeLinecap="round"
                       strokeDasharray={c}
                       strokeDashoffset={offset}
@@ -557,6 +565,7 @@ export function TodayRightWidget({
               [
                 { id: "year", label: "Year", pct: timeData.year.pct, dot: "var(--accent-lime)" },
                 { id: "month", label: "Month", pct: timeData.month.pct, dot: "#4ECDC4" },
+                { id: "week", label: "Week", pct: timeData.week.pct, dot: "var(--accent-sky)" },
                 { id: "day", label: "Day", pct: timeData.day.pct, dot: "#F27B58" },
               ] as const
             ).map((item) => {

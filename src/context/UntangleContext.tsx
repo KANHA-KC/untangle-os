@@ -222,6 +222,8 @@ interface UntangleContextValue {
   toggleTimestamps: () => void;
   toggleTaskStatus: (id: string) => void;
   toggleTaskAnchor: (id: string) => void;
+  moveTaskTimeBlock: (id: string, timeBlock: TimeBlock) => void;
+  reorderTask: (dragId: string, targetId: string) => void;
   deleteTask: (id: string) => void;
   addTask: (
     title: string,
@@ -797,6 +799,30 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         tasks: prev.tasks.map((t) => (t.id === id ? { ...t, isAnchor: !t.isAnchor } : t)),
       };
+    });
+  }, []);
+
+  const moveTaskTimeBlock = useCallback((id: string, timeBlock: TimeBlock) => {
+    setState((prev) => {
+      const target = prev.tasks.find((t) => t.id === id);
+      if (!target || target.timeBlock === timeBlock) return prev;
+      return {
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, timeBlock } : t)),
+      };
+    });
+  }, []);
+
+  const reorderTask = useCallback((dragId: string, targetId: string) => {
+    if (!dragId || !targetId || dragId === targetId) return;
+    setState((prev) => {
+      const fromIndex = prev.tasks.findIndex((t) => t.id === dragId);
+      const toIndex = prev.tasks.findIndex((t) => t.id === targetId);
+      if (fromIndex === -1 || toIndex === -1) return prev;
+      const next = [...prev.tasks];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return { ...prev, tasks: next };
     });
   }, []);
 
@@ -2263,6 +2289,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         toggleTimestamps,
         toggleTaskStatus,
         toggleTaskAnchor,
+        moveTaskTimeBlock,
+        reorderTask,
         deleteTask,
         addTask,
         bringYesterdayTaskForward,

@@ -5,7 +5,12 @@ import Link from "next/link";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
 import {
+  Bell,
+  Calendar,
   Check,
+  Clock,
+  GripVertical,
+  Inbox,
   MoonStar,
   Plus,
   RotateCw,
@@ -81,6 +86,8 @@ export function TodayView() {
     setSelectedDayIndex,
     toggleTaskStatus,
     toggleTaskAnchor,
+    moveTaskTimeBlock,
+    reorderTask,
     deleteTask,
     addTask,
     noteAddBarUse,
@@ -95,6 +102,7 @@ export function TodayView() {
     resolveCarriedNote,
     saveDailyClosure,
     addDumpNote,
+    addCalendarEvent,
     setActiveTab,
   } = useUntangle();
 
@@ -104,6 +112,10 @@ export function TodayView() {
   const [anchorDraft, setAnchorDraft] = useState("");
   const [isAddingAnchor, setIsAddingAnchor] = useState(false);
   const [newTaskBlock, setNewTaskBlock] = useState<TimeBlock>("morning");
+  const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
+  const [dragOverBlock, setDragOverBlock] = useState<TimeBlock | null>(null);
+  const [draggingAnchorId, setDraggingAnchorId] = useState<string | null>(null);
+  const [dragOverAnchorId, setDragOverAnchorId] = useState<string | null>(null);
   const [smartCapture, setSmartCapture] = useState("");
   const smartCaptureRef = useRef<HTMLInputElement>(null);
   // M3/M4: id of a just-added task; its row gets a short highlight
@@ -135,6 +147,10 @@ export function TodayView() {
 
   const todayIso = new Date().toISOString().slice(0, 10);
   const todayWeekIdx = (new Date().getDay() + 6) % 7;
+  const [eventPopoverOpen, setEventPopoverOpen] = useState(false);
+  const [eventTitleDraft, setEventTitleDraft] = useState("");
+  const [eventDateDraft, setEventDateDraft] = useState(todayIso);
+  const [eventTimeDraft, setEventTimeDraft] = useState("");
   const [isTodayHovered, setIsTodayHovered] = useState(false);
   const [energyDraft, setEnergyDraft] = useState<number | null>(null);
   const isClosedToday = state.dailyClosure?.date === todayIso && !editingClosure;
@@ -177,7 +193,7 @@ export function TodayView() {
     { scope: containerRef }
   );
 
-  const handleAnchorToggle = contextSafe((id: string, e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleAnchorToggle = contextSafe((id: string, e: React.MouseEvent<HTMLElement>) => {
     checkGoalCompletion(id);
     toggleTaskStatus(id);
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -215,11 +231,11 @@ export function TodayView() {
     setNewTaskTitle("");
   };
 
-  const handleSmartCapture = (e: React.FormEvent) => {
-    e.preventDefault();
+  type CaptureDestination = "auto" | "schedule" | "reminder" | "dump" | "event";
+
+  const submitCapture = (destination: CaptureDestination) => {
     const raw = smartCapture.trim();
     if (!raw) {
-      // Empty submit: point the user at the field instead of silently doing nothing
       smartCaptureRef.current?.focus();
       setSmartRouteBadge("Type something first");
       setTimeout(() => setSmartRouteBadge(null), 1800);
@@ -227,26 +243,35 @@ export function TodayView() {
     }
 
     const clock = parseClockTime(raw);
+    const hasTimeWord = /\b(morning|afternoon|evening|tonight)\b/i.test(raw);
+    const resolvedDest: Exclude<CaptureDestination, "auto"> =
+      destination !== "auto"
+        ? destination
+        : raw.startsWith("!")
+          ? "reminder"
+          : clock || hasTimeWord
+            ? "schedule"
+            : "dump";
 
-    if (raw.startsWith("!")) {
-      const clean = raw.slice(1).trim();
+    if (resolvedDest === "reminder") {
+      const clean = raw.startsWith("!") ? raw.slice(1).trim() : raw;
       if (!clean) return;
       addReminder(clean);
       trackEvent("capture_created", { source: "unified_reminder" });
       setSmartRouteBadge("Added to Reminders");
-    } else if (clock || /\b(morning|afternoon|evening|tonight)\b/i.test(raw)) {
+    } else if (resolvedDest === "schedule") {
       const lower = raw.toLowerCase();
       const block: TimeBlock = clock
         ? clock.hour24 < 12
           ? "morning"
           : clock.hour24 < 17
-          ? "afternoon"
-          : "evening"
+            ? "afternoon"
+            : "evening"
         : lower.includes("evening") || lower.includes("tonight")
-        ? "evening"
-        : lower.includes("afternoon")
-        ? "afternoon"
-        : "morning";
+          ? "evening"
+          : lower.includes("afternoon")
+            ? "afternoon"
+            : "morning";
       flashTask(
         addTask(raw, {
           isAnchor: anchors.length < 3,
@@ -255,16 +280,82 @@ export function TodayView() {
         })
       );
       trackEvent("capture_created", { source: "unified_schedule" });
-      setSmartRouteBadge(clock ? `Added to ${block} schedule · ${clock.label}` : `Added to ${block} schedule`);
+      setSmartRouteBadge(
+        clock ? `Added to ${block} schedule · ${clock.label}` : `Added to ${block} schedule`
+      );
+    } else if (resolvedDest === "event") {
+      const targetDate = new Date();
+      targetDate.setDate(targetDate.getDate() + (state.settings.selectedDayIndex - todayWeekIdx));
+      setEventTitleDraft(raw);
+      setEventDateDraft(targetDate.toISOString().slice(0, 10));
+      setEventTimeDraft(
+        clock
+          ? `${String(clock.hour24).padStart(2, "0")}:${String(
+              parseInt(clock.label.split(":")[1] ?? "0", 10) || 0
+            ).padStart(2, "0")}`
+          : ""
+      );
+      setEventPopoverOpen(true);
+      return;
     } else {
       addDumpNote("Quick capture", raw, "unsorted");
       trackEvent("capture_created", { source: "unified_dump" });
-      setSmartRouteBadge("Saved to the Dump tab");
+      setSmartRouteBadge("Saved to Dump");
     }
 
     setSmartCapture("");
     noteAddBarUse();
     setTimeout(() => setSmartRouteBadge(null), 2600);
+  };
+
+  const openEventComposer = () => {
+    const targetDate = new Date();
+    targetDate.setDate(targetDate.getDate() + (state.settings.selectedDayIndex - todayWeekIdx));
+    setEventTitleDraft(smartCapture.trim());
+    setEventDateDraft(targetDate.toISOString().slice(0, 10));
+    setEventTimeDraft("");
+    setEventPopoverOpen((o) => !o);
+  };
+
+  const handleConfirmEvent = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanTitle = eventTitleDraft.trim();
+    if (!cleanTitle || !eventDateDraft) return;
+    const [yStr, mStr, dStr] = eventDateDraft.split("-");
+    const year = parseInt(yStr, 10);
+    const month = parseInt(mStr, 10) - 1;
+    const dayOfMonth = parseInt(dStr, 10);
+
+    let formattedTitle = cleanTitle;
+    if (eventTimeDraft) {
+      const [hStr, minStr] = eventTimeDraft.split(":");
+      const h24 = parseInt(hStr, 10);
+      const mins = minStr ?? "00";
+      const suffix = h24 >= 12 ? "pm" : "am";
+      const h12 = h24 % 12 || 12;
+      formattedTitle = `${cleanTitle} · ${h12}:${mins} ${suffix}`;
+    }
+
+    addCalendarEvent(formattedTitle, dayOfMonth, "slate", { year, month });
+    trackEvent("capture_created", { source: "unified_event" });
+    setSmartCapture("");
+    setEventTitleDraft("");
+    setEventTimeDraft("");
+    setEventPopoverOpen(false);
+    noteAddBarUse();
+    setSmartRouteBadge(`Added to Calendar (${eventDateDraft})`);
+    setTimeout(() => setSmartRouteBadge(null), 2600);
+  };
+
+  const setQuickEventDateOffset = (daysOffset: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysOffset);
+    setEventDateDraft(d.toISOString().slice(0, 10));
+  };
+
+  const handleSmartCapture = (e: React.FormEvent) => {
+    e.preventDefault();
+    submitCapture("auto");
   };
 
   const handleSaveQuickNote = () => {
@@ -584,13 +675,55 @@ export function TodayView() {
               anchors.map((anchor) => {
                 const done = anchor.status === "done";
                 const isUpNext = !done && anchor.id === nextAnchorId;
+                const isDragging = draggingAnchorId === anchor.id;
+                const isDropTarget = dragOverAnchorId === anchor.id;
                 return (
-                  <button
+                  <div
                     key={anchor.id}
-                    type="button"
+                    role="button"
+                    tabIndex={0}
+                    draggable
                     onClick={(e) => handleAnchorToggle(anchor.id, e)}
-                    className={`btn-tactile card-interactive group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition-[background-color,border-color] duration-700 ${
-                      flashId === anchor.id
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        handleAnchorToggle(anchor.id, e as unknown as React.MouseEvent<HTMLElement>);
+                      }
+                    }}
+                    onDragStart={(e) => {
+                      e.dataTransfer.setData("text/plain", anchor.id);
+                      e.dataTransfer.effectAllowed = "move";
+                      setDraggingAnchorId(anchor.id);
+                    }}
+                    onDragOver={(e) => {
+                      if (draggingAnchorId && draggingAnchorId !== anchor.id) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = "move";
+                        setDragOverAnchorId(anchor.id);
+                      }
+                    }}
+                    onDragLeave={() => {
+                      if (dragOverAnchorId === anchor.id) setDragOverAnchorId(null);
+                    }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const dragId = draggingAnchorId || e.dataTransfer.getData("text/plain");
+                      if (dragId && dragId !== anchor.id) {
+                        reorderTask(dragId, anchor.id);
+                      }
+                      setDraggingAnchorId(null);
+                      setDragOverAnchorId(null);
+                    }}
+                    onDragEnd={() => {
+                      setDraggingAnchorId(null);
+                      setDragOverAnchorId(null);
+                    }}
+                    className={`btn-tactile card-interactive group flex cursor-grab flex-col justify-between rounded-2xl border p-3.5 text-left transition-[background-color,border-color,opacity,transform] duration-200 active:cursor-grabbing ${
+                      isDragging
+                        ? "opacity-45"
+                        : isDropTarget
+                        ? "border-[var(--accent-terracotta)] bg-[var(--bg-surface)] ring-2 ring-[var(--accent-terracotta)]/40"
+                        : flashId === anchor.id
                         ? "border-[var(--accent-sage)]/60 bg-[var(--accent-sage)]/12"
                         : done
                         ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/12"
@@ -600,13 +733,12 @@ export function TodayView() {
                     }`}
                   >
                     <div className="flex w-full items-center justify-between">
-                      {isUpNext ? (
-                        <span className="rounded-full bg-[var(--accent-terracotta)]/15 px-1.5 py-0.5 text-xs font-semibold text-[var(--accent-terracotta)]">
-                          Do next
-                        </span>
-                      ) : (
-                        <span />
-                      )}
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center text-[var(--text-secondary)]/45 transition-colors group-hover:text-[var(--text-secondary)]"
+                      >
+                        <GripVertical className="size-3.5" />
+                      </span>
                       <span
                         className={`anchor-check-badge flex size-5 items-center justify-center rounded-full border ${
                           done
@@ -624,7 +756,7 @@ export function TodayView() {
                     >
                       {anchor.title}
                     </p>
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -635,41 +767,140 @@ export function TodayView() {
             )}
           </div>
 
-          {/* Add bar: one place to add a task, reminder or note */}
+          {/* Add bar: type once, click where it goes */}
           <div className="mt-5">
-          <form
-            onSubmit={handleSmartCapture}
-            className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4 focus-within:border-[var(--text-primary)]"
-          >
-            <input
-              ref={smartCaptureRef}
-              type="text"
-              value={smartCapture}
-              onChange={(e) => setSmartCapture(e.target.value)}
-              placeholder="Add a task, reminder or note"
-              aria-describedby="add-bar-tip"
-              className="min-w-0 flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
-            />
-            {smartRouteBadge && (
-              <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-1 text-xs font-medium text-[var(--accent-sage)]">
-                {smartRouteBadge}
-              </span>
-            )}
-            <button
-              type="submit"
-              aria-disabled={!smartCapture.trim()}
-              className={`btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] transition-opacity ${
-                smartCapture.trim() ? "opacity-100 hover:opacity-90" : "opacity-45"
-              }`}
+            <form
+              onSubmit={handleSmartCapture}
+              className="flex flex-wrap items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2 pl-4 focus-within:border-[var(--text-primary)]"
             >
-              Add
-            </button>
-          </form>
-          {(state.settings.addBarUses ?? 0) < 3 && (
-          <p id="add-bar-tip" className="mt-2 px-1 text-xs text-[var(--text-secondary)] text-pretty">
-            Tip: &ldquo;4pm dentist&rdquo; goes to your schedule. &ldquo;! pay rent&rdquo; makes a reminder. Other text goes to Dump.
-          </p>
-          )}
+              <input
+                ref={smartCaptureRef}
+                type="text"
+                value={smartCapture}
+                onChange={(e) => setSmartCapture(e.target.value)}
+                placeholder="Write a task, reminder, note, or event..."
+                className="min-w-[180px] flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
+              />
+              {smartRouteBadge && (
+                <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-1 text-xs font-medium text-[var(--accent-sage)]">
+                  {smartRouteBadge}
+                </span>
+              )}
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { id: "schedule", label: "Schedule", icon: Clock },
+                    { id: "reminder", label: "Reminder", icon: Bell },
+                    { id: "dump", label: "Dump", icon: Inbox },
+                    { id: "event", label: "Event", icon: Calendar },
+                  ] as const
+                ).map(({ id, label, icon: Icon }) => {
+                  const hasText = Boolean(smartCapture.trim());
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => (id === "event" ? openEventComposer() : submitCapture(id))}
+                      aria-expanded={id === "event" ? eventPopoverOpen : undefined}
+                      className={`btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium transition-colors ${
+                        id === "event" && eventPopoverOpen
+                          ? "border-[var(--text-primary)] bg-[var(--bg-subtle)] text-[var(--text-primary)]"
+                          : hasText
+                            ? "text-[var(--text-primary)] hover:border-[var(--text-primary)]/40 hover:bg-[var(--bg-subtle)]"
+                            : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      }`}
+                    >
+                      <Icon className="size-3" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </form>
+
+            {/* Inline Event Date & Time Picker */}
+            {eventPopoverOpen && (
+              <form
+                onSubmit={handleConfirmEvent}
+                className="animate-panel-in mt-2.5 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Schedule event
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "Today", offset: 0 },
+                      { label: "Tomorrow", offset: 1 },
+                      { label: "Next week", offset: 7 },
+                    ].map((preset) => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + preset.offset);
+                      const iso = d.toISOString().slice(0, 10);
+                      const active = eventDateDraft === iso;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setQuickEventDateOffset(preset.offset)}
+                          className={`btn-tactile rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                            active
+                              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    autoFocus={!smartCapture.trim()}
+                    value={eventTitleDraft}
+                    onChange={(e) => setEventTitleDraft(e.target.value)}
+                    placeholder="Event title (e.g., Dentist, Midterm)..."
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none sm:col-span-6"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={eventDateDraft}
+                    onChange={(e) => setEventDateDraft(e.target.value)}
+                    aria-label="Event date"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                    required
+                  />
+                  <input
+                    type="time"
+                    value={eventTimeDraft}
+                    onChange={(e) => setEventTimeDraft(e.target.value)}
+                    aria-label="Event time (optional)"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEventPopoverOpen(false)}
+                    className="rounded-full px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!eventTitleDraft.trim()}
+                    className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+                  >
+                    Add to Calendar
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           {/* Post-First-Win Sign-Up Nudge for Guest Users */}
@@ -754,11 +985,10 @@ export function TodayView() {
                   {isTodayPill ? (
                     <>
                       <span
-                        className={`col-start-1 row-start-1 inline-flex items-center gap-1.5 font-semibold transition-all duration-200 ease-[var(--ease-out)] ${
+                        className={`col-start-1 row-start-1 inline-flex items-center font-semibold transition-all duration-200 ease-[var(--ease-out)] ${
                           showTodayHint ? "translate-y-0 opacity-100" : "-translate-y-1 opacity-0"
                         }`}
                       >
-                        <span className="size-1.5 rounded-full bg-current" aria-hidden="true" />
                         <span>Today</span>
                       </span>
                       <span
@@ -860,8 +1090,36 @@ export function TodayView() {
 
             {(["morning", "afternoon", "evening"] as TimeBlock[]).map((block) => {
               const blockTasks = dayTasks.filter((t) => t.timeBlock === block);
+              const isDropTarget = dragOverBlock === block && draggingTaskId !== null;
               return (
-                <div key={block} className="space-y-1.5">
+                <div
+                  key={block}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+                    if (dragOverBlock !== block) setDragOverBlock(block);
+                  }}
+                  onDragLeave={(e) => {
+                    if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                      setDragOverBlock((curr) => (curr === block ? null : curr));
+                    }
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const droppedId = e.dataTransfer.getData("text/plain") || draggingTaskId;
+                    if (droppedId) {
+                      moveTaskTimeBlock(droppedId, block);
+                      flashTask(droppedId);
+                    }
+                    setDraggingTaskId(null);
+                    setDragOverBlock(null);
+                  }}
+                  className={`space-y-1.5 rounded-xl transition-colors ${
+                    isDropTarget
+                      ? "-mx-2 bg-[var(--accent-slate)]/10 px-2 py-1.5 ring-1 ring-dashed ring-[var(--accent-slate)]/60"
+                      : ""
+                  }`}
+                >
                   <div className="flex items-baseline justify-between gap-2 text-xs font-medium text-[var(--text-secondary)]">
                     <span className="capitalize">{block}</span>
                     <span className="text-xs font-normal tabular-nums text-[var(--text-secondary)]">
@@ -870,22 +1128,39 @@ export function TodayView() {
                   </div>
                   {blockTasks.length === 0 ? (
                     <p className="px-1 py-1 text-xs text-[var(--text-secondary)]">
-                      No tasks
+                      {isDropTarget ? `Drop to move to ${block}` : "No tasks"}
                     </p>
                   ) : (
                     <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                       {blockTasks.map((task) => {
                         const done = task.status === "done";
                         const dimmed = energy === "low" && !task.isAnchor;
+                        const isDragging = draggingTaskId === task.id;
                         return (
                           <div
                             key={task.id}
-                            className={`group -mx-2 flex items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm transition-[opacity,background-color] duration-700 ${
+                            draggable
+                            onDragStart={(e) => {
+                              e.dataTransfer.setData("text/plain", task.id);
+                              e.dataTransfer.effectAllowed = "move";
+                              setDraggingTaskId(task.id);
+                            }}
+                            onDragEnd={() => {
+                              setDraggingTaskId(null);
+                              setDragOverBlock(null);
+                            }}
+                            className={`group -mx-2 flex cursor-grab items-center justify-between gap-2 rounded-lg px-2 py-1 text-sm transition-[opacity,background-color] duration-700 active:cursor-grabbing ${
                               flashId === task.id
                                 ? "bg-[var(--accent-sage)]/15"
                                 : "hover:bg-[var(--bg-subtle)]/60"
-                            } ${dimmed ? "opacity-40" : "opacity-100"}`}
+                            } ${isDragging ? "opacity-40" : dimmed ? "opacity-40" : "opacity-100"}`}
                           >
+                            <span
+                              aria-hidden="true"
+                              className="hidden shrink-0 text-[var(--text-secondary)]/40 transition-opacity group-hover:text-[var(--text-secondary)] sm:inline-flex"
+                            >
+                              <GripVertical className="size-3.5" />
+                            </span>
                             <button
                               type="button"
                               onClick={(e) => handleRowToggle(task.id, e)}
@@ -990,6 +1265,90 @@ export function TodayView() {
                 <Plus className="size-3.5" />
               </button>
             </form>
+
+            {/* Inline Event Date & Time Picker */}
+            {eventPopoverOpen && (
+              <form
+                onSubmit={handleConfirmEvent}
+                className="animate-panel-in mt-2.5 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Schedule event
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "Today", offset: 0 },
+                      { label: "Tomorrow", offset: 1 },
+                      { label: "Next week", offset: 7 },
+                    ].map((preset) => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + preset.offset);
+                      const iso = d.toISOString().slice(0, 10);
+                      const active = eventDateDraft === iso;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setQuickEventDateOffset(preset.offset)}
+                          className={`btn-tactile rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                            active
+                              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    autoFocus={!smartCapture.trim()}
+                    value={eventTitleDraft}
+                    onChange={(e) => setEventTitleDraft(e.target.value)}
+                    placeholder="Event title (e.g., Dentist, Midterm)..."
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none sm:col-span-6"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={eventDateDraft}
+                    onChange={(e) => setEventDateDraft(e.target.value)}
+                    aria-label="Event date"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                    required
+                  />
+                  <input
+                    type="time"
+                    value={eventTimeDraft}
+                    onChange={(e) => setEventTimeDraft(e.target.value)}
+                    aria-label="Event time (optional)"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEventPopoverOpen(false)}
+                    className="rounded-full px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!eventTitleDraft.trim()}
+                    className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+                  >
+                    Add to Calendar
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
 
           <div className="mt-5 border-t border-[var(--border-hairline)] pt-3">
@@ -1227,6 +1586,90 @@ export function TodayView() {
                 className="min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-1.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
               />
             </form>
+
+            {/* Inline Event Date & Time Picker */}
+            {eventPopoverOpen && (
+              <form
+                onSubmit={handleConfirmEvent}
+                className="animate-panel-in mt-2.5 space-y-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-4"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[var(--text-primary)]">
+                    Schedule event
+                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[
+                      { label: "Today", offset: 0 },
+                      { label: "Tomorrow", offset: 1 },
+                      { label: "Next week", offset: 7 },
+                    ].map((preset) => {
+                      const d = new Date();
+                      d.setDate(d.getDate() + preset.offset);
+                      const iso = d.toISOString().slice(0, 10);
+                      const active = eventDateDraft === iso;
+                      return (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          onClick={() => setQuickEventDateOffset(preset.offset)}
+                          className={`btn-tactile rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+                            active
+                              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                              : "border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <input
+                    type="text"
+                    autoFocus={!smartCapture.trim()}
+                    value={eventTitleDraft}
+                    onChange={(e) => setEventTitleDraft(e.target.value)}
+                    placeholder="Event title (e.g., Dentist, Midterm)..."
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none sm:col-span-6"
+                    required
+                  />
+                  <input
+                    type="date"
+                    value={eventDateDraft}
+                    onChange={(e) => setEventDateDraft(e.target.value)}
+                    aria-label="Event date"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                    required
+                  />
+                  <input
+                    type="time"
+                    value={eventTimeDraft}
+                    onChange={(e) => setEventTimeDraft(e.target.value)}
+                    aria-label="Event time (optional)"
+                    className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] tabular-nums focus:border-[var(--text-primary)] focus:outline-none sm:col-span-3"
+                  />
+                </div>
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setEventPopoverOpen(false)}
+                    className="rounded-full px-3 py-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!eventTitleDraft.trim()}
+                    className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-40"
+                  >
+                    Add to Calendar
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </section>
 
@@ -1267,21 +1710,26 @@ export function TodayView() {
         </section>
 
         {showMoneyCard && (
-            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6`}>
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-semibold">Money this week</h2>
+            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="size-2 rounded-full bg-[var(--accent-terracotta)]" />
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">Money this week</h2>
+                </div>
               <button
                 type="button"
                 onClick={() => setActiveTab("packs")}
-                className="text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
               >
                 Open Packs →
               </button>
             </div>
             {state.packData.weeklyBudget === 0 && state.packData.expenses.length === 0 ? (
-              <p className="mt-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                You have no budget. To track your money, add a budget in the Packs tab.
-              </p>
+              <div className="mt-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/75 p-4">
+                <p className="text-xs leading-relaxed text-[var(--text-primary)]/75">
+                  No budget set yet. Add a weekly or monthly cap in the Packs tab to track spending here.
+                </p>
+              </div>
             ) : (
               <div className="mt-3 space-y-3 rounded-2xl bg-[var(--bg-canvas)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
@@ -1385,12 +1833,14 @@ export function TodayView() {
             </div>
           )}
           {showEveningCard && (
-            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6`}>
+            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <MoonStar className="size-4 text-[var(--accent-ochre)]" />
-                <h2 className="text-sm font-semibold">End your day</h2>
-              </div>
+                  <span className="flex size-6 items-center justify-center rounded-full bg-[var(--accent-ochre)]/18 text-[var(--accent-ochre)]">
+                    <MoonStar className="size-3.5" />
+                  </span>
+                  <h2 className="text-sm font-semibold text-[var(--text-primary)]">End your day</h2>
+                </div>
               {isClosedToday && (
                 <button
                   type="button"
@@ -1435,21 +1885,21 @@ export function TodayView() {
                   value={closureWin}
                   onChange={(e) => setClosureWin(e.target.value)}
                   placeholder="Write 1 thing you did today"
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--text-primary)]/15 bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <input
                   type="text"
                   value={closureLetGo}
                   onChange={(e) => setClosureLetGo(e.target.value)}
                   placeholder="Write 1 thing for tomorrow (optional)"
-                  className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
+                  className="w-full rounded-xl border border-[var(--text-primary)]/15 bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
                 <div className="flex justify-end">
                   <button
                     type="submit"
                     disabled={!closureWin.trim()}
                     title={closureWin.trim() ? undefined : "Write 1 thing you did today first"}
-                    className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-40"
+                    className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-55"
                   >
                     End my day
                   </button>
@@ -1492,11 +1942,22 @@ export function TodayView() {
         </div>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <div
-          className={`bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6 transition-opacity ${
+          className={`bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)] transition-opacity ${
             energy === "low" ? "opacity-65" : "opacity-100"
           }`}
         >
-          <h2 className="text-sm font-semibold">Habits this week</h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="size-2 rounded-full bg-[var(--accent-sage)]" />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Habits this week</h2>
+            </div>
+            {state.habits.length > 0 && (
+              <span className="rounded-full bg-[var(--accent-sage)]/15 px-2.5 py-0.5 text-[11px] font-semibold text-[var(--accent-sage)] tabular-nums">
+                {state.habits.reduce((s, h) => s + h.weeklyLog.filter(Boolean).length, 0)}/
+                {state.habits.length * 7}
+              </span>
+            )}
+          </div>
           <div className="mt-3 space-y-3">
             {state.habits.length === 0 ? (
               <p className="text-xs text-[var(--text-secondary)]">
@@ -1512,7 +1973,7 @@ export function TodayView() {
                     hiddenInLow ? "opacity-40" : ""
                   }`}
                 >
-                  <span className="truncate text-xs">{habit.title}</span>
+                  <span className="truncate text-xs font-medium text-[var(--text-primary)]">{habit.title}</span>
                   <div className="flex shrink-0 items-center gap-1">
                     {habit.weeklyLog.map((done, i) => (
                       <button
@@ -1523,7 +1984,7 @@ export function TodayView() {
                         className={`btn-tactile size-4 rounded-full border transition-colors ${
                           done
                             ? "border-[var(--accent-sage)] bg-[var(--accent-sage)]"
-                            : "border-[var(--border-hairline)] bg-[var(--bg-canvas)]"
+                            : "border-[var(--text-primary)]/20 bg-[var(--bg-canvas)] hover:border-[var(--text-primary)]/40"
                         }`}
                       />
                     ))}
@@ -1559,11 +2020,18 @@ export function TodayView() {
           )}
         </div>
 
-        <div className="bento-card rounded-3xl border border-[var(--border-hairline)]/75 bg-[var(--bg-surface)] p-6">
+        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold">Note</h2>
-            {noteSavedToast && (
-              <span className="text-xs text-[var(--accent-sage)]">Saved to the Dump tab</span>
+            <div className="flex items-center gap-2">
+              <span className="size-2 rounded-full bg-[var(--accent-slate)]" />
+              <h2 className="text-sm font-semibold text-[var(--text-primary)]">Note</h2>
+            </div>
+            {noteSavedToast ? (
+              <span className="text-xs font-medium text-[var(--accent-sage)]">Saved to the Dump tab</span>
+            ) : (
+              <span className="rounded-full bg-[var(--bg-canvas)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
+                Goes to Dump
+              </span>
             )}
           </div>
           <textarea
@@ -1571,14 +2039,14 @@ export function TodayView() {
             value={quickNote}
             onChange={(e) => setQuickNote(e.target.value)}
             placeholder="Write a note. It goes to the Dump tab."
-            className="mt-2.5 w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-2.5 text-xs focus:border-[var(--text-primary)] focus:outline-none"
+            className="mt-2.5 w-full rounded-xl border border-[var(--text-primary)]/15 bg-[var(--bg-canvas)] p-2.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
           />
-          <div className="mt-2 flex justify-end">
+          <div className="mt-2.5 flex justify-end">
             <button
               type="button"
               onClick={handleSaveQuickNote}
               disabled={!quickNote.trim()}
-              className="btn-tactile hit-44 rounded-full border border-[var(--border-hairline)] px-3 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:cursor-not-allowed disabled:opacity-55"
             >
               Save note
             </button>
