@@ -256,7 +256,7 @@ interface UntangleContextValue {
   promoteTrack: (id: string) => void;
   parkTrack: (id: string) => void;
   completeTrack: (id: string) => void;
-  addTrack: (title: string, milestone: string, color: TrackColor) => void;
+  addTrack: (title: string, milestone: string, color: TrackColor, status?: "active" | "parked") => void;
   updateTrack: (id: string, title: string, milestone: string) => void;
   deleteTrack: (id: string) => void;
   permanentlyDeleteTrack: (id: string) => void;
@@ -1190,21 +1190,24 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }));
   }, []);
 
-  const addTrack = useCallback((title: string, milestone: string, color: TrackColor) => {
-    const clean = title.trim();
-    if (!clean) return;
-    playFeedback("add");
-    const newTrack: Track = {
-      id: `tr-${Date.now()}`,
-      title: clean,
-      status: "active",
-      milestone: milestone.trim() || "First small milestone",
-      progress: 10,
-      color,
-      steps: [],
-    };
-    setState((prev) => ({ ...prev, tracks: [newTrack, ...prev.tracks] }));
-  }, []);
+  const addTrack = useCallback(
+    (title: string, milestone: string, color: TrackColor, status: "active" | "parked" = "active") => {
+      const clean = title.trim();
+      if (!clean) return;
+      playFeedback("add");
+      const newTrack: Track = {
+        id: `tr-${Date.now()}`,
+        title: clean,
+        status,
+        milestone: milestone.trim() || "First small milestone",
+        progress: 10,
+        color,
+        steps: [],
+      };
+      setState((prev) => ({ ...prev, tracks: [newTrack, ...prev.tracks] }));
+    },
+    []
+  );
 
   const updateTrack = useCallback((id: string, title: string, milestone: string) => {
     const clean = title.trim();

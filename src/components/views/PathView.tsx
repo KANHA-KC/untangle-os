@@ -72,6 +72,7 @@ export function PathView() {
   const [newTitle, setNewTitle] = useState("");
   const [newMilestone, setNewMilestone] = useState("");
   const [newColor, setNewColor] = useState<TrackColor>("terracotta");
+  const [laterDraft, setLaterDraft] = useState("");
 
   // Edit & Delete states
   const [editingTrackId, setEditingTrackId] = useState<string | null>(null);
@@ -253,13 +254,27 @@ export function PathView() {
                 />
               ))}
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => setShowAddForm(false)}
                 className="rounded-full px-3.5 py-1.5 text-xs text-[var(--text-secondary)]"
               >
                 Cancel
+              </button>
+              <button
+                type="button"
+                disabled={!newTitle.trim()}
+                onClick={() => {
+                  if (!newTitle.trim()) return;
+                  addTrack(newTitle, newMilestone, newColor, "parked");
+                  setNewTitle("");
+                  setNewMilestone("");
+                  setShowAddForm(false);
+                }}
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45"
+              >
+                Add to Later list
               </button>
               <button
                 type="submit"
@@ -732,6 +747,32 @@ export function PathView() {
               ))
             )}
           </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!laterDraft.trim()) return;
+              addTrack(laterDraft, "", "slate", "parked");
+              setLaterDraft("");
+            }}
+            className="mt-4 flex gap-2 border-t border-[var(--border-hairline)] pt-4"
+          >
+            <input
+              type="text"
+              value={laterDraft}
+              onChange={(e) => setLaterDraft(e.target.value)}
+              placeholder="Save a project directly to Later list..."
+              className="min-w-0 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={!laterDraft.trim()}
+              className="btn-tactile inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] disabled:opacity-45"
+            >
+              <Plus className="size-3.5" />
+              <span>Add to Later</span>
+            </button>
+          </form>
         </div>
 
         {/* Right: Weekly Reset Card */}
