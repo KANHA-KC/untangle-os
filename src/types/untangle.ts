@@ -84,6 +84,14 @@ export interface Task {
   trackId?: string;
   status: "todo" | "done" | "yesterday";
   dayIndex: number; // 0 (Mon) - 6 (Sun)
+  /** Small steps under a priority (like subtasks on a board card). */
+  subtasks?: Subtask[];
+}
+
+export interface Subtask {
+  id: string;
+  title: string;
+  done: boolean;
 }
 
 export interface DumpNote {

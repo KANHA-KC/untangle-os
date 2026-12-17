@@ -73,7 +73,7 @@ const ENERGY_META: Record<DemoEnergy, { label: string; subtitle: string; target:
   },
   mid: {
     label: "Mid energy",
-    subtitle: "Steady rhythm across your Top 3 Anchors.",
+    subtitle: "Steady rhythm down your priority list.",
     target: 3,
   },
   high: {
@@ -720,9 +720,9 @@ export function LandingPage() {
                 <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]/85">
                   <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
                     <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
-                      1–3 tasks
+                      Priorities
                     </span>
-                    <span>Focus on your top tasks. On low-energy days, finish one task and stop.</span>
+                    <span>Rank what matters. On low-energy days, finish priority 1 and stop.</span>
                   </li>
                   <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
                     <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
@@ -760,7 +760,7 @@ export function LandingPage() {
                   <li className="focus-step-item flex gap-3">
                     <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">02</span>
                     <div>
-                      <span className="font-medium">Set 3 top tasks</span> — Choose only three items to finish today.
+                      <span className="font-medium">Rank your priorities</span> — Put the most important task first. Break big ones into subtasks.
                     </div>
                   </li>
                   <li className="focus-step-item flex gap-3">

@@ -224,6 +224,9 @@ interface UntangleContextValue {
   toggleTaskAnchor: (id: string) => void;
   moveTaskTimeBlock: (id: string, timeBlock: TimeBlock) => void;
   reorderTask: (dragId: string, targetId: string) => void;
+  addSubtask: (taskId: string, title: string) => void;
+  toggleSubtask: (taskId: string, subtaskId: string) => void;
+  deleteSubtask: (taskId: string, subtaskId: string) => void;
   deleteTask: (id: string) => void;
   addTask: (
     title: string,
@@ -800,16 +803,12 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     setState((prev) => {
       const target = prev.tasks.find((t) => t.id === id);
       if (!target) return prev;
-      // Max 3 top tasks per day: Today shows only 3, so a 4th would be hidden
-      if (!target.isAnchor) {
-        const dayAnchors = prev.tasks.filter(
-          (t) => t.isAnchor && t.status !== "yesterday" && t.dayIndex === target.dayIndex
-        ).length;
-        if (dayAnchors >= 3) return prev;
-      }
+      const updated = { ...target, isAnchor: !target.isAnchor };
+      const rest = prev.tasks.filter((t) => t.id !== id);
+      // Starring a task adds it to the end of the priority list (lowest rank)
       return {
         ...prev,
-        tasks: prev.tasks.map((t) => (t.id === id ? { ...t, isAnchor: !t.isAnchor } : t)),
+        tasks: updated.isAnchor ? [...rest, updated] : prev.tasks.map((t) => (t.id === id ? updated : t)),
       };
     });
   }, []);
@@ -824,6 +823,43 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       };
     });
   }, []);
+
+  const updateSubtasks = useCallback(
+    (taskId: string, fn: (subs: NonNullable<Task["subtasks"]>) => NonNullable<Task["subtasks"]>) => {
+      setState((prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => (t.id === taskId ? { ...t, subtasks: fn(t.subtasks ?? []) } : t)),
+      }));
+    },
+    []
+  );
+
+  const addSubtask = useCallback(
+    (taskId: string, title: string) => {
+      const clean = title.trim();
+      if (!clean) return;
+      updateSubtasks(taskId, (subs) => [
+        ...subs,
+        { id: `st-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`, title: clean, done: false },
+      ]);
+    },
+    [updateSubtasks]
+  );
+
+  const toggleSubtask = useCallback(
+    (taskId: string, subtaskId: string) => {
+      playFeedback("toggle");
+      updateSubtasks(taskId, (subs) => subs.map((s) => (s.id === subtaskId ? { ...s, done: !s.done } : s)));
+    },
+    [updateSubtasks]
+  );
+
+  const deleteSubtask = useCallback(
+    (taskId: string, subtaskId: string) => {
+      updateSubtasks(taskId, (subs) => subs.filter((s) => s.id !== subtaskId));
+    },
+    [updateSubtasks]
+  );
 
   const reorderTask = useCallback((dragId: string, targetId: string) => {
     if (!dragId || !targetId || dragId === targetId) return;
@@ -875,7 +911,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         status: "todo",
         dayIndex: state.settings.selectedDayIndex,
       };
-      setState((prev) => ({ ...prev, tasks: [newTask, ...prev.tasks] }));
+      // A new priority goes to the end of the priority list (lowest rank); other tasks go first
+      setState((prev) => ({
+        ...prev,
+        tasks: newTask.isAnchor ? [...prev.tasks, newTask] : [newTask, ...prev.tasks],
+      }));
       return newTask.id;
     },
     [state.settings.selectedDayIndex]
@@ -1867,7 +1907,6 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       const blocks: TimeBlock[] = ["morning", "afternoon", "evening"];
       const newAnchors: Task[] = anchorTitles
         .filter((a) => a.trim())
-        .slice(0, 3)
         .map((title, idx) => ({
           id: `t-onb-${idx}-${Date.now()}`,
           title: title.trim(),
@@ -2306,6 +2345,9 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         toggleTaskAnchor,
         moveTaskTimeBlock,
         reorderTask,
+        addSubtask,
+        toggleSubtask,
+        deleteSubtask,
         deleteTask,
         addTask,
         bringYesterdayTaskForward,

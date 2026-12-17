@@ -380,10 +380,10 @@ export function TodayRightWidget({
         title: "Task counts",
         pct: taskPct,
         centerTop: anchorsCount === 0 ? "0" : `${doneAnchorsCount}/${dailyTarget}`,
-        centerSub: "top tasks",
+        centerSub: "priorities",
         note: `${dayTasksCount} tasks today. ${state.dumpNotes.length} notes in Dump. ${activeDaysCount} active days.`,
         color: "var(--accent-sky)",
-        actionLabel: "Add top task",
+        actionLabel: "Add priority",
         onAction: onAddTopTask,
       };
     }

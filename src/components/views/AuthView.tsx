@@ -130,7 +130,7 @@ export function AuthView({ mode }: AuthViewProps) {
               {isForgot
                 ? "Type your email. We send you a link to set a new password."
                 : isSignup
-                ? "Save your top tasks, projects and energy level on all your devices."
+                ? "Save your priorities, projects and energy level on all your devices."
                 : "Log in to see your tasks and continue."}
             </p>
 

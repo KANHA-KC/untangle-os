@@ -351,11 +351,11 @@ export function DumpView() {
                                       type="button"
                                       onClick={() => {
                                         triageLineToToday(line, { isAnchor: true, timeBlock: "morning" });
-                                        showToast("Added as a top task for today", lineKey, "Top task");
+                                        showToast("Added as a priority for today", lineKey, "Priority");
                                       }}
                                       className="flex w-full items-center rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]"
                                     >
-                                      Top task
+                                      Priority
                                     </button>
                                     {(["morning", "afternoon", "evening"] as TimeBlock[]).map((b) => (
                                       <button

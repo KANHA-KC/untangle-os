@@ -73,7 +73,6 @@ export function OnboardingFlow() {
   const toggleAnchor = (line: string) => {
     setSelectedAnchors((prev) => {
       if (prev.includes(line)) return prev.filter((a) => a !== line);
-      if (prev.length >= 3) return prev;
       return [...prev, line];
     });
   };
@@ -207,16 +206,16 @@ export function OnboardingFlow() {
             <div className="onb-step space-y-6">
               <div className="space-y-2">
                 <h1 className="font-display font-medium text-3xl tracking-tight text-balance">
-                  Select your top tasks for today
+                  Select your priorities for today
                 </h1>
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  Select 1 to 3 top tasks. We save all other tasks as notes in the Dump tab.
+                  Select the tasks that matter today. Select them in order: the first one is priority 1. We save all other tasks as notes in the Dump tab.
                 </p>
               </div>
 
               {dumpLines.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 text-xs text-[var(--text-secondary)]">
-                  You did not write any tasks. You can add your first top task in the Today tab.
+                  You did not write any tasks. You can add your first priority in the Today tab.
                 </div>
               ) : (
                 <div className="space-y-2">
@@ -224,11 +223,11 @@ export function OnboardingFlow() {
                     aria-live="polite"
                     className="text-xs font-medium tabular-nums text-[var(--text-secondary)]"
                   >
-                    {selectedAnchors.length} of 3 top tasks selected
+                    {selectedAnchors.length} {selectedAnchors.length === 1 ? "priority" : "priorities"} selected
                   </p>
                   {dumpLines.map((line, i) => {
                     const chosen = selectedAnchors.includes(line);
-                    const blocked = !chosen && selectedAnchors.length >= 3;
+                    const blocked = false;
                     return (
                       <button
                         key={`${line}-${i}`}
@@ -257,7 +256,7 @@ export function OnboardingFlow() {
                         </span>
                         <span className="min-w-0 flex-1 truncate">{line}</span>
                         <span className="shrink-0 text-xs text-[var(--text-secondary)]">
-                          {chosen ? "Top task" : "Goes to Dump"}
+                          {chosen ? `P${selectedAnchors.indexOf(line) + 1}` : "Goes to Dump"}
                         </span>
                       </button>
                     );

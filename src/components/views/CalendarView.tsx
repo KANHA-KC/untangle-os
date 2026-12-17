@@ -524,7 +524,7 @@ export function CalendarView() {
       {task.isAnchor && (
         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[var(--accent-ochre)]/20 px-2 py-0.5 text-xs font-medium text-[var(--text-primary)]">
           <Sparkles className="size-2.5" />
-          Top task
+          Priority
         </span>
       )}
     </button>

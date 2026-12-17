@@ -9,6 +9,7 @@ import {
   Calendar,
   Check,
   Clock,
+  ChevronDown,
   GripVertical,
   Inbox,
   MoonStar,
@@ -28,7 +29,6 @@ import {
   QuietSpaceIllustration,
   RiverStonesGraphic,
 } from "@/components/Illustrations";
-import { CustomSelect } from "@/components/CustomSelect";
 import { formatMoney } from "@/lib/currency";
 import {
   CalmContributionHeatmap,
@@ -89,6 +89,9 @@ export function TodayView() {
     toggleTaskAnchor,
     moveTaskTimeBlock,
     reorderTask,
+    addSubtask,
+    toggleSubtask,
+    deleteSubtask,
     deleteTask,
     addTask,
     noteAddBarUse,
@@ -107,15 +110,24 @@ export function TodayView() {
   } = useUntangle();
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const [newTaskTitle, setNewTaskTitle] = useState("");
+  // Add field text for each part of the day in the schedule
+  const [blockDrafts, setBlockDrafts] = useState<Record<TimeBlock, string>>({
+    morning: "",
+    afternoon: "",
+    evening: "",
+  });
   // Inline "add top task" field (replaces the old placeholder task)
   const [anchorDraft, setAnchorDraft] = useState("");
   const [isAddingAnchor, setIsAddingAnchor] = useState(false);
-  const [newTaskBlock, setNewTaskBlock] = useState<TimeBlock>("morning");
   const [draggingTaskId, setDraggingTaskId] = useState<string | null>(null);
   const [dragOverBlock, setDragOverBlock] = useState<TimeBlock | null>(null);
   const [draggingAnchorId, setDraggingAnchorId] = useState<string | null>(null);
   const [dragOverAnchorId, setDragOverAnchorId] = useState<string | null>(null);
+  // Priority rows that show their subtasks, and the draft text per row
+  const [openPriorityIds, setOpenPriorityIds] = useState<string[]>([]);
+  const [subtaskDrafts, setSubtaskDrafts] = useState<Record<string, string>>({});
+  const togglePriorityOpen = (id: string) =>
+    setOpenPriorityIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [smartCapture, setSmartCapture] = useState("");
   const smartCaptureRef = useRef<HTMLInputElement>(null);
   // M3/M4: id of a just-added task; its row gets a short highlight
@@ -216,15 +228,16 @@ export function TodayView() {
   const dayTasks = state.tasks.filter(
     (t) => t.status !== "yesterday" && t.dayIndex === selectedDay
   );
-  const anchors = dayTasks.filter((t) => t.isAnchor).slice(0, 3);
+  const anchors = dayTasks.filter((t) => t.isAnchor);
   const yesterdayTasks = state.tasks.filter((t) => t.status === "yesterday");
 
-  const handleAddTask = (e: React.FormEvent) => {
+  const handleAddToBlock = (e: React.FormEvent, block: TimeBlock) => {
     e.preventDefault();
-    if (!newTaskTitle.trim()) return;
-    flashTask(addTask(newTaskTitle, { isAnchor: anchors.length < 3, timeBlock: newTaskBlock }));
-    trackEvent("capture_created", { source: "schedule" });
-    setNewTaskTitle("");
+    const title = blockDrafts[block].trim();
+    if (!title) return;
+    flashTask(addTask(title, { isAnchor: false, timeBlock: block }));
+    trackEvent("capture_created", { source: "schedule", block });
+    setBlockDrafts((prev) => ({ ...prev, [block]: "" }));
   };
 
   type CaptureDestination = "auto" | "schedule" | "reminder" | "dump" | "event";
@@ -279,7 +292,7 @@ export function TodayView() {
               : defaultBlock;
       flashTask(
         addTask(raw, {
-          isAnchor: anchors.length < 3,
+          isAnchor: anchors.length === 0,
           timeBlock: block,
           timestamp: clock?.label,
         })
@@ -436,9 +449,9 @@ export function TodayView() {
 
   const momentumCopy =
     anchors.length === 0
-      ? "Add 1 to 3 top tasks for today."
+      ? "Add the tasks that matter most today."
       : dailyGoalReached
-      ? "Goal done. You did all your top tasks today."
+      ? "Goal done. You did all your priorities today."
       : doneAnchorsCount === 0
       ? "Start with 1 small task."
       : "Good progress. Do the next task.";
@@ -467,8 +480,8 @@ export function TodayView() {
               setIsAddingAnchor(false);
             }
           }}
-          placeholder="Type your top task"
-          aria-label="New top task"
+          placeholder="Type a priority"
+          aria-label="New priority"
           className="h-9 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3.5 text-sm focus:border-[var(--text-primary)] focus:outline-none"
         />
         <button
@@ -485,7 +498,7 @@ export function TodayView() {
         onClick={() => setIsAddingAnchor(true)}
         className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
       >
-        + Add top task
+        + Add priority
       </button>
     );
 
@@ -596,7 +609,7 @@ export function TodayView() {
                 preserveAspectRatio="none"
                 className="block h-1.5 w-full overflow-visible"
                 role="img"
-                aria-label={`Top tasks done: ${doneAnchorsCount} of ${dailyTarget}`}
+                aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
               >
                 <defs>
                   <clipPath id="untangle-thread-clip">
@@ -615,12 +628,24 @@ export function TodayView() {
                 />
               </svg>
             ) : (
+            dailyTarget > 8 ? (
+            <div
+              className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+              role="img"
+              aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
+            >
+              <div
+                className="h-full rounded-full bg-[var(--accent-sage)] transition-[width] duration-300"
+                style={{ width: `${(doneAnchorsCount / dailyTarget) * 100}%` }}
+              />
+            </div>
+            ) : (
             <div
               className="grid gap-1.5"
               style={{
                 gridTemplateColumns: `repeat(${Math.max(1, dailyTarget)}, minmax(0, 1fr))`,
               }}
-              aria-label={`Top tasks done: ${doneAnchorsCount} of ${dailyTarget}`}
+              aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
             >
               {Array.from({ length: dailyTarget }).map((_, i) => {
                 const filled = i < doneAnchorsCount;
@@ -636,6 +661,7 @@ export function TodayView() {
                 );
               })}
             </div>
+            )
             )}
           </div>
 
@@ -649,14 +675,13 @@ export function TodayView() {
                 <button
                   type="button"
                   onClick={() => {
-                    const canBeTop = anchors.length < 3;
-                    flashTask(addTask(carriedNote, { isAnchor: canBeTop }));
+                    flashTask(addTask(carriedNote, { isAnchor: true }));
                     trackEvent("capture_created", { source: "carried_note" });
                     resolveCarriedNote();
                   }}
                   className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
                 >
-                  {anchors.length < 3 ? "Make it a top task" : "Add to today"}
+                  Make it a priority
                 </button>
                 <button
                   type="button"
@@ -669,108 +694,211 @@ export function TodayView() {
             </div>
           )}
 
-          {/* Top 3 task cards */}
-          <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {/* Priority list: ranked by order (drag to change), each with optional subtasks */}
+          <div className="mt-5">
             {anchors.length === 0 ? (
-              <div className="col-span-full flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-start justify-between gap-3 rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 sm:flex-row sm:items-center">
                 <p className="text-sm text-[var(--text-secondary)] text-pretty">
-                  What is the 1 task that makes today a good day? Add it here. You can add 2 more.
+                  What tasks make today a good day? Add the most important first. Break big ones into subtasks.
                 </p>
                 {renderAnchorComposer()}
               </div>
             ) : (
-              anchors.map((anchor) => {
-                const done = anchor.status === "done";
-                const isUpNext = !done && anchor.id === nextAnchorId;
-                const isDragging = draggingAnchorId === anchor.id;
-                const isDropTarget = dragOverAnchorId === anchor.id;
-                return (
-                  <div
-                    key={anchor.id}
-                    role="button"
-                    tabIndex={0}
-                    draggable
-                    onClick={(e) => handleAnchorToggle(anchor.id, e)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
+              <ol className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]" aria-label="Priorities for today">
+                {anchors.map((anchor, index) => {
+                  const done = anchor.status === "done";
+                  const isUpNext = !done && anchor.id === nextAnchorId;
+                  const isDragging = draggingAnchorId === anchor.id;
+                  const isDropTarget = dragOverAnchorId === anchor.id;
+                  const subs = anchor.subtasks ?? [];
+                  const subsDone = subs.filter((st) => st.done).length;
+                  const isOpen = openPriorityIds.includes(anchor.id);
+                  const draft = subtaskDrafts[anchor.id] ?? "";
+                  return (
+                    <li
+                      key={anchor.id}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", anchor.id);
+                        e.dataTransfer.effectAllowed = "move";
+                        setDraggingAnchorId(anchor.id);
+                      }}
+                      onDragOver={(e) => {
+                        if (draggingAnchorId && draggingAnchorId !== anchor.id) {
+                          e.preventDefault();
+                          e.dataTransfer.dropEffect = "move";
+                          setDragOverAnchorId(anchor.id);
+                        }
+                      }}
+                      onDragLeave={() => {
+                        if (dragOverAnchorId === anchor.id) setDragOverAnchorId(null);
+                      }}
+                      onDrop={(e) => {
                         e.preventDefault();
-                        handleAnchorToggle(anchor.id, e as unknown as React.MouseEvent<HTMLElement>);
-                      }
-                    }}
-                    onDragStart={(e) => {
-                      e.dataTransfer.setData("text/plain", anchor.id);
-                      e.dataTransfer.effectAllowed = "move";
-                      setDraggingAnchorId(anchor.id);
-                    }}
-                    onDragOver={(e) => {
-                      if (draggingAnchorId && draggingAnchorId !== anchor.id) {
-                        e.preventDefault();
-                        e.dataTransfer.dropEffect = "move";
-                        setDragOverAnchorId(anchor.id);
-                      }
-                    }}
-                    onDragLeave={() => {
-                      if (dragOverAnchorId === anchor.id) setDragOverAnchorId(null);
-                    }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      const dragId = draggingAnchorId || e.dataTransfer.getData("text/plain");
-                      if (dragId && dragId !== anchor.id) {
-                        reorderTask(dragId, anchor.id);
-                      }
-                      setDraggingAnchorId(null);
-                      setDragOverAnchorId(null);
-                    }}
-                    onDragEnd={() => {
-                      setDraggingAnchorId(null);
-                      setDragOverAnchorId(null);
-                    }}
-                    className={`btn-tactile card-interactive group flex cursor-grab flex-col justify-between rounded-2xl border p-3.5 text-left transition-[background-color,border-color,opacity,transform] duration-200 active:cursor-grabbing ${
-                      isDragging
-                        ? "opacity-45"
-                        : isDropTarget
-                        ? "border-[var(--accent-terracotta)] bg-[var(--bg-surface)] ring-2 ring-[var(--accent-terracotta)]/40"
-                        : flashId === anchor.id
-                        ? "border-[var(--accent-sage)]/60 bg-[var(--accent-sage)]/12"
-                        : done
-                        ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/12"
-                        : isUpNext
-                        ? "border-[var(--accent-terracotta)]/70 bg-[var(--bg-surface)]"
-                        : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 hover:border-[var(--accent-terracotta)]/60"
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between">
-                      <span
-                        aria-hidden="true"
-                        className="inline-flex items-center text-[var(--text-secondary)]/45 transition-colors group-hover:text-[var(--text-secondary)]"
-                      >
-                        <GripVertical className="size-3.5" />
-                      </span>
-                      <span
-                        className={`anchor-check-badge flex size-5 items-center justify-center rounded-full border ${
-                          done
-                            ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
-                            : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-                        }`}
-                      >
-                        {done && <Check className="size-3" />}
-                      </span>
-                    </div>
-                    <p
-                      className={`mt-2.5 text-base font-medium leading-snug line-clamp-2 ${
-                        done ? "line-through text-[var(--text-secondary)]" : ""
+                        const dragId = draggingAnchorId || e.dataTransfer.getData("text/plain");
+                        if (dragId && dragId !== anchor.id) reorderTask(dragId, anchor.id);
+                        setDraggingAnchorId(null);
+                        setDragOverAnchorId(null);
+                      }}
+                      onDragEnd={() => {
+                        setDraggingAnchorId(null);
+                        setDragOverAnchorId(null);
+                      }}
+                      className={`border-b border-[var(--border-hairline)] transition-[background-color,opacity] duration-200 last:border-b-0 ${
+                        isDragging
+                          ? "opacity-45"
+                          : isDropTarget
+                          ? "bg-[var(--accent-terracotta)]/10"
+                          : flashId === anchor.id
+                          ? "bg-[var(--accent-sage)]/12"
+                          : ""
                       }`}
                     >
-                      {anchor.title}
-                    </p>
-                  </div>
-                );
-              })
-            )}
-            {anchors.length > 0 && anchors.length < 3 && (
-              <div className="flex items-center justify-center rounded-2xl border border-dashed border-[var(--border-hairline)] p-3.5">
-                {renderAnchorComposer()}
-              </div>
+                      <div className="group flex items-center gap-2 py-1.5 pr-1.5 pl-2 hover:bg-[var(--bg-subtle)]">
+                        <span
+                          aria-hidden="true"
+                          className="hidden cursor-grab text-[var(--text-secondary)] opacity-40 transition-opacity group-hover:opacity-100 active:cursor-grabbing sm:inline-flex"
+                        >
+                          <GripVertical className="size-3.5" />
+                        </span>
+                        <button
+                          type="button"
+                          onClick={(e) => handleAnchorToggle(anchor.id, e)}
+                          aria-label={done ? `Mark "${anchor.title}" as not done` : `Mark "${anchor.title}" as done`}
+                          aria-pressed={done}
+                          className="flex size-11 shrink-0 items-center justify-center rounded-full md:size-8"
+                        >
+                          <span
+                            className={`anchor-check-badge flex size-5 items-center justify-center rounded-full border transition-colors ${
+                              done
+                                ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
+                                : "border-[var(--border-strong)] bg-[var(--bg-surface)] hover:border-[var(--accent-sage)]"
+                            }`}
+                          >
+                            {done && <Check className="size-3" />}
+                          </span>
+                        </button>
+                        <span
+                          className={`shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                            isUpNext
+                              ? "bg-[var(--accent-terracotta)] text-[var(--on-terracotta)]"
+                              : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                          }`}
+                        >
+                          <span aria-hidden="true">P{index + 1}</span>
+                          <span className="sr-only">
+                            Priority {index + 1}
+                            {isUpNext ? ", do this next" : ""}
+                          </span>
+                        </span>
+                        <p
+                          className={`min-w-0 flex-1 truncate text-[15px] font-medium ${
+                            done ? "text-[var(--text-secondary)] line-through" : "text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {anchor.title}
+                        </p>
+                        {subs.length > 0 && (
+                          <span
+                            className="hidden shrink-0 items-center gap-1.5 text-xs text-[var(--text-secondary)] tabular-nums sm:inline-flex"
+                            aria-label={`${subsDone} of ${subs.length} subtasks done`}
+                          >
+                            <span className="h-1 w-10 overflow-hidden rounded-full bg-[var(--bg-subtle)]" aria-hidden="true">
+                              <span
+                                className="block h-full rounded-full bg-[var(--accent-sage)] transition-[width] duration-300"
+                                style={{ width: `${(subsDone / subs.length) * 100}%` }}
+                              />
+                            </span>
+                            {subsDone}/{subs.length}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => togglePriorityOpen(anchor.id)}
+                          aria-expanded={isOpen}
+                          aria-controls={`subtasks-${anchor.id}`}
+                          aria-label={isOpen ? "Hide subtasks" : subs.length ? `Show ${subs.length} subtasks` : "Add subtasks"}
+                          className="btn-tactile flex h-11 shrink-0 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-canvas)] hover:text-[var(--text-primary)] md:h-8"
+                        >
+                          {subs.length === 0 && !isOpen && <span className="hidden sm:inline">Subtasks</span>}
+                          {subs.length > 0 && <span className="sm:hidden tabular-nums">{subsDone}/{subs.length}</span>}
+                          <ChevronDown className={`size-4 transition-transform duration-200 ${isOpen ? "rotate-180" : ""}`} />
+                        </button>
+                      </div>
+
+                      {isOpen && (
+                        <div id={`subtasks-${anchor.id}`} className="animate-panel-in pb-2.5 pl-10 pr-3 sm:pl-[4.25rem]">
+                          {subs.length > 0 && (
+                            <ul className="space-y-0.5 border-l border-[var(--border-hairline)] pl-3">
+                              {subs.map((st) => (
+                                <li key={st.id} className="group/sub flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSubtask(anchor.id, st.id)}
+                                    aria-pressed={st.done}
+                                    aria-label={st.done ? `Mark "${st.title}" as not done` : `Mark "${st.title}" as done`}
+                                    className="flex size-11 shrink-0 items-center justify-center md:size-7"
+                                  >
+                                    <span
+                                      className={`flex size-4 items-center justify-center rounded-[5px] border transition-colors ${
+                                        st.done
+                                          ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
+                                          : "border-[var(--border-strong)] hover:border-[var(--accent-sage)]"
+                                      }`}
+                                    >
+                                      {st.done && <Check className="size-2.5" strokeWidth={3} />}
+                                    </span>
+                                  </button>
+                                  <span
+                                    className={`min-w-0 flex-1 truncate text-sm ${
+                                      st.done ? "text-[var(--text-secondary)] line-through" : "text-[var(--text-primary)]"
+                                    }`}
+                                  >
+                                    {st.title}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSubtask(anchor.id, st.id)}
+                                    aria-label={`Remove subtask "${st.title}"`}
+                                    className="flex size-11 shrink-0 items-center justify-center rounded-full text-[var(--text-secondary)] opacity-100 hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] focus-visible:opacity-100 md:size-7 md:opacity-0 md:group-hover/sub:opacity-100"
+                                  >
+                                    <X className="size-3.5" />
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              if (!draft.trim()) return;
+                              addSubtask(anchor.id, draft);
+                              trackEvent("capture_created", { source: "subtask" });
+                              setSubtaskDrafts((prev) => ({ ...prev, [anchor.id]: "" }));
+                            }}
+                            className="mt-1.5 flex items-center gap-1.5 pl-3"
+                          >
+                            <Plus className="size-3.5 shrink-0 text-[var(--text-secondary)]" aria-hidden="true" />
+                            <input
+                              type="text"
+                              value={draft}
+                              autoFocus={subs.length === 0}
+                              onChange={(e) => setSubtaskDrafts((prev) => ({ ...prev, [anchor.id]: e.target.value }))}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") togglePriorityOpen(anchor.id);
+                              }}
+                              placeholder="Add a subtask, then press Enter"
+                              aria-label={`New subtask for "${anchor.title}"`}
+                              className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm placeholder:text-[var(--text-secondary)] hover:border-[var(--border-hairline)] focus:border-[var(--text-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                            />
+                          </form>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+                <li className="flex items-center px-3 py-2">{renderAnchorComposer()}</li>
+              </ol>
             )}
           </div>
 
@@ -915,7 +1043,7 @@ export function TodayView() {
             <div className="animate-panel-in mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/10 px-4 py-3 text-xs">
               <div className="space-y-0.5">
                 <p className="font-semibold text-[var(--text-primary)]">
-                  You did your first top task. Keep it safe.
+                  You did your first priority. Keep it safe.
                 </p>
                 <p className="text-xs text-[var(--text-secondary)] text-pretty">
                   Now your tasks are only in this browser. Log in to keep them and see them on your phone and laptop.
@@ -1134,9 +1262,9 @@ export function TodayView() {
                     </span>
                   </div>
                   {blockTasks.length === 0 ? (
-                    <p className="px-1 py-1 text-xs text-[var(--text-secondary)]">
-                      {isDropTarget ? `Drop to move to ${block}` : "No tasks"}
-                    </p>
+                    isDropTarget && (
+                      <p className="px-1 py-1 text-xs text-[var(--text-secondary)]">Drop to move to {block}</p>
+                    )
                   ) : (
                     <div className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
                       {blockTasks.map((task) => {
@@ -1197,13 +1325,8 @@ export function TodayView() {
                                 </span>
                               )}
                               {(() => {
-                                // Max 3 top tasks: the star is off when the day is full
-                                const anchorFull = !task.isAnchor && anchors.length >= 3;
-                                const starLabel = task.isAnchor
-                                  ? "Remove from top tasks"
-                                  : anchorFull
-                                  ? "You have 3 top tasks. Remove 1 first."
-                                  : "Make top task";
+                                const anchorFull = false;
+                                const starLabel = task.isAnchor ? "Remove from priorities" : "Make it a priority";
                                 return (
                                   <button
                                     type="button"
@@ -1239,38 +1362,42 @@ export function TodayView() {
                       })}
                     </div>
                   )}
+                  <form
+                    onSubmit={(e) => handleAddToBlock(e, block)}
+                    className="group/add flex items-center gap-1.5"
+                  >
+                    <Plus
+                      className="ml-1 size-3.5 shrink-0 text-[var(--text-secondary)] transition-colors group-focus-within/add:text-[var(--text-primary)]"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="text"
+                      value={blockDrafts[block]}
+                      onChange={(e) => setBlockDrafts((prev) => ({ ...prev, [block]: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Escape") {
+                          setBlockDrafts((prev) => ({ ...prev, [block]: "" }));
+                          e.currentTarget.blur();
+                        }
+                      }}
+                      placeholder={`Add to ${block}`}
+                      aria-label={`New ${block} task`}
+                      className="h-9 min-w-0 flex-1 rounded-lg border border-transparent bg-transparent px-2 text-sm placeholder:text-[var(--text-secondary)] hover:border-[var(--border-hairline)] focus:border-[var(--text-primary)] focus:bg-[var(--bg-surface)] focus:outline-none"
+                    />
+                    {blockDrafts[block].trim() && (
+                      <button
+                        type="submit"
+                        aria-label={`Add to ${block}`}
+                        className="btn-tactile hit-44 flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    )}
+                  </form>
                 </div>
               );
             })}
 
-            <form onSubmit={handleAddTask} className="flex items-center gap-1.5 pt-1">
-              <input
-                type="text"
-                value={newTaskTitle}
-                onChange={(e) => setNewTaskTitle(e.target.value)}
-                placeholder="New task"
-                className="h-8 min-w-0 flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-              />
-              <CustomSelect
-                value={newTaskBlock}
-                onChange={setNewTaskBlock}
-                ariaLabel="Time of day"
-                placement="top"
-                options={[
-                  { value: "morning", label: "Morning" },
-                  { value: "afternoon", label: "Afternoon" },
-                  { value: "evening", label: "Evening" },
-                ]}
-              />
-              <button
-                type="submit"
-                aria-label="Add task"
-                disabled={!newTaskTitle.trim()}
-                className="btn-tactile hit-44 flex size-8 shrink-0 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)] transition-opacity disabled:cursor-not-allowed disabled:opacity-35"
-              >
-                <Plus className="size-3.5" />
-              </button>
-            </form>
 
             {/* Inline Event Date & Time Picker */}
             {eventPopoverOpen && (
