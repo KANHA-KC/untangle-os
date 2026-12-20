@@ -15,6 +15,7 @@ import { VisionView } from "@/components/views/VisionView";
 import { DumpView } from "@/components/views/DumpView";
 import { CalendarView } from "@/components/views/CalendarView";
 import { PacksView } from "@/components/views/PacksView";
+import { BuddiesView } from "@/components/views/BuddiesView";
 import { GlobalModalsAndShortcuts } from "@/components/Modals";
 import { EveningReminderBridge } from "@/components/EveningReminderBridge";
 import { WorkspaceBackdrop } from "@/components/Backdrop";
@@ -129,6 +130,7 @@ function UntangleShell() {
         {activeTab === "dump" && <DumpView />}
         {activeTab === "calendar" && <CalendarView />}
         {activeTab === "packs" && <PacksView />}
+        {activeTab === "buddies" && <BuddiesView />}
       </main>
       <MobileNav />
       <MascotCompanion />

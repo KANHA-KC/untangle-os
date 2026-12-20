@@ -41,6 +41,9 @@ export async function POST(req: NextRequest) {
   const clampInt = (val: unknown, min: number, max: number) =>
     Math.min(max, Math.max(min, Math.round(Number(val) || 0)));
 
+  const nowIso = new Date().toISOString();
+  const todayDate = nowIso.slice(0, 10);
+
   const stats = {
     display_name: displayName,
     tasks_done_today: clampInt(body.tasksDoneToday, 0, 200),
@@ -49,22 +52,49 @@ export async function POST(req: NextRequest) {
     active_days_week: clampInt(body.activeDaysWeek, 0, 7),
     energy_level: clampInt(body.energyLevel, 0, 100),
     day_closed_today: Boolean(body.dayClosedToday),
-    updated_at: new Date().toISOString(),
+    updated_at: nowIso,
   };
 
-  // Update existing profile (preserving buddy_code) or insert a new one
-  const { data: updated, error: updateError } = await supabase
+  const sharedData =
+    body.sharedData && typeof body.sharedData === "object" && !Array.isArray(body.sharedData)
+      ? body.sharedData
+      : null;
+
+  // Try updating with full presence + shared_data columns, falling back if schema hasn't been re-run yet
+  const fullUpdate = sharedData
+    ? { ...stats, last_seen_at: nowIso, shared_data: sharedData }
+    : { ...stats, last_seen_at: nowIso };
+
+  let updateRes = await supabase
     .from("buddy_profiles")
-    .update(stats)
+    .update(fullUpdate)
     .eq("user_id", user.id)
     .select("user_id")
     .maybeSingle();
 
-  if (updateError) {
-    return NextResponse.json({ error: updateError.message }, { status: 500 });
+  if (updateRes.error && updateRes.error.message?.toLowerCase().includes("column")) {
+    updateRes = await supabase
+      .from("buddy_profiles")
+      .update({ ...stats, last_seen_at: nowIso })
+      .eq("user_id", user.id)
+      .select("user_id")
+      .maybeSingle();
   }
 
-  if (!updated) {
+  if (updateRes.error && updateRes.error.message?.toLowerCase().includes("column")) {
+    updateRes = await supabase
+      .from("buddy_profiles")
+      .update(stats)
+      .eq("user_id", user.id)
+      .select("user_id")
+      .maybeSingle();
+  }
+
+  if (updateRes.error) {
+    return NextResponse.json({ error: updateRes.error.message }, { status: 500 });
+  }
+
+  if (!updateRes.data) {
     const { error: insertError } = await supabase.from("buddy_profiles").insert({
       user_id: user.id,
       email: (user.email ?? "").toLowerCase(),
@@ -75,6 +105,21 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: insertError.message }, { status: 500 });
     }
   }
+
+  // Upsert today's daily history snapshot (silently skipped if table hasn't been migrated yet)
+  await supabase.from("buddy_daily_history").upsert(
+    {
+      user_id: user.id,
+      day_date: todayDate,
+      tasks_done: stats.tasks_done_today,
+      priorities_done: stats.priorities_done_today,
+      priorities_total: stats.priorities_total_today,
+      energy_level: stats.energy_level,
+      day_closed: stats.day_closed_today,
+      updated_at: nowIso,
+    },
+    { onConflict: "user_id,day_date" }
+  );
 
   return NextResponse.json({ ok: true });
 }

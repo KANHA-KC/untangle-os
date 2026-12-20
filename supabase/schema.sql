@@ -118,8 +118,62 @@ create table if not exists public.buddy_profiles (
   active_days_week int not null default 0,
   energy_level int not null default 60,
   day_closed_today boolean not null default false,
+  last_seen_at timestamptz not null default now(),
+  watching_user_id uuid references auth.users(id) on delete set null,
+  shared_data jsonb not null default '{}'::jsonb,
+  sharing_settings jsonb not null default '{"today": true, "paths": true, "dump": true, "vision": true}'::jsonb,
   updated_at timestamptz not null default now()
 );
+
+-- Safe migrations for existing deployments
+alter table public.buddy_profiles add column if not exists last_seen_at timestamptz not null default now();
+alter table public.buddy_profiles add column if not exists watching_user_id uuid references auth.users(id) on delete set null;
+alter table public.buddy_profiles add column if not exists shared_data jsonb not null default '{}'::jsonb;
+alter table public.buddy_profiles add column if not exists sharing_settings jsonb not null default '{"today": true, "paths": true, "dump": true, "vision": true}'::jsonb;
+
+create table if not exists public.buddy_daily_history (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  day_date date not null,
+  tasks_done int not null default 0,
+  priorities_done int not null default 0,
+  priorities_total int not null default 0,
+  energy_level int not null default 60,
+  day_closed boolean not null default false,
+  updated_at timestamptz not null default now(),
+  primary key (user_id, day_date)
+);
+
+create index if not exists buddy_daily_history_user_date_idx
+  on public.buddy_daily_history (user_id, day_date desc);
+
+alter table public.buddy_daily_history enable row level security;
+
+drop policy if exists "Users can read own or connected buddy history" on public.buddy_daily_history;
+create policy "Users can read own or connected buddy history"
+  on public.buddy_daily_history
+  for select
+  using (
+    auth.uid() = user_id
+    or exists (
+      select 1 from public.buddies b
+      where b.status = 'accepted'
+        and ((b.requester_id = auth.uid() and b.addressee_id = buddy_daily_history.user_id)
+          or (b.addressee_id = auth.uid() and b.requester_id = buddy_daily_history.user_id))
+    )
+  );
+
+drop policy if exists "Users can insert own buddy history" on public.buddy_daily_history;
+create policy "Users can insert own buddy history"
+  on public.buddy_daily_history
+  for insert
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Users can update own buddy history" on public.buddy_daily_history;
+create policy "Users can update own buddy history"
+  on public.buddy_daily_history
+  for update
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
 create index if not exists buddy_profiles_email_lower_idx
   on public.buddy_profiles (lower(email));

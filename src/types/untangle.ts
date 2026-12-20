@@ -9,7 +9,7 @@ import type {
 
 export type ThemeMode = "light" | "dark";
 export type EnergyMode = "low" | "mid" | "high";
-export type NavTab = "today" | "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs";
+export type NavTab = "today" | "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs" | "buddies";
 export type TimeBlock = "morning" | "afternoon" | "evening";
 export type TrackColor =
   | "terracotta"

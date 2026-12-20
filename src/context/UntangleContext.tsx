@@ -1508,6 +1508,57 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           state.habits.some((h) => Boolean(h.weeklyLog[idx]))
       ).length;
 
+      const sharedData = {
+        tasks: state.tasks.slice(0, 120).map((tk) => ({
+          id: tk.id,
+          title: tk.title,
+          isAnchor: tk.isAnchor,
+          timeBlock: tk.timeBlock,
+          status: tk.status,
+          dayIndex: tk.dayIndex,
+          timestamp: tk.timestamp,
+        })),
+        habits: state.habits.slice(0, 40).map((h) => ({
+          id: h.id,
+          title: h.title,
+          color: h.color,
+          weeklyLog: h.weeklyLog,
+        })),
+        tracks: state.tracks
+          .filter((tr) => tr.status !== "deleted")
+          .slice(0, 40)
+          .map((tr) => ({
+            id: tr.id,
+            title: tr.title,
+            status: tr.status,
+            milestone: tr.milestone,
+            progress: tr.progress,
+            color: tr.color,
+            steps: tr.steps.slice(0, 30),
+          })),
+        dumpNotes: state.dumpNotes
+          .filter((n) => n.folder !== "archive")
+          .slice(0, 40)
+          .map((n) => ({
+            id: n.id,
+            title: n.title,
+            content: n.content,
+            folder: n.folder,
+            createdAt: n.createdAt,
+          })),
+        visionCards: (state.visionCards ?? []).slice(0, 30).map((c) => ({
+          id: c.id,
+          year: c.year,
+          title: c.title,
+          note: c.note,
+          color: c.color,
+          kind: c.kind,
+          // Keep remote URLs; omit huge inline data URLs to keep buddy sync fast
+          image: c.imageUrl && !c.imageUrl.startsWith("data:") ? c.imageUrl : undefined,
+        })),
+        visionWords: state.visionWords ?? {},
+      };
+
       void fetch("/api/buddies/sync", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -1525,6 +1576,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
                 ? 55
                 : 90),
           dayClosedToday: state.dailyClosure?.date === todayIso,
+          sharedData,
         }),
       }).catch(() => undefined);
     }, 1500);
@@ -1534,6 +1586,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     user,
     state.tasks,
     state.habits,
+    state.tracks,
+    state.dumpNotes,
+    state.visionCards,
+    state.visionWords,
     state.graceDay,
     state.dailyClosure,
     state.settings.name,

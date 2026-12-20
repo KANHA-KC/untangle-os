@@ -37,7 +37,6 @@ import { PersonalizeStudio, type PersonalizeSection } from "@/components/Persona
 import { OPEN_PERSONALIZE_EVENT } from "@/components/MascotCompanion";
 import { MascotArt } from "@/components/Mascots";
 import { resolvePersonalization } from "@/lib/personalization";
-import { BuddiesModal } from "@/components/BuddiesModal";
 import { SHARE_CARD_EVENT, ShareCardModal } from "@/components/ShareCardModal";
 import type { ShareTemplate } from "@/lib/shareStats";
 import { trackEvent } from "@/lib/analytics";
@@ -78,7 +77,6 @@ export function TopNav() {
     window.addEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
   }, []);
-  const [isBuddiesOpen, setIsBuddiesOpen] = useState(false);
   const [shareTemplate, setShareTemplate] = useState<ShareTemplate | null>(null);
   const openShare = (template: ShareTemplate, source: string) => {
     setShareTemplate(template);
@@ -175,7 +173,8 @@ export function TopNav() {
       <div className="flex flex-col items-center gap-3">
         <button
           type="button"
-          onClick={() => setIsBuddiesOpen(true)}
+          onClick={() => setActiveTab("buddies")}
+          aria-current={activeTab === "buddies" ? "page" : undefined}
           className="rail-btn"
           aria-label="Buddies"
           title="Buddies"
@@ -446,7 +445,7 @@ export function TopNav() {
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
-                  setIsBuddiesOpen(true);
+                  setActiveTab("buddies");
                 }}
                 className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
@@ -595,7 +594,6 @@ export function TopNav() {
         initialSection={designerSection}
         onClose={() => setIsDesignerOpen(false)}
       />
-      <BuddiesModal isOpen={isBuddiesOpen} onClose={() => setIsBuddiesOpen(false)} />
       {shareTemplate !== null && (
         <ShareCardModal key={shareTemplate} isOpen initialTemplate={shareTemplate} onClose={closeShare} />
       )}
