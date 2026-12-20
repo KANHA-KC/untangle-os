@@ -11,11 +11,17 @@ import {
   LogOut,
   Search,
   Palette,
+  Download,
+  Users,
+  Share2,
+  Bell,
+  BellOff,
   Volume2,
   VolumeX,
   Home,
   Flower2,
   Route,
+  Telescope,
   Inbox,
   CalendarDays,
   LayoutGrid,
@@ -27,7 +33,15 @@ import { NavTab } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { UntangleLogo } from "@/components/UntangleLogo";
 import { ProfileAvatarIllustration } from "@/components/Illustrations";
-import { UiDesignerModal } from "@/components/UiDesignerModal";
+import { PersonalizeStudio, type PersonalizeSection } from "@/components/PersonalizeStudio";
+import { OPEN_PERSONALIZE_EVENT } from "@/components/MascotCompanion";
+import { MascotArt } from "@/components/Mascots";
+import { resolvePersonalization } from "@/lib/personalization";
+import { BuddiesModal } from "@/components/BuddiesModal";
+import { SHARE_CARD_EVENT, ShareCardModal } from "@/components/ShareCardModal";
+import type { ShareTemplate } from "@/lib/shareStats";
+import { trackEvent } from "@/lib/analytics";
+import { DEFAULT_REMINDER_TIME, formatReminderTime } from "@/lib/eveningReminder";
 
 // Skill preset for pill navs, with a little extra blur so labels stay legible over content
 const PHONE_PILL_GLASS = { scale: -85, chroma: 4.5, border: 0.09, blur: 8, saturate: 1.6, fallbackBlur: 20 };
@@ -42,12 +56,45 @@ export function TopNav() {
     toggleTheme,
     toggleFeatureUnlock,
     reopenOnboarding,
+    exportWorkspaceJson,
+    updateEveningReminder,
     triggerThreadTransition,
     setIsCommandOpen,
   } = useUntangle();
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [isDesignerOpen, setIsDesignerOpen] = useState(false);
+  const [designerSection, setDesignerSection] = useState<PersonalizeSection>("looks");
+  const personal = resolvePersonalization(state.settings.uiDesigner);
+
+  // Any screen can open Settings > Personalize (the mascot's "Change buddy", Today's buddy)
+  React.useEffect(() => {
+    const onOpen = (e: Event) => {
+      const section = (e as CustomEvent<{ section?: PersonalizeSection }>).detail?.section;
+      setDesignerSection(section ?? "looks");
+      setProfileOpen(false);
+      setIsDesignerOpen(true);
+    };
+    window.addEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
+  }, []);
+  const [isBuddiesOpen, setIsBuddiesOpen] = useState(false);
+  const [shareTemplate, setShareTemplate] = useState<ShareTemplate | null>(null);
+  const openShare = (template: ShareTemplate, source: string) => {
+    setShareTemplate(template);
+    trackEvent("share_card_opened", { template, source });
+  };
+  const closeShare = React.useCallback(() => setShareTemplate(null), []);
+
+  React.useEffect(() => {
+    const onOpen = (e: Event) => {
+      const template = (e as CustomEvent<ShareTemplate>).detail ?? "week";
+      setShareTemplate(template);
+      trackEvent("share_card_opened", { template, source: "in_view" });
+    };
+    window.addEventListener(SHARE_CARD_EVENT, onOpen);
+    return () => window.removeEventListener(SHARE_CARD_EVENT, onOpen);
+  }, []);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const navRef = useRef<HTMLElement>(null);
   const logoClicksRef = useRef(0);
@@ -73,6 +120,7 @@ export function TopNav() {
     { id: "today", label: "Today", icon: Home, visible: true },
     { id: "rhythm", label: "Ritual", icon: Flower2, visible: true },
     { id: "path", label: "Path", icon: Route, visible: true },
+    { id: "vision", label: "Vision", icon: Telescope, visible: true },
     { id: "dump", label: "Dump", icon: Inbox, visible: true },
     { id: "calendar", label: "Calendar", icon: CalendarDays, visible: state.settings.unlockedCalendar },
     { id: "packs", label: "Packs", icon: LayoutGrid, visible: state.settings.unlockedPacks },
@@ -125,6 +173,24 @@ export function TopNav() {
         </nav>
       </div>
       <div className="flex flex-col items-center gap-3">
+        <button
+          type="button"
+          onClick={() => setIsBuddiesOpen(true)}
+          className="rail-btn"
+          aria-label="Buddies"
+          title="Buddies"
+        >
+          <Users className="size-[18px]" strokeWidth={1.9} />
+        </button>
+        <button
+          type="button"
+          onClick={() => openShare("week", "rail")}
+          className="rail-btn"
+          aria-label="Share your progress"
+          title="Share your progress"
+        >
+          <Share2 className="size-[18px]" strokeWidth={1.9} />
+        </button>
         <button
           type="button"
           onClick={() => setIsCommandOpen(true)}
@@ -293,6 +359,45 @@ export function TopNav() {
               </div>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
+                Personalize
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  setDesignerSection("looks");
+                  setIsDesignerOpen(true);
+                }}
+                className="group flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2 text-left hover:border-[var(--border-strong)]"
+              >
+                <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--accent-lime)]">
+                  {personal.mascotId !== "none" ? (
+                    <MascotArt
+                      id={personal.mascotId}
+                      mood="happy"
+                      tint={personal.mascotTint}
+                      className="size-11 translate-y-1 transition-transform duration-300 group-hover:-translate-y-0.5"
+                    />
+                  ) : (
+                    <Palette className="size-5 text-[var(--on-accent)]" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">Colors, graphics &amp; buddy</span>
+                  <span className="mt-1 flex items-center gap-1">
+                    {["--accent-lime", "--accent-lilac", "--accent-sky", "--accent-sage", "--accent-terracotta"].map((v) => (
+                      <span
+                        key={v}
+                        className="size-3 rounded-full ring-1 ring-black/10"
+                        style={{ background: `var(${v})` }}
+                      />
+                    ))}
+                  </span>
+                </span>
+                <Palette className="size-4 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]" />
+              </button>
+              <div className="my-1.5 border-t border-[var(--border-hairline)]" />
+              <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
                 Turn on more tabs
               </div>
               <button
@@ -341,18 +446,82 @@ export function TopNav() {
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
-                  setIsDesignerOpen(true);
+                  setIsBuddiesOpen(true);
                 }}
                 className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
                 <span className="flex items-center gap-2">
-                  <Palette className="size-4 text-[var(--accent-terracotta)]" />
-                  <span>Look &amp; colors</span>
+                  <Users className="size-4 text-[var(--accent-sage)]" />
+                  <span>Buddies</span>
                 </span>
-                <span className="rounded-full bg-[var(--bg-subtle)] px-2 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                  New
+                <span className="rounded-full bg-[var(--accent-lime)]/30 px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
+                  Live
                 </span>
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  openShare("week", "profile_menu");
+                }}
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+              >
+                <span className="flex items-center gap-2">
+                  <Share2 className="size-4 text-[var(--accent-slate)]" />
+                  <span>Share your progress</span>
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setProfileOpen(false);
+                  exportWorkspaceJson();
+                }}
+                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+              >
+                <Download className="size-4 text-[var(--accent-slate)]" />
+                <span>Export my data (.json)</span>
+              </button>
+              {typeof window !== "undefined" && "Notification" in window && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const r = state.settings.eveningReminder;
+                    if (r?.enabled) {
+                      updateEveningReminder({ enabled: false, offered: true });
+                      trackEvent("reminder_disabled", { source: "menu" });
+                      return;
+                    }
+                    const permission =
+                      Notification.permission === "granted"
+                        ? "granted"
+                        : await Notification.requestPermission();
+                    if (permission === "granted") {
+                      const time = r?.time ?? DEFAULT_REMINDER_TIME;
+                      updateEveningReminder({ enabled: true, time, offered: true });
+                      trackEvent("reminder_enabled", { time, source: "menu" });
+                    } else {
+                      trackEvent("reminder_permission_denied", { source: "menu" });
+                      window.alert(
+                        "Your browser blocked notifications. Allow notifications for this site in your browser settings, then try again."
+                      );
+                    }
+                  }}
+                  aria-pressed={Boolean(state.settings.eveningReminder?.enabled)}
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                >
+                  {state.settings.eveningReminder?.enabled ? (
+                    <BellOff className="size-4 text-[var(--accent-ochre)]" />
+                  ) : (
+                    <Bell className="size-4 text-[var(--accent-ochre)]" />
+                  )}
+                  <span>
+                    {state.settings.eveningReminder?.enabled
+                      ? `Turn off reminder (${formatReminderTime(state.settings.eveningReminder.time)})`
+                      : "Remind me to end my day"}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -420,7 +589,16 @@ export function TopNav() {
           </>
         )}
 
-      <UiDesignerModal isOpen={isDesignerOpen} onClose={() => setIsDesignerOpen(false)} />
+      <PersonalizeStudio
+        key={isDesignerOpen ? designerSection : "closed"}
+        isOpen={isDesignerOpen}
+        initialSection={designerSection}
+        onClose={() => setIsDesignerOpen(false)}
+      />
+      <BuddiesModal isOpen={isBuddiesOpen} onClose={() => setIsBuddiesOpen(false)} />
+      {shareTemplate !== null && (
+        <ShareCardModal key={shareTemplate} isOpen initialTemplate={shareTemplate} onClose={closeShare} />
+      )}
     </>
   );
 }

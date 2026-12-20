@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Compass, FileText, Layers, RotateCcw, Search, SunMedium, X } from "lucide-react";
+import { Compass, FileText, Layers, RotateCcw, Search, SunMedium, Telescope, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { LiquidGlass } from "@/components/LiquidGlass";
 
@@ -220,6 +220,17 @@ export function GlobalModalsAndShortcuts() {
               >
                 <Compass className="size-3.5" />
                 <span>Go to the Path tab</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab("vision");
+                  setIsCommandOpen(false);
+                }}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 hover:bg-[var(--bg-subtle)]"
+              >
+                <Telescope className="size-3.5" />
+                <span>Go to the Vision board</span>
               </button>
               <button
                 type="button"

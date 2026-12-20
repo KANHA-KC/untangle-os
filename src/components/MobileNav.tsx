@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Calendar, Compass, FileText, Flame, Plus, SunMedium } from "lucide-react";
+import { Calendar, Compass, FileText, Flame, Plus, SunMedium, Telescope } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { NavTab } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
@@ -13,6 +13,7 @@ export function MobileNav() {
     { id: "today", label: "Today", icon: <SunMedium className="size-4" /> },
     { id: "rhythm", label: "Ritual", icon: <Flame className="size-4" /> },
     { id: "path", label: "Path", icon: <Compass className="size-4" /> },
+    { id: "vision", label: "Vision", icon: <Telescope className="size-4" /> },
     { id: "dump", label: "Dump", icon: <FileText className="size-4" /> },
     { id: "calendar", label: "Cal", icon: <Calendar className="size-4" /> },
   ];
@@ -31,7 +32,7 @@ export function MobileNav() {
 
       <div className="fixed inset-x-3 bottom-3 z-30 pb-[env(safe-area-inset-bottom)] md:hidden">
         <LiquidGlass variant="pill" className="bg-[var(--bg-surface)]/75">
-          <nav aria-label="Mobile navigation" className="grid grid-cols-5 px-1 py-1">
+          <nav aria-label="Mobile navigation" className="grid grid-cols-6 px-1 py-1">
             {tabs.map((tab) => {
               const active = activeTab === tab.id;
               return (

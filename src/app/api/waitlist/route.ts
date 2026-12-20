@@ -47,11 +47,9 @@ function isValidEmail(email: string): boolean {
 export async function GET() {
   const supabase = await getSupabaseServerClient();
   if (supabase) {
-    const { count, error } = await supabase
-      .from("waitlist")
-      .select("*", { count: "exact", head: true });
+    const { data: count, error } = await supabase.rpc("waitlist_count");
     if (!error) {
-      return NextResponse.json({ totalSignups: count ?? 0, backend: "supabase" });
+      return NextResponse.json({ totalSignups: Number(count ?? 0), backend: "supabase" });
     }
   }
 
@@ -81,16 +79,14 @@ export async function POST(req: NextRequest) {
 
     const supabase = await getSupabaseServerClient();
     if (supabase) {
-      const { data: existingRow } = await supabase
-        .from("waitlist")
-        .select("referral_code")
-        .eq("email", email)
-        .maybeSingle();
+      const { data: existingCode } = await supabase.rpc("waitlist_referral_code", {
+        p_email: email,
+      });
 
-      if (existingRow) {
+      if (typeof existingCode === "string" && existingCode) {
         return NextResponse.json({
           alreadyRegistered: true,
-          referralCode: existingRow.referral_code,
+          referralCode: existingCode,
           message: "You are already on the Founding Beta waitlist.",
         });
       }
@@ -102,6 +98,15 @@ export async function POST(req: NextRequest) {
         referred_by: referredBy || null,
         referral_code: referralCode,
       });
+
+      if (insertError?.code === "23505") {
+        // Already on the list (the email is unique)
+        return NextResponse.json({
+          alreadyRegistered: true,
+          referralCode: typeof existingCode === "string" ? existingCode : undefined,
+          message: "You are already on the Founding Beta waitlist.",
+        });
+      }
 
       if (!insertError) {
         return NextResponse.json(

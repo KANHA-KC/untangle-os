@@ -11,10 +11,15 @@ import { OnboardingFlow } from "@/components/views/OnboardingFlow";
 import { TodayView } from "@/components/views/TodayView";
 import { RhythmView } from "@/components/views/RhythmView";
 import { PathView } from "@/components/views/PathView";
+import { VisionView } from "@/components/views/VisionView";
 import { DumpView } from "@/components/views/DumpView";
 import { CalendarView } from "@/components/views/CalendarView";
 import { PacksView } from "@/components/views/PacksView";
 import { GlobalModalsAndShortcuts } from "@/components/Modals";
+import { EveningReminderBridge } from "@/components/EveningReminderBridge";
+import { WorkspaceBackdrop } from "@/components/Backdrop";
+import { MascotCompanion } from "@/components/MascotCompanion";
+import { resolvePersonalization } from "@/lib/personalization";
 
 /**
  * Shown until this device's saved workspace is read. The server cannot know whether the
@@ -92,6 +97,8 @@ function UntangleShell() {
     window.scrollTo({ top: 0 });
   }, [activeTab]);
 
+  const personal = resolvePersonalization(state.settings.uiDesigner);
+
   if (!localReady) {
     return <WorkspaceSkeleton />;
   }
@@ -106,18 +113,25 @@ function UntangleShell() {
   }
 
   return (
-    <div className="flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+    <div className="isolate flex min-h-dvh flex-col bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      <WorkspaceBackdrop
+        id={personal.backdropId}
+        intensity={personal.backdropIntensity}
+      />
       <TopNav />
+      <EveningReminderBridge />
       {/* Desktop leaves room for the fixed black rail (84px + 12px inset + gap) */}
       <main className="flex-1 md:pl-[108px]">
         {activeTab === "today" && <TodayView />}
         {activeTab === "rhythm" && <RhythmView />}
         {activeTab === "path" && <PathView />}
+        {activeTab === "vision" && <VisionView />}
         {activeTab === "dump" && <DumpView />}
         {activeTab === "calendar" && <CalendarView />}
         {activeTab === "packs" && <PacksView />}
       </main>
       <MobileNav />
+      <MascotCompanion />
       <GlobalModalsAndShortcuts />
       {undoToast && (
         <div

@@ -1,6 +1,15 @@
+import type {
+  BackdropId,
+  HeadingFont,
+  HighlightId,
+  MascotId,
+  MascotSize,
+  MascotTint,
+} from "@/lib/personalization";
+
 export type ThemeMode = "light" | "dark";
 export type EnergyMode = "low" | "mid" | "high";
-export type NavTab = "today" | "rhythm" | "path" | "dump" | "calendar" | "packs";
+export type NavTab = "today" | "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs";
 export type TimeBlock = "morning" | "afternoon" | "evening";
 export type TrackColor =
   | "terracotta"
@@ -207,6 +216,21 @@ export interface UiDesignerSettings {
   surfaceColor?: string;
   cornerRadius: "soft" | "default" | "pillowy";
   glassIntensity: number; // 0..100
+  /** Highlight fill colors over the palette (see src/lib/personalization.ts). */
+  highlightId?: HighlightId;
+  /** Heading typeface. */
+  headingFont?: HeadingFont;
+  /** Graphic behind the workspace, and how visible it is (0..100). */
+  backdropId?: BackdropId;
+  backdropIntensity?: number;
+  /** Companion mascot ("none" hides it), its name, color and where it shows. */
+  mascotId?: MascotId;
+  mascotName?: string;
+  mascotTint?: MascotTint;
+  mascotSize?: MascotSize;
+  mascotInCorner?: boolean;
+  mascotOnToday?: boolean;
+  mascotTalks?: boolean;
 }
 
 export interface UserSettings {
@@ -222,6 +246,42 @@ export interface UserSettings {
   selectedDayIndex: number; // 0..6
   addBarUses?: number; // times the Today add bar was used; hides the tip after 3
   uiDesigner?: UiDesignerSettings;
+  /** Setup answer to "How much time do you have today?": how many priorities count as a done day. */
+  priorityLimit?: 1 | 2 | 3;
+  /** Opt-in "End your day" reminder (off unless the person turns it on). */
+  eveningReminder?: {
+    enabled: boolean;
+    time: string; // "HH:MM", local
+    offered?: boolean;
+  };
+}
+
+export type VisionArea =
+  | "health"
+  | "work"
+  | "money"
+  | "people"
+  | "growth"
+  | "home"
+  | "fun";
+
+export interface VisionCard {
+  id: string;
+  /** 4-digit year this card belongs to */
+  year: number;
+  kind: "goal" | "picture" | "quote";
+  area: VisionArea;
+  /** The goal, the picture caption, or the quote text */
+  title: string;
+  /** Why it matters / how it will feel */
+  note?: string;
+  /** Image link, or a small compressed data URL from an upload */
+  imageUrl?: string;
+  color: TrackColor;
+  achieved?: boolean;
+  /** Path project made from this card */
+  trackId?: string;
+  createdAt: string;
 }
 
 export interface RhythmReflection {
@@ -257,7 +317,16 @@ export interface UntangleState {
     feeling: "light" | "steady" | "stretched";
   };
   rhythmReflections?: RhythmReflection[];
+  /** One non-punitive grace day per week to preserve continuity after a rest day. */
+  graceDay?: {
+    weekKey: string;
+    dayIndex: number; // 0 (Mon) .. 6 (Sun)
+  };
   customPacks?: CustomPack[];
+  /** Year vision board cards (all years) */
+  visionCards?: VisionCard[];
+  /** Word of the year, keyed by year ("2027") */
+  visionWords?: Record<string, string>;
   packData: {
     weeklyBudget: number;
     budgetPeriod?: "weekly" | "monthly";

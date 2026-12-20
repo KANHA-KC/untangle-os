@@ -3,7 +3,8 @@
 import React, { useRef, useState } from "react";
 import gsap from "gsap";
 import { useGSAP } from "@gsap/react";
-import { Check, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, Pencil, Plus, Share2, Trash2, X } from "lucide-react";
+import { openShareCard } from "@/components/ShareCardModal";
 import { useUntangle } from "@/context/UntangleContext";
 import { TRACK_COLORS, TrackColor } from "@/types/untangle";
 import { RitualGardenIllustration } from "@/components/Illustrations";
@@ -257,6 +258,14 @@ export function RhythmView() {
             </h2>
             <p className="text-xs text-[var(--text-secondary)] text-pretty tabular-nums">
               {lifetimeDaysTotal} days done in total · {weeklyDoneTotal} of {weeklyPossibleTotal} this week
+              <button
+                type="button"
+                onClick={() => openShareCard("habits")}
+                className="btn-tactile ml-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 py-0.5 align-middle text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+              >
+                <Share2 className="size-3" />
+                Share
+              </button>
             </p>
 
             <div className="flex items-center gap-3 pt-1">

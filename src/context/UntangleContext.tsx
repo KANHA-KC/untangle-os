@@ -1,12 +1,15 @@
 "use client";
 
 import { DEFAULT_PALETTE, isPaletteId } from "@/lib/palettes";
+import { resolvePersonalization } from "@/lib/personalization";
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from "react";
 import { flushSync } from "react-dom";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase/client";
+import { mergeWorkspaceState } from "@/lib/mergeState";
 import { trackEvent } from "@/lib/analytics";
 import { CurrencyCode, DEFAULT_CURRENCY, isCurrencyCode } from "@/lib/currency";
 import { playFeedback } from "@/lib/soundEngine";
+import { DEFAULT_REMINDER_TIME } from "@/lib/eveningReminder";
 import {
   AuthUser,
   CustomPack,
@@ -24,6 +27,8 @@ import {
   PmosDailyLog,
   PmosExperiment,
   UiDesignerSettings,
+  UserSettings,
+  VisionCard,
 } from "@/types/untangle";
 
 const STORAGE_KEY = "untangle_os_state_v2";
@@ -124,6 +129,10 @@ const RITUAL_WEEK_KEY = "untangle_os_ritual_week_v1";
 const STATE_UPDATED_AT_KEY = "untangle_os_updated_at_v1";
 /** Copy of the browser workspace kept whenever the cloud copy replaces it. */
 const STATE_BACKUP_KEY = "untangle_os_state_backup_v1";
+/** The cloud version ({ userId, updatedAt }) this browser last synced with. */
+const CLOUD_VERSION_KEY = "untangle_os_cloud_version_v1";
+/** "1" while this browser holds edits that are not uploaded yet. */
+const DIRTY_KEY = "untangle_os_dirty_v1";
 /** Which signed-in user the locally saved workspace belongs to ("" = guest). */
 const STATE_OWNER_KEY = "untangle_os_state_owner_v1";
 /**
@@ -199,7 +208,7 @@ interface UntangleContextValue {
   localReady: boolean;
   activeTab: NavTab;
   setActiveTab: (tab: NavTab) => void;
-  syncStatus: "Synced" | "Saving...";
+  syncStatus: "Synced" | "Saving..." | "Not synced";
   isThreadLoading: boolean;
   threadLoaderMessage: string;
   triggerThreadTransition: (message: string, durationMs?: number, onComplete?: () => void) => void;
@@ -252,6 +261,12 @@ interface UntangleContextValue {
   resolveCarriedNote: () => void;
   saveRhythmReflection: (note: string, feeling: "light" | "steady" | "stretched") => void;
   deleteRhythmReflection: (id: string) => void;
+  toggleGraceDay: (dayIndex: number) => void;
+  exportWorkspaceJson: () => void;
+  /** How many priorities count as a done day (setup answer; editable on Today). */
+  setPriorityLimit: (limit: 1 | 2 | 3) => void;
+  /** Change the opt-in "End your day" reminder (merges into the current settings). */
+  updateEveningReminder: (patch: Partial<NonNullable<UserSettings["eveningReminder"]>>) => void;
   updateUiDesigner: (patch: Partial<UiDesignerSettings>) => void;
   resetUiDesigner: () => void;
 
@@ -260,6 +275,12 @@ interface UntangleContextValue {
   parkTrack: (id: string) => void;
   completeTrack: (id: string) => void;
   addTrack: (title: string, milestone: string, color: TrackColor, status?: "active" | "parked") => void;
+  addVisionCard: (card: Omit<VisionCard, "id" | "createdAt">) => void;
+  updateVisionCard: (id: string, patch: Partial<Omit<VisionCard, "id">>) => void;
+  deleteVisionCard: (id: string) => void;
+  setVisionWord: (year: number, word: string) => void;
+  /** Makes a parked Path project from a vision card and links them. */
+  visionCardToTrack: (id: string) => void;
   updateTrack: (id: string, title: string, milestone: string) => void;
   deleteTrack: (id: string) => void;
   permanentlyDeleteTrack: (id: string) => void;
@@ -317,7 +338,13 @@ interface UntangleContextValue {
   noteAddBarUse: () => void;
 
   // Onboarding & Fresh Start
-  completeOnboarding: (name: string, trackTitles: string[], anchorTitles: string[], leftoverLines: string[]) => void;
+  completeOnboarding: (
+    name: string,
+    trackTitles: string[],
+    anchorTitles: string[],
+    leftoverLines: string[],
+    priorityLimit?: 1 | 2 | 3
+  ) => void;
   skipOnboarding: () => void;
   reopenOnboarding: () => void;
   performFreshStart: () => void;
@@ -348,7 +375,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   // True once this device's saved workspace is read (no network wait): gates the first real render
   const [localReady, setLocalReady] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>("today");
-  const [syncStatus, setSyncStatus] = useState<"Synced" | "Saving...">("Synced");
+  const [syncStatus, setSyncStatus] = useState<"Synced" | "Saving..." | "Not synced">("Synced");
   const [isThreadLoading, setIsThreadLoading] = useState(false);
   const [threadLoaderMessage, setThreadLoaderMessage] = useState("Sorting the noise...");
   const [isCommandOpen, setIsCommandOpen] = useState(false);
@@ -514,81 +541,329 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Whenever a user signs in (page load, password, Google), load their cloud workspace
-  // BEFORE anything is uploaded, so a fresh or guest browser can never overwrite it.
+  // ---- Cloud sync ------------------------------------------------------------------------
+  // Each device keeps the cloud version it last synced (cloudVersionRef) and the JSON of that
+  // cloud copy (syncedSnapshotRef). Uploads say which version they were based on; if another
+  // device saved in between, the server answers 409 and this device merges both copies
+  // (lib/mergeState) instead of overwriting the other device's work. The cloud is also
+  // checked again whenever the tab comes back into view, and every minute while it is open.
+  const stateRef = useRef(state);
+  const userRef = useRef(user);
   useEffect(() => {
-    if (!hydrated) return;
-    if (!user) {
-      reconciledUserIdRef.current = null;
+    stateRef.current = state;
+    userRef.current = user;
+  }, [state, user]);
+  const cloudVersionRef = useRef<string | null>(null);
+  const pushInFlightRef = useRef(false);
+  const pushQueuedRef = useRef(false);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lastPullRef = useRef(0);
+  const pushRef = useRef<(opts?: { flush?: boolean }) => Promise<void>>(async () => undefined);
+  const pullRef = useRef<() => Promise<void>>(async () => undefined);
+
+  const readCloudVersion = (userId: string): string | null => {
+    try {
+      const raw = localStorage.getItem(CLOUD_VERSION_KEY);
+      const parsed = raw ? (JSON.parse(raw) as { userId?: string; updatedAt?: string }) : null;
+      return parsed?.userId === userId && parsed.updatedAt ? parsed.updatedAt : null;
+    } catch {
+      return null;
+    }
+  };
+
+  const rememberCloudVersion = (userId: string, updatedAt: string | null) => {
+    cloudVersionRef.current = updatedAt;
+    try {
+      if (updatedAt) localStorage.setItem(CLOUD_VERSION_KEY, JSON.stringify({ userId, updatedAt }));
+      else localStorage.removeItem(CLOUD_VERSION_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  const setDirty = (dirty: boolean) => {
+    try {
+      if (dirty) localStorage.setItem(DIRTY_KEY, "1");
+      else localStorage.removeItem(DIRTY_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
+  /** Clean up a cloud copy for this device: sanitize, fill the name, start a new week if needed. */
+  const prepareRemote = (raw: UntangleState, updatedAt: string | null, authUser: AuthUser) => {
+    const sanitized = sanitizeRemoteState(raw);
+    const name =
+      !sanitized.settings?.name || sanitized.settings.name === "Alex"
+        ? authUser.name
+        : sanitized.settings.name;
+    const named = { ...sanitized, settings: { ...sanitized.settings, name } };
+    // What the cloud holds, as this device would save it: the base for later merges
+    const baseJson = JSON.stringify(toSyncedState(named));
+    const remoteMs = updatedAt ? Date.parse(updatedAt) : 0;
+    let prepared = named;
+    if (remoteMs > 0 && getCurrentWeekKey(new Date(remoteMs)) !== getCurrentWeekKey()) {
+      prepared = {
+        ...named,
+        habits: (named.habits ?? []).map((h) => ({
+          ...h,
+          totalDays: h.totalDays ?? h.weeklyLog.filter(Boolean).length,
+          weeklyLog: [false, false, false, false, false, false, false],
+        })),
+        tasks: (named.tasks ?? []).filter((t) => t.status !== "done"),
+      };
+    }
+    return { prepared, baseJson };
+  };
+
+  const backupLocal = (localJson: string | null) => {
+    if (!localJson) return;
+    try {
+      localStorage.setItem(
+        STATE_BACKUP_KEY,
+        JSON.stringify({
+          savedAt: new Date().toISOString(),
+          owner: localStorage.getItem(STATE_OWNER_KEY) ?? "",
+          state: JSON.parse(localJson),
+        })
+      );
+    } catch {
+      // ignore
+    }
+  };
+
+  /**
+   * A newer cloud copy arrived. With no unsaved edits here, take it. With unsaved edits,
+   * merge: changes from both devices are kept. `forceMerge` = this device may hold edits
+   * that were never uploaded (page load), even though the in-memory snapshot says otherwise.
+   */
+  const applyRemote = (
+    raw: UntangleState,
+    updatedAt: string | null,
+    authUser: AuthUser,
+    forceMerge = false
+  ) => {
+    const { prepared, baseJson } = prepareRemote(raw, updatedAt, authUser);
+    const localSynced = toSyncedState(stateRef.current);
+    const localJson = JSON.stringify(localSynced);
+    const hasLocalEdits = forceMerge || localJson !== syncedSnapshotRef.current;
+
+    let next: UntangleState = prepared;
+    if (hasLocalEdits && localJson !== JSON.stringify(toSyncedState(prepared))) {
+      const base = !forceMerge && syncedSnapshotRef.current
+        ? (JSON.parse(syncedSnapshotRef.current) as UntangleState)
+        : null;
+      backupLocal(localJson);
+      next = mergeWorkspaceState(base, localSynced, toSyncedState(prepared));
+    }
+
+    syncedSnapshotRef.current = baseJson;
+    rememberCloudVersion(authUser.id, updatedAt);
+    setState((prev) => ({ ...next, settings: { ...next.settings, theme: prev.settings.theme } }));
+    // If `next` differs from the cloud copy (merge or new week), the persist effect uploads it
+  };
+
+  const scheduleRetry = (fn: () => void, ms = 15000) => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = setTimeout(fn, ms);
+  };
+
+  /** Upload this device's state if it differs from the cloud copy. */
+  const pushToCloud = useCallback(async (opts: { flush?: boolean } = {}) => {
+    const authUser = userRef.current;
+    if (!authUser || reconciledUserIdRef.current !== authUser.id) return;
+    if (!isSupabaseConfigured()) return;
+    if (pushInFlightRef.current) {
+      pushQueuedRef.current = true;
       return;
     }
-    if (reconciledUserIdRef.current === user.id) return;
 
-    let cancelled = false;
-    const reconcile = async () => {
-      try {
-        const res = await fetch("/api/workspace");
-        if (cancelled) return;
-        if (!res.ok) return; // offline or not configured: stay local-only, upload nothing
-        const data = await res.json();
-        if (cancelled) return;
+    const synced = toSyncedState(stateRef.current);
+    const json = JSON.stringify(synced);
+    if (json === syncedSnapshotRef.current) {
+      setDirty(false);
+      return;
+    }
 
-        const owner = localStorage.getItem(STATE_OWNER_KEY) ?? "";
-        const localIsThisUsers = owner === user.id;
-        const localEditedMs = Number(localStorage.getItem(STATE_UPDATED_AT_KEY) || "0");
-        const remoteUpdatedMs = data?.updatedAt ? Date.parse(data.updatedAt) : 0;
+    const body = JSON.stringify({ state: synced, baseUpdatedAt: cloudVersionRef.current });
+    pushInFlightRef.current = true;
+    setSyncStatus("Saving...");
+    try {
+      const res = await fetch("/api/workspace", {
+        method: "PUT",
+        // keepalive lets a save finish while the tab closes, but browsers refuse
+        // keepalive bodies over 64 KB: use it only for a small final flush
+        keepalive: Boolean(opts.flush) && body.length < 60_000,
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      const data = await res.json().catch(() => null);
+      if (userRef.current?.id !== authUser.id) return; // signed out meanwhile
 
-        // Cloud wins unless this browser holds newer edits made by the same user
-        const useRemote =
-          Boolean(data?.state) && (!localIsThisUsers || remoteUpdatedMs >= localEditedMs);
-
-        if (useRemote) {
-          const remote = sanitizeRemoteState(data.state as UntangleState);
-          const currentWeek = getCurrentWeekKey();
-          const remoteFromEarlierWeek =
-            remoteUpdatedMs > 0 && getCurrentWeekKey(new Date(remoteUpdatedMs)) !== currentWeek;
-          if (remoteFromEarlierWeek) {
-            remote.habits = (remote.habits ?? []).map((h) => ({
-              ...h,
-              totalDays: h.totalDays ?? h.weeklyLog.filter(Boolean).length,
-              weeklyLog: [false, false, false, false, false, false, false],
-            }));
-            remote.tasks = (remote.tasks ?? []).filter((t) => t.status !== "done");
-          }
-          const name =
-            !remote.settings?.name || remote.settings.name === "Alex"
-              ? user.name
-              : remote.settings.name;
-          const next = { ...remote, settings: { ...remote.settings, name } };
-          const nextJson = JSON.stringify(toSyncedState(next));
-          const localJson = localStorage.getItem(STORAGE_KEY);
-          if (localJson && localJson !== nextJson) {
-            localStorage.setItem(
-              STATE_BACKUP_KEY,
-              JSON.stringify({ savedAt: new Date().toISOString(), owner, state: JSON.parse(localJson) })
-            );
-          }
-          syncedSnapshotRef.current = remoteFromEarlierWeek ? null : nextJson;
-          localStorage.setItem(STORAGE_KEY, nextJson);
-          localStorage.setItem(STATE_UPDATED_AT_KEY, String(remoteUpdatedMs));
-          // Keep this device's theme; the cloud copy's theme is ignored
-          setState((prev) => ({ ...next, settings: { ...next.settings, theme: prev.settings.theme } }));
-        } else {
-          // No cloud copy yet, or this browser has newer edits by this user: upload them
-          syncedSnapshotRef.current = null;
-        }
-        localStorage.setItem(STATE_OWNER_KEY, user.id);
-        reconciledUserIdRef.current = user.id;
-        if (!useRemote) setState((prev) => ({ ...prev })); // trigger the upload below
-      } catch {
-        // network error: keep local data, upload nothing until a later successful load
+      if (res.ok && data?.updatedAt) {
+        syncedSnapshotRef.current = json;
+        rememberCloudVersion(authUser.id, data.updatedAt);
+        const serverMs = Date.parse(data.updatedAt);
+        if (!Number.isNaN(serverMs)) localStorage.setItem(STATE_UPDATED_AT_KEY, String(serverMs));
+        const stillSame = JSON.stringify(toSyncedState(stateRef.current)) === json;
+        if (stillSame) setDirty(false);
+        setSyncStatus(stillSame ? "Synced" : "Saving...");
+        if (!stillSame) pushQueuedRef.current = true;
+      } else if (res.status === 409 && data?.state) {
+        // Another device saved first: merge, then the persist effect uploads the result
+        applyRemote(data.state as UntangleState, data.updatedAt ?? null, authUser);
+        setSyncStatus("Saving...");
+      } else {
+        setSyncStatus("Not synced");
+        scheduleRetry(() => void pushRef.current());
       }
+    } catch {
+      setSyncStatus("Not synced");
+      scheduleRetry(() => void pushRef.current());
+    } finally {
+      pushInFlightRef.current = false;
+      if (pushQueuedRef.current) {
+        pushQueuedRef.current = false;
+        void pushRef.current();
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Load the cloud copy. The first time for a user (page load or sign in), decide between
+   * the cloud copy and this browser's copy; after that, pick up changes from other devices.
+   */
+  const pullFromCloud = useCallback(async () => {
+    const authUser = userRef.current;
+    if (!authUser || !isSupabaseConfigured()) return;
+    lastPullRef.current = Date.now();
+    const firstLoad = reconciledUserIdRef.current !== authUser.id;
+
+    let data: { state?: UntangleState | null; updatedAt?: string | null } | null = null;
+    try {
+      const res = await fetch("/api/workspace", { cache: "no-store" });
+      if (!res.ok) {
+        // Signed out on the server, or the database is not reachable: try again later
+        setSyncStatus("Not synced");
+        scheduleRetry(() => void pullRef.current(), 20000);
+        return;
+      }
+      data = await res.json();
+    } catch {
+      setSyncStatus("Not synced");
+      scheduleRetry(() => void pullRef.current(), 20000);
+      return;
+    }
+    if (userRef.current?.id !== authUser.id) return;
+    const remoteState = data?.state ?? null;
+    const remoteVersion = data?.updatedAt ?? null;
+
+    if (firstLoad) {
+      const owner = localStorage.getItem(STATE_OWNER_KEY) ?? "";
+      const localIsThisUsers = owner === authUser.id;
+      const knownVersion = readCloudVersion(authUser.id);
+      const localDirty =
+        localIsThisUsers &&
+        (localStorage.getItem(DIRTY_KEY) === "1" ||
+          // Saves from before the dirty flag existed: fall back to the edit time
+          (!knownVersion &&
+            Number(localStorage.getItem(STATE_UPDATED_AT_KEY) || "0") >
+              (remoteVersion ? Date.parse(remoteVersion) : 0)));
+
+      if (!remoteState) {
+        // No cloud copy yet: this browser's copy becomes the cloud copy
+        syncedSnapshotRef.current = null;
+        rememberCloudVersion(authUser.id, null);
+      } else if (!localIsThisUsers) {
+        // Another account's (or a guest's) data is in this browser: keep a backup, load the cloud
+        backupLocal(localStorage.getItem(STORAGE_KEY));
+        syncedSnapshotRef.current = JSON.stringify(toSyncedState(stateRef.current));
+        applyRemote(remoteState, remoteVersion, authUser);
+      } else if (!localDirty) {
+        syncedSnapshotRef.current = JSON.stringify(toSyncedState(stateRef.current));
+        applyRemote(remoteState, remoteVersion, authUser);
+      } else if (knownVersion && knownVersion === remoteVersion) {
+        // Only this browser changed since the last sync: upload it
+        syncedSnapshotRef.current = null;
+        rememberCloudVersion(authUser.id, remoteVersion);
+      } else {
+        // Both changed while apart: merge
+        applyRemote(remoteState, remoteVersion, authUser, true);
+      }
+      localStorage.setItem(STATE_OWNER_KEY, authUser.id);
+      reconciledUserIdRef.current = authUser.id;
+      setSyncStatus("Synced");
+      void pushToCloud();
+      return;
+    }
+
+    if (!remoteState) {
+      // The cloud copy was removed: upload this device's copy again
+      rememberCloudVersion(authUser.id, null);
+      syncedSnapshotRef.current = null;
+      void pushToCloud();
+      return;
+    }
+    if (remoteVersion && remoteVersion === cloudVersionRef.current) return; // nothing new
+    if (pushInFlightRef.current) return; // the upload's answer will bring the newer copy
+    applyRemote(remoteState, remoteVersion, authUser);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pushToCloud]);
+
+  // Stable handles for retries and queued uploads scheduled from inside the functions above
+  useEffect(() => {
+    pushRef.current = pushToCloud;
+    pullRef.current = pullFromCloud;
+  }, [pushToCloud, pullFromCloud]);
+
+  // Sign in (page load, password, Google): load the cloud workspace BEFORE anything is
+  // uploaded, so a fresh or guest browser can never overwrite it
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!hydrated) return;
+    if (!userId) {
+      reconciledUserIdRef.current = null;
+      cloudVersionRef.current = null;
+      return;
+    }
+    if (reconciledUserIdRef.current === userId) return;
+    void pullFromCloud();
+  }, [hydrated, userId, pullFromCloud]);
+
+  // Pick up other devices' changes when the tab returns, comes back online, and every minute
+  useEffect(() => {
+    if (!hydrated || !userId) return;
+    const pullSoon = () => {
+      if (document.visibilityState !== "visible") return;
+      if (Date.now() - lastPullRef.current < 5000) return;
+      void pullFromCloud();
     };
-    void reconcile();
+    const onHide = () => {
+      if (document.visibilityState === "hidden") void pushToCloud({ flush: true });
+    };
+    const onPageHide = () => void pushToCloud({ flush: true });
+    const onOnline = () => {
+      void pushToCloud();
+      pullSoon();
+    };
+    document.addEventListener("visibilitychange", pullSoon);
+    document.addEventListener("visibilitychange", onHide);
+    window.addEventListener("focus", pullSoon);
+    window.addEventListener("online", onOnline);
+    window.addEventListener("pagehide", onPageHide);
+    const interval = setInterval(pullSoon, 60000);
     return () => {
-      cancelled = true;
+      document.removeEventListener("visibilitychange", pullSoon);
+      document.removeEventListener("visibilitychange", onHide);
+      window.removeEventListener("focus", pullSoon);
+      window.removeEventListener("online", onOnline);
+      window.removeEventListener("pagehide", onPageHide);
+      clearInterval(interval);
+      if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
-  }, [hydrated, user]);
+  }, [hydrated, userId, pullFromCloud, pushToCloud]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -618,6 +893,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }
     const paletteId = isPaletteId(ui?.paletteId) ? ui.paletteId : DEFAULT_PALETTE;
     root.setAttribute("data-palette", paletteId);
+    // Personalize: highlight colors and heading font (see src/lib/personalization.ts)
+    const personal = resolvePersonalization(ui);
+    root.setAttribute("data-highlight", personal.highlightId);
+    root.setAttribute("data-heading-font", personal.headingFont);
     try {
       localStorage.setItem(PALETTE_STORAGE_KEY, paletteId);
     } catch {
@@ -625,7 +904,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     }
   }, [state.settings.uiDesigner]);
 
-  // Persist locally (offline-first, immediate) & sync to Supabase (debounced + keepalive)
+  // Persist locally (offline-first, immediate) & upload to the cloud (debounced)
   useEffect(() => {
     if (!hydrated) return;
     document.documentElement.setAttribute("data-theme", state.settings.theme);
@@ -635,8 +914,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       // ignore
     }
 
-    const syncedState = toSyncedState(state);
-    const json = JSON.stringify(syncedState);
+    const json = JSON.stringify(toSyncedState(state));
     // Unchanged since the last load/sync: nothing to save or upload
     if (json === syncedSnapshotRef.current) return;
 
@@ -646,36 +924,18 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem(STORAGE_KEY, json);
       if (!user || reconciled) localStorage.setItem(STATE_UPDATED_AT_KEY, String(Date.now()));
       if (!user) localStorage.setItem(STATE_OWNER_KEY, "");
+      // Edits not uploaded yet: survives a reload, so they are merged instead of lost
+      if (reconciled) localStorage.setItem(DIRTY_KEY, "1");
     } catch {
       // ignore
     }
 
     // Only upload once this user's cloud workspace has been loaded and compared
     if (!reconciled) return;
-
-    const t = setTimeout(() => {
-      if (!isSupabaseConfigured()) return;
-      setSyncStatus("Saving...");
-      fetch("/api/workspace", {
-        method: "PUT",
-        keepalive: true,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ state: syncedState }),
-      })
-        .then(async (res) => {
-          if (!res.ok) return;
-          syncedSnapshotRef.current = json;
-          const data = await res.json().catch(() => null);
-          const serverMs = data?.updatedAt ? Date.parse(data.updatedAt) : NaN;
-          if (!Number.isNaN(serverMs)) {
-            localStorage.setItem(STATE_UPDATED_AT_KEY, String(serverMs));
-          }
-        })
-        .catch(() => undefined)
-        .finally(() => setSyncStatus("Synced"));
-    }, 350);
+    setSyncStatus("Saving...");
+    const t = setTimeout(() => void pushToCloud(), 600);
     return () => clearTimeout(t);
-  }, [state, hydrated, user]);
+  }, [state, hydrated, user, pushToCloud]);
 
   const triggerThreadTransition = useCallback(
     (message: string, durationMs = 1350, onComplete?: () => void) => {
@@ -787,7 +1047,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     (id: string) => {
       const target = state.tasks.find((t) => t.id === id);
       if (target) {
-        playFeedback(target.status === "done" ? "uncheck" : "check");
+        const completing = target.status !== "done";
+        playFeedback(completing ? "check" : "uncheck");
+        if (completing) {
+          trackEvent("core_action_completed", { type: "task", isAnchor: target.isAnchor });
+        }
       }
       setState((prev) => ({
         ...prev,
@@ -1156,6 +1420,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     const cleanWin = winNote.trim();
     if (!cleanWin) return;
     const todayIso = new Date().toISOString().slice(0, 10);
+    trackEvent("daily_closure_saved");
     setState((prev) => ({
       ...prev,
       dailyClosure: {
@@ -1165,6 +1430,116 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
       },
     }));
   }, []);
+
+  const toggleGraceDay = useCallback((dayIndex: number) => {
+    const weekKey = getCurrentWeekKey();
+    setState((prev) => {
+      const sameDay =
+        prev.graceDay?.weekKey === weekKey && prev.graceDay?.dayIndex === dayIndex;
+      if (!sameDay) {
+        playFeedback("toggle");
+        trackEvent("grace_day_used", { dayIndex });
+      }
+      return {
+        ...prev,
+        graceDay: sameDay ? undefined : { weekKey, dayIndex },
+      };
+    });
+  }, []);
+
+  const setPriorityLimit = useCallback((limit: 1 | 2 | 3) => {
+    trackEvent("priority_limit_set", { limit, source: "today" });
+    setState((prev) => ({ ...prev, settings: { ...prev.settings, priorityLimit: limit } }));
+  }, []);
+
+  const updateEveningReminder = useCallback(
+    (patch: Partial<NonNullable<UserSettings["eveningReminder"]>>) => {
+      setState((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          eveningReminder: {
+            enabled: false,
+            time: DEFAULT_REMINDER_TIME,
+            ...prev.settings.eveningReminder,
+            ...patch,
+          },
+        },
+      }));
+    },
+    []
+  );
+
+  const exportWorkspaceJson = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const payload = {
+      app: "Untangle OS",
+      exportedAt: new Date().toISOString(),
+      workspace: stateRef.current,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `untangle-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    trackEvent("workspace_exported");
+  }, []);
+
+  // Live sync privacy-safe daily summary stats to buddies backend when signed in
+  useEffect(() => {
+    if (!hydrated || !user) return;
+    const t = setTimeout(() => {
+      const todayDayIdx = (new Date().getDay() + 6) % 7;
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayTasks = state.tasks.filter((tk) => tk.dayIndex === todayDayIdx);
+      const tasksDoneToday = todayTasks.filter((tk) => tk.status === "done").length;
+      const prioritiesToday = todayTasks.filter((tk) => tk.isAnchor);
+      const prioritiesDoneToday = prioritiesToday.filter((tk) => tk.status === "done").length;
+      const weekKey = getCurrentWeekKey();
+      const graceDayIdx = state.graceDay?.weekKey === weekKey ? state.graceDay.dayIndex : null;
+      const activeDaysWeek = Array.from({ length: todayDayIdx + 1 }, (_, idx) => idx).filter(
+        (idx) =>
+          idx === graceDayIdx ||
+          state.tasks.some((tk) => tk.dayIndex === idx && tk.status === "done") ||
+          state.habits.some((h) => Boolean(h.weeklyLog[idx]))
+      ).length;
+
+      void fetch("/api/buddies/sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          displayName: state.settings.name || user.name,
+          tasksDoneToday,
+          prioritiesDoneToday,
+          prioritiesTotalToday: prioritiesToday.length,
+          activeDaysWeek,
+          energyLevel:
+            state.settings.energyLevel ??
+            (state.settings.energyMode === "low"
+              ? 20
+              : state.settings.energyMode === "mid"
+                ? 55
+                : 90),
+          dayClosedToday: state.dailyClosure?.date === todayIso,
+        }),
+      }).catch(() => undefined);
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [
+    hydrated,
+    user,
+    state.tasks,
+    state.habits,
+    state.graceDay,
+    state.dailyClosure,
+    state.settings.name,
+    state.settings.energyLevel,
+    state.settings.energyMode,
+  ]);
 
   const resolveCarriedNote = useCallback(() => {
     setState((prev) =>
@@ -1248,6 +1623,80 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     },
     []
   );
+
+  const addVisionCard = useCallback((card: Omit<VisionCard, "id" | "createdAt">) => {
+    const title = card.title.trim();
+    if (!title && !card.imageUrl) return;
+    playFeedback("add");
+    const next: VisionCard = {
+      ...card,
+      title,
+      note: card.note?.trim() || undefined,
+      id: `vc-${Date.now()}`,
+      createdAt: new Date().toISOString(),
+    };
+    setState((prev) => ({ ...prev, visionCards: [...(prev.visionCards ?? []), next] }));
+    trackEvent("vision_card_added", { kind: card.kind });
+  }, []);
+
+  const updateVisionCard = useCallback((id: string, patch: Partial<Omit<VisionCard, "id">>) => {
+    setState((prev) => ({
+      ...prev,
+      visionCards: (prev.visionCards ?? []).map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+  }, []);
+
+  const deleteVisionCard = useCallback(
+    (id: string) => {
+      playFeedback("delete");
+      setState((prev) => {
+        const list = prev.visionCards ?? [];
+        const index = list.findIndex((c) => c.id === id);
+        if (index === -1) return prev;
+        const target = list[index];
+        pushUndoToast("Card removed from board", () =>
+          setState((curr) => {
+            const cards = [...(curr.visionCards ?? [])];
+            cards.splice(Math.min(index, cards.length), 0, target);
+            return { ...curr, visionCards: cards };
+          })
+        );
+        return { ...prev, visionCards: list.filter((c) => c.id !== id) };
+      });
+    },
+    [pushUndoToast]
+  );
+
+  const setVisionWord = useCallback((year: number, word: string) => {
+    setState((prev) => ({
+      ...prev,
+      visionWords: { ...(prev.visionWords ?? {}), [String(year)]: word.trim() },
+    }));
+  }, []);
+
+  const visionCardToTrack = useCallback((id: string) => {
+    setState((prev) => {
+      const card = (prev.visionCards ?? []).find((c) => c.id === id);
+      if (!card || !card.title || (card.trackId && prev.tracks.some((t) => t.id === card.trackId && t.status !== "deleted"))) {
+        return prev;
+      }
+      const track: Track = {
+        id: `tr-${Date.now()}`,
+        title: card.title,
+        status: "parked",
+        milestone: `Vision ${card.year}`,
+        progress: 10,
+        color: card.color,
+        steps: [],
+      };
+      return {
+        ...prev,
+        tracks: [track, ...prev.tracks],
+        visionCards: (prev.visionCards ?? []).map((c) => (c.id === id ? { ...c, trackId: track.id } : c)),
+      };
+    });
+    playFeedback("add");
+  }, []);
 
   const updateTrack = useCallback((id: string, title: string, milestone: string) => {
     const clean = title.trim();
@@ -1889,7 +2338,13 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const completeOnboarding = useCallback(
-    (name: string, trackTitles: string[], anchorTitles: string[], leftoverLines: string[]) => {
+    (
+      name: string,
+      trackTitles: string[],
+      anchorTitles: string[],
+      leftoverLines: string[],
+      priorityLimit?: 1 | 2 | 3
+    ) => {
       const colors: TrackColor[] = ["terracotta", "slate", "sage"];
       const newTracks: Track[] = trackTitles
         .filter((t) => t.trim())
@@ -1938,6 +2393,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
           ...prev.settings,
           name: name.trim() || prev.settings.name,
           hasCompletedOnboarding: true,
+          priorityLimit: priorityLimit ?? prev.settings.priorityLimit,
           selectedDayIndex: (new Date().getDay() + 6) % 7,
         },
         tracks: newTracks.length > 0 ? [...newTracks, ...prev.tracks] : prev.tracks,
@@ -2278,6 +2734,8 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.removeItem(SESSION_STORAGE_KEY);
       localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(CLOUD_VERSION_KEY);
+      localStorage.removeItem(DIRTY_KEY);
     } catch {
       // ignore
     }
@@ -2370,6 +2828,11 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         parkTrack,
         completeTrack,
         addTrack,
+        addVisionCard,
+        updateVisionCard,
+        deleteVisionCard,
+        setVisionWord,
+        visionCardToTrack,
         updateTrack,
         deleteTrack,
         permanentlyDeleteTrack,
@@ -2413,6 +2876,10 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
         skipOnboarding,
         reopenOnboarding,
         performFreshStart,
+        toggleGraceDay,
+        exportWorkspaceJson,
+        setPriorityLimit,
+        updateEveningReminder,
         updateUiDesigner,
         resetUiDesigner,
         user,

@@ -15,14 +15,37 @@ import {
   MoonStar,
   Plus,
   RotateCw,
+  Share2,
   Star,
   X,
 } from "lucide-react";
 import { TodayRightWidget } from "@/components/TodayRightWidget";
 import { useUntangle } from "@/context/UntangleContext";
+import { MascotArt } from "@/components/Mascots";
+import { openPersonalize, useMascotContext } from "@/components/MascotCompanion";
+import { mascotMood, resolvePersonalization } from "@/lib/personalization";
 import { trackEvent } from "@/lib/analytics";
+import { openShareCard } from "@/components/ShareCardModal";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { EnergyMode, TimeBlock } from "@/types/untangle";
+import {
+  dailyTargetFor,
+  effectivePriorityLimit,
+  energyEffectCopy,
+  energyZoneOf,
+  focusCopy,
+  DEFAULT_PRIORITY_LIMIT,
+  PriorityLimit,
+} from "@/lib/todayFocus";
+import {
+  DEFAULT_REMINDER_TIME,
+  clearEndDayFocus,
+  END_DAY_FOCUS_EVENT,
+  formatReminderTime,
+  isValidTime,
+  shouldOfferReminder,
+  wantsEndDayFocus,
+} from "@/lib/eveningReminder";
 import {
   DeskAtmosphereIllustration,
   EnergyFigureIllustration,
@@ -77,6 +100,49 @@ function parseClockTime(text: string): { label: string; hour24: number } | null 
 const THREAD_WAVY = "M0 3 C 12 0, 25 6, 37 3 S 62 0, 75 3 S 92 6, 100 3";
 const THREAD_STRAIGHT = "M0 3 C 12 3, 25 3, 37 3 S 62 3, 75 3 S 92 3, 100 3";
 
+/** Shown under a closed day when the opt-in reminder is on: change the time or turn it off. */
+function ReminderStatusRow({
+  time,
+  onTimeChange,
+  onTurnOff,
+}: {
+  time: string;
+  onTimeChange: (time: string) => void;
+  onTurnOff: () => void;
+}) {
+  // The parent keys this row by time, so a saved change resets the draft
+  const [draft, setDraft] = useState(time);
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+      <span className="inline-flex items-center gap-1.5">
+        <Bell className="size-3.5" aria-hidden="true" />
+        Reminder to end your day: {formatReminderTime(time)}
+      </span>
+      <span className="flex items-center gap-1.5">
+        <label className="sr-only" htmlFor="end-day-reminder-time">Reminder time</label>
+        <input
+          id="end-day-reminder-time"
+          type="time"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            if (isValidTime(draft) && draft !== time) onTimeChange(draft);
+            else setDraft(time);
+          }}
+          className="h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+        />
+        <button
+          type="button"
+          onClick={onTurnOff}
+          className="btn-tactile hit-44 rounded-full px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+        >
+          Turn off
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export function TodayView() {
   const {
     state,
@@ -104,9 +170,12 @@ export function TodayView() {
     deleteReminder,
     resolveCarriedNote,
     saveDailyClosure,
+    toggleGraceDay,
     addDumpNote,
     addCalendarEvent,
     setActiveTab,
+    setPriorityLimit,
+    updateEveningReminder,
   } = useUntangle();
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -165,6 +234,17 @@ export function TodayView() {
   const [eventTimeDraft, setEventTimeDraft] = useState("");
   const [isTodayHovered, setIsTodayHovered] = useState(false);
   const [energyDraft, setEnergyDraft] = useState<number | null>(null);
+  // Low energy shows only the next priority. "Show them" reveals the rest for this energy level;
+  // moving the slider hides them again.
+  const [revealedAtEnergy, setRevealedAtEnergy] = useState<number | null>(null);
+  // Opened from the "End your day" reminder (or any ?focus=end-day link)
+  const [forceEndDay, setForceEndDay] = useState(() => wantsEndDayFocus());
+  const closureWinRef = useRef<HTMLInputElement>(null);
+  const [reminderTimeDraft, setReminderTimeDraft] = useState(
+    state.settings.eveningReminder?.time ?? DEFAULT_REMINDER_TIME
+  );
+  const [reminderBlocked, setReminderBlocked] = useState(false);
+  const notificationsSupported = typeof window !== "undefined" && "Notification" in window;
   const isClosedToday = state.dailyClosure?.date === todayIso && !editingClosure;
   // "Write 1 thing for tomorrow" comes back on the next day, at the top of Today
   const carriedNote =
@@ -215,6 +295,8 @@ export function TodayView() {
     }
   });
 
+  const personal = resolvePersonalization(state.settings.uiDesigner);
+  const mascotCtx = useMascotContext();
   const energy = state.settings.energyMode;
   const selectedDay = state.settings.selectedDayIndex;
   const weekDates = getCurrentWeekDates();
@@ -229,6 +311,13 @@ export function TodayView() {
     (t) => t.status !== "yesterday" && t.dayIndex === selectedDay
   );
   const anchors = dayTasks.filter((t) => t.isAnchor);
+  // Energy and the setup answer decide how much counts as a done day
+  const committedEnergy =
+    state.settings.energyLevel ?? (energy === "low" ? 20 : energy === "mid" ? 55 : 90);
+  const energyZone = energyZoneOf(committedEnergy);
+  const chosenPriorityLimit: PriorityLimit =
+    state.settings.priorityLimit ?? DEFAULT_PRIORITY_LIMIT;
+  const focusLimit = effectivePriorityLimit(chosenPriorityLimit, energyZone);
   const yesterdayTasks = state.tasks.filter((t) => t.status === "yesterday");
 
   const handleAddToBlock = (e: React.FormEvent, block: TimeBlock) => {
@@ -385,8 +474,22 @@ export function TodayView() {
   };
 
   const todayDayIdx = (new Date().getDay() + 6) % 7;
+  const currentWeekKey = (() => {
+    const d = new Date();
+    const diff = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - diff);
+    return d.toISOString().slice(0, 10);
+  })();
+  const activeGraceDayIndex =
+    state.graceDay?.weekKey === currentWeekKey ? state.graceDay.dayIndex : null;
+  const firstMissedDayIndex = Array.from({ length: todayDayIdx }, (_, i) => i).find((idx) => {
+    const hasCompletedTask = state.tasks.some((t) => t.dayIndex === idx && t.status === "done");
+    const hasHabitLog = state.habits.some((h) => Boolean(h.weeklyLog[idx]));
+    return !hasCompletedTask && !hasHabitLog;
+  });
   const stones = WEEK_DAYS.map((_, idx) => {
     if (idx > todayDayIdx) return false;
+    if (activeGraceDayIndex === idx) return true;
     const hasCompletedTask = state.tasks.some(
       (t) => t.dayIndex === idx && t.status === "done"
     );
@@ -396,7 +499,7 @@ export function TodayView() {
   const activeDaysCount = stones.filter(Boolean).length;
 
   const doneAnchorsCount = anchors.filter((a) => a.status === "done").length;
-  const dailyTarget = Math.max(1, anchors.length);
+  const dailyTarget = dailyTargetFor(anchors.length, focusLimit);
   const dailyGoalReached = anchors.length > 0 && doneAnchorsCount >= dailyTarget;
   const nextAnchorId = anchors.find((a) => a.status === "todo")?.id;
 
@@ -447,14 +550,74 @@ export function TodayView() {
   const timeGreeting =
     hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 
-  const momentumCopy =
-    anchors.length === 0
-      ? "Add the tasks that matter most today."
-      : dailyGoalReached
-      ? "Goal done. You did all your priorities today."
-      : doneAnchorsCount === 0
-      ? "Start with 1 small task."
-      : "Good progress. Do the next task.";
+  const momentumCopy = focusCopy({
+    priorityCount: anchors.length,
+    doneCount: doneAnchorsCount,
+    target: dailyTarget,
+    zone: energyZone,
+  });
+
+  // Low energy: show done priorities and the next one; the rest wait behind one tap
+  const hiddenForEnergy =
+    energyZone === "low" && revealedAtEnergy !== committedEnergy
+      ? anchors.filter((a) => a.status !== "done" && a.id !== nextAnchorId)
+      : [];
+  const hiddenIds = new Set(hiddenForEnergy.map((a) => a.id));
+  const hiddenCount = hiddenForEnergy.length;
+  useEffect(() => {
+    if (hiddenCount > 0) trackEvent("low_energy_focus_shown", { hidden: hiddenCount });
+  }, [hiddenCount > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Deep link from the reminder: show "End your day" even before 5 pm and focus it
+  useEffect(() => {
+    const focusEndDay = () => {
+      window.setTimeout(() => {
+        document
+          .getElementById("end-your-day")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+        closureWinRef.current?.focus({ preventScroll: true });
+      }, 350);
+    };
+    if (wantsEndDayFocus()) {
+      clearEndDayFocus();
+      trackEvent("reminder_opened");
+      focusEndDay();
+    }
+    // The reminder was clicked while Today was already open
+    const onFocusRequest = () => {
+      clearEndDayFocus();
+      setForceEndDay(true);
+      trackEvent("reminder_opened");
+      focusEndDay();
+    };
+    window.addEventListener(END_DAY_FOCUS_EVENT, onFocusRequest);
+    return () => window.removeEventListener(END_DAY_FOCUS_EVENT, onFocusRequest);
+  }, []);
+
+  const showReminderOffer = shouldOfferReminder(
+    state.settings.eveningReminder,
+    isClosedToday,
+    notificationsSupported
+  );
+  useEffect(() => {
+    if (showReminderOffer) trackEvent("reminder_offer_shown");
+  }, [showReminderOffer]);
+
+  const enableEveningReminder = async (time: string) => {
+    if (!notificationsSupported || !isValidTime(time)) return;
+    const permission =
+      Notification.permission === "granted"
+        ? "granted"
+        : await Notification.requestPermission();
+    if (permission === "granted") {
+      setReminderBlocked(false);
+      updateEveningReminder({ enabled: true, time, offered: true });
+      trackEvent("reminder_enabled", { time, source: "offer" });
+    } else {
+      setReminderBlocked(true);
+      trackEvent("reminder_permission_denied");
+    }
+  };
 
   const submitAnchorDraft = (e: React.FormEvent) => {
     e.preventDefault();
@@ -505,7 +668,7 @@ export function TodayView() {
   // Active days card: beside the hero on desktop, after the schedule on phone
   // Extra cards under the bento grid share one full row, so it never leaves a hole
   const showMoneyCard = state.settings.activePacks.includes("money");
-  const showEveningCard = hour >= 17 || isClosedToday;
+  const showEveningCard = hour >= 17 || isClosedToday || dailyGoalReached || forceEndDay;
   const extraSpan = showMoneyCard && showEveningCard ? "lg:col-span-6" : "lg:col-span-12";
 
   const renderActiveDays = (extraClass: string) => (
@@ -521,6 +684,15 @@ export function TodayView() {
           <span className="text-2xl font-semibold tabular-nums">{activeDaysCount}</span>
           <span className="text-sm font-medium text-[var(--text-secondary)] tabular-nums">/7</span>
           <span className="mt-1 block text-xs text-[var(--text-secondary)]">days</span>
+          <button
+            type="button"
+            onClick={() => openShareCard("week")}
+            className="btn-tactile mt-2 inline-flex items-center gap-1 rounded-full border border-[var(--border-hairline)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            aria-label="Share this week as an image"
+          >
+            <Share2 className="size-3" />
+            Share
+          </button>
         </p>
       </div>
 
@@ -551,8 +723,33 @@ export function TodayView() {
         />
       </div>
 
-      <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-secondary)]">
-        <span>A missed day does not reset your count.</span>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <span>
+            {activeGraceDayIndex !== null
+              ? `Grace day protecting ${WEEK_DAYS[activeGraceDayIndex]}.`
+              : "A missed day does not reset your count."}
+          </span>
+          {activeGraceDayIndex !== null ? (
+            <button
+              type="button"
+              onClick={() => toggleGraceDay(activeGraceDayIndex)}
+              className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+            >
+              Clear grace day
+            </button>
+          ) : (
+            firstMissedDayIndex !== undefined && (
+              <button
+                type="button"
+                onClick={() => toggleGraceDay(firstMissedDayIndex)}
+                className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+              >
+                Use grace day ({WEEK_DAYS[firstMissedDayIndex]})
+              </button>
+            )
+          )}
+        </div>
         <button
           type="button"
           onClick={() => setActiveTab("path")}
@@ -587,12 +784,30 @@ export function TodayView() {
                 % energy
               </p>
             </div>
-            <DeskAtmosphereIllustration className="hidden h-14 w-24 shrink-0 sm:block" />
+            {personal.mascotId !== "none" && personal.mascotOnToday ? (
+              <button
+                type="button"
+                onClick={() => openPersonalize("mascot")}
+                aria-label={`${personal.mascotName}, your buddy. Open Personalize.`}
+                title="Personalize your buddy"
+                className="hidden shrink-0 rounded-full transition-transform hover:-translate-y-0.5 sm:block"
+              >
+                <MascotArt
+                  id={personal.mascotId}
+                  mood={mascotMood(mascotCtx)}
+                  tint={personal.mascotTint}
+                  className="size-14 sm:size-16"
+                  animated
+                />
+              </button>
+            ) : (
+              <DeskAtmosphereIllustration className="hidden h-14 w-24 shrink-0 sm:block" />
+            )}
           </div>
 
           {/* Segmented daily progress bar */}
           <div className="mt-4 space-y-1.5">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span
                 className={`font-medium ${
                   dailyGoalReached
@@ -602,31 +817,80 @@ export function TodayView() {
               >
                 {momentumCopy}
               </span>
+              {anchors.length > 0 && (
+                <div className="flex shrink-0 items-center gap-1.5 text-[var(--text-secondary)]">
+                  <span id="day-goal-label">
+                    {energyZone === "low" ? "Day goal (low energy: 1)" : "Day goal"}
+                  </span>
+                  <div role="radiogroup" aria-labelledby="day-goal-label" className="flex items-center gap-0.5 rounded-full bg-[var(--bg-subtle)] p-0.5">
+                    {([1, 2, 3] as PriorityLimit[]).map((n) => {
+                      const active = chosenPriorityLimit === n;
+                      return (
+                        <button
+                          key={n}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          aria-label={`${n} ${n === 1 ? "priority" : "priorities"} make a done day`}
+                          onClick={() => setPriorityLimit(n)}
+                          className={`size-6 rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
+                            active
+                              ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          }`}
+                        >
+                          {n}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
             {dailyGoalReached ? (
-              <svg
-                viewBox="0 0 100 6"
-                preserveAspectRatio="none"
-                className="block h-1.5 w-full overflow-visible"
-                role="img"
-                aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
-              >
-                <defs>
-                  <clipPath id="untangle-thread-clip">
-                    <rect ref={threadClipRef} x={-4} y={-4} width={108} height={14} />
-                  </clipPath>
-                </defs>
-                <path
-                  ref={threadRef}
-                  d={THREAD_STRAIGHT}
-                  clipPath="url(#untangle-thread-clip)"
-                  fill="none"
-                  stroke="var(--accent-sage)"
-                  strokeWidth={6}
-                  strokeLinecap="round"
-                  vectorEffect="non-scaling-stroke"
-                />
-              </svg>
+              <>
+                <svg
+                  viewBox="0 0 100 6"
+                  preserveAspectRatio="none"
+                  className="block h-1.5 w-full overflow-visible"
+                  role="img"
+                  aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
+                >
+                  <defs>
+                    <clipPath id="untangle-thread-clip">
+                      <rect ref={threadClipRef} x={-4} y={-4} width={108} height={14} />
+                    </clipPath>
+                  </defs>
+                  <path
+                    ref={threadRef}
+                    d={THREAD_STRAIGHT}
+                    clipPath="url(#untangle-thread-clip)"
+                    fill="none"
+                    stroke="var(--accent-sage)"
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                    vectorEffect="non-scaling-stroke"
+                  />
+                </svg>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--accent-sage)]/30 bg-[var(--accent-sage)]/10 px-3 py-2 text-xs">
+                  <span className="font-medium text-[var(--text-primary)]">
+                    {isClosedToday
+                      ? "Day complete — everything that mattered is done. Rest well."
+                      : "All priorities done for today. You can stop here and close your day."}
+                  </span>
+                  {!isClosedToday && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        document.getElementById("end-your-day")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      }}
+                      className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+                    >
+                      Finish day
+                    </button>
+                  )}
+                </div>
+              </>
             ) : (
             dailyTarget > 8 ? (
             <div
@@ -706,6 +970,7 @@ export function TodayView() {
             ) : (
               <ol className="overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]" aria-label="Priorities for today">
                 {anchors.map((anchor, index) => {
+                  if (hiddenIds.has(anchor.id)) return null;
                   const done = anchor.status === "done";
                   const isUpNext = !done && anchor.id === nextAnchorId;
                   const isDragging = draggingAnchorId === anchor.id;
@@ -897,6 +1162,20 @@ export function TodayView() {
                     </li>
                   );
                 })}
+                {hiddenCount > 0 && (
+                  <li className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 px-3 py-2 text-xs text-[var(--text-secondary)]">
+                    <span>
+                      Low energy: {hiddenCount} more {hiddenCount === 1 ? "priority waits" : "priorities wait"} here. They can wait.
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setRevealedAtEnergy(committedEnergy)}
+                      className="btn-tactile hit-44 rounded-full px-2.5 py-1 font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      Show {hiddenCount === 1 ? "it" : "them"}
+                    </button>
+                  </li>
+                )}
                 <li className="flex items-center px-3 py-2">{renderAnchorComposer()}</li>
               </ol>
             )}
@@ -1607,6 +1886,18 @@ export function TodayView() {
                     />
                   </div>
                 </div>
+                <p className="mt-2 flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-primary)]/75" aria-live="polite">
+                  <span>{energyEffectCopy(displayZone)}</span>
+                  {displayZone === "high" && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab("path")}
+                      className="hit-44 font-medium text-[var(--text-primary)] hover:underline"
+                    >
+                      Open Path →
+                    </button>
+                  )}
+                </p>
               </div>
             );
           })()}
@@ -1920,7 +2211,10 @@ export function TodayView() {
             </div>
           )}
           {showEveningCard && (
-            <div className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]`}>
+            <div
+              id="end-your-day"
+              className={`bento-card ${extraSpan} rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 shadow-[0_2px_10px_rgba(20,20,20,0.03)]`}
+            >
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="flex size-6 items-center justify-center rounded-full bg-[var(--accent-ochre)]/18 text-[var(--accent-ochre)]">
@@ -1953,11 +2247,66 @@ export function TodayView() {
                     For tomorrow: {state.dailyClosure.letGoNote}
                   </p>
                 )}
-                <p className="text-xs text-[var(--text-secondary)]">
-                  Your day is closed. Tomorrow is a new day.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    Your day is closed. Tomorrow is a new day.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => openShareCard("day")}
+                    className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
+                  >
+                    <Share2 className="size-3.5" />
+                    Share your day
+                  </button>
+                </div>
               </div>
-            ) : (
+            ) : null}
+            {isClosedToday && showReminderOffer ? (
+              <div className="animate-panel-in mt-3 space-y-2.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3.5">
+                <p className="text-xs font-medium text-[var(--text-primary)]">
+                  Do you want a calm reminder to end your day?
+                </p>
+                <p className="text-xs text-[var(--text-secondary)] text-pretty">
+                  1 note at the time you choose, only if your day is not closed yet. No other notifications. It works while Untangle is open in a tab or installed as an app.
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
+                    At
+                    <input
+                      type="time"
+                      value={reminderTimeDraft}
+                      onChange={(e) => setReminderTimeDraft(e.target.value)}
+                      className="h-8 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 text-xs text-[var(--text-primary)] focus:border-[var(--text-primary)] focus:outline-none"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void enableEveningReminder(reminderTimeDraft)}
+                    disabled={!isValidTime(reminderTimeDraft)}
+                    className="btn-tactile hit-44 rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-50"
+                  >
+                    Turn on
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateEveningReminder({ offered: true });
+                      trackEvent("reminder_declined");
+                    }}
+                    className="btn-tactile hit-44 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+                  >
+                    No thanks
+                  </button>
+                </div>
+                {reminderBlocked && (
+                  <p role="alert" className="text-xs text-[var(--accent-terracotta)]">
+                    Your browser blocked notifications. To turn on the reminder, allow notifications for this site in your browser settings.
+                  </p>
+                )}
+              </div>
+            ) : null}
+            {isClosedToday ? null : (
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -1971,6 +2320,7 @@ export function TodayView() {
                   type="text"
                   value={closureWin}
                   onChange={(e) => setClosureWin(e.target.value)}
+                  ref={closureWinRef}
                   placeholder="Write 1 thing you did today"
                   className="w-full rounded-xl border border-[var(--text-primary)]/15 bg-[var(--bg-canvas)] px-3 py-2 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
                 />
@@ -1993,6 +2343,17 @@ export function TodayView() {
                 </div>
               </form>
             )}
+            {state.settings.eveningReminder?.enabled ? (
+              <ReminderStatusRow
+                key={state.settings.eveningReminder.time}
+                time={state.settings.eveningReminder.time}
+                onTimeChange={(time) => updateEveningReminder({ time })}
+                onTurnOff={() => {
+                  updateEveningReminder({ enabled: false });
+                  trackEvent("reminder_disabled", { source: "today" });
+                }}
+              />
+            ) : null}
             </div>
           )}
       </div>

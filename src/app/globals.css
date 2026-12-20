@@ -1068,3 +1068,192 @@ p, .text-pretty {
     0 2px 6px -2px rgba(17, 19, 21, 0.05),
     0 16px 32px -20px rgba(17, 19, 21, 0.14);
 }
+
+
+/* =========================================================
+   Personalize (Settings > Personalize)
+   ========================================================= */
+
+/* Highlight colors: swap only the light fill accents, which always carry dark text
+   (--on-accent), so contrast holds in every palette and in dark mode. Selectors carry
+   [data-theme] so they outrank the palette blocks above. */
+:root[data-highlight="peach"][data-theme] {
+  --accent-lime: #FFC9A8;
+  --accent-lilac: #FFE3B3;
+  --accent-sky: #FFD9C2;
+  --accent-lime-soft: #FFE6D6;
+  --accent-lime-ink: #9A4310;
+  --energy-pill-text: #FFC9A8;
+}
+:root[data-highlight="peach"][data-theme="dark"] {
+  --accent-lime-soft: #33261F;
+  --accent-lime-ink: #FFC9A8;
+  --energy-pill-bg: #FFC9A8;
+  --energy-pill-text: #111315;
+  --focus-ring: #FFC9A8;
+}
+:root[data-highlight="bubblegum"][data-theme] {
+  --accent-lime: #FFB8D9;
+  --accent-lilac: #D9C8FF;
+  --accent-sky: #E6D9FF;
+  --accent-lime-soft: #FFE1EE;
+  --accent-lime-ink: #A3245F;
+  --energy-pill-text: #FFB8D9;
+}
+:root[data-highlight="bubblegum"][data-theme="dark"] {
+  --accent-lime-soft: #33232B;
+  --accent-lime-ink: #FFB8D9;
+  --energy-pill-bg: #FFB8D9;
+  --energy-pill-text: #111315;
+  --focus-ring: #FFB8D9;
+}
+:root[data-highlight="sky"][data-theme] {
+  --accent-lime: #A8DCFF;
+  --accent-lilac: #C8F0E4;
+  --accent-sky: #BDE6FF;
+  --accent-lime-soft: #DDF0FF;
+  --accent-lime-ink: #1D5F8F;
+  --energy-pill-text: #A8DCFF;
+}
+:root[data-highlight="sky"][data-theme="dark"] {
+  --accent-lime-soft: #1F2A33;
+  --accent-lime-ink: #A8DCFF;
+  --energy-pill-bg: #A8DCFF;
+  --energy-pill-text: #111315;
+  --focus-ring: #A8DCFF;
+}
+:root[data-highlight="mint"][data-theme] {
+  --accent-lime: #A7F3D0;
+  --accent-lilac: #FDE68A;
+  --accent-sky: #C6F7E0;
+  --accent-lime-soft: #DBFBEA;
+  --accent-lime-ink: #0F6B4A;
+  --energy-pill-text: #A7F3D0;
+}
+:root[data-highlight="mint"][data-theme="dark"] {
+  --accent-lime-soft: #1E3029;
+  --accent-lime-ink: #A7F3D0;
+  --energy-pill-bg: #A7F3D0;
+  --energy-pill-text: #111315;
+  --focus-ring: #A7F3D0;
+}
+:root[data-highlight="lemon"][data-theme] {
+  --accent-lime: #FDE68A;
+  --accent-lilac: #FFC9A8;
+  --accent-sky: #FFEDB0;
+  --accent-lime-soft: #FFF5CC;
+  --accent-lime-ink: #7A5A00;
+  --energy-pill-text: #FDE68A;
+}
+:root[data-highlight="lemon"][data-theme="dark"] {
+  --accent-lime-soft: #322D1C;
+  --accent-lime-ink: #FDE68A;
+  --energy-pill-bg: #FDE68A;
+  --energy-pill-text: #111315;
+  --focus-ring: #FDE68A;
+}
+:root[data-highlight="lavender"][data-theme] {
+  --accent-lime: #D4C8FF;
+  --accent-lilac: #FFC9E3;
+  --accent-sky: #E3DBFF;
+  --accent-lime-soft: #EEE9FF;
+  --accent-lime-ink: #5B3FC4;
+  --energy-pill-text: #D4C8FF;
+}
+:root[data-highlight="lavender"][data-theme="dark"] {
+  --accent-lime-soft: #28243A;
+  --accent-lime-ink: #D4C8FF;
+  --energy-pill-bg: #D4C8FF;
+  --energy-pill-text: #111315;
+  --focus-ring: #D4C8FF;
+}
+
+/* Heading typeface */
+:root[data-heading-font="rounded"] :is(.font-display, h1, h2) {
+  font-family: ui-rounded, "SF Pro Rounded", "Nunito", var(--font-sans), sans-serif;
+}
+:root[data-heading-font="serif"] :is(.font-display, h1, h2) {
+  font-family: ui-serif, "New York", "Iowan Old Style", Georgia, serif;
+  letter-spacing: -0.01em;
+}
+:root[data-heading-font="mono"] :is(.font-display, h1, h2) {
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  letter-spacing: -0.03em;
+}
+
+/* Aurora backdrop: soft blurred color clouds */
+.backdrop-aurora {
+  position: absolute;
+  inset: 0;
+}
+.backdrop-aurora > span {
+  position: absolute;
+  width: 55vmax;
+  height: 55vmax;
+  border-radius: 999px;
+  filter: blur(80px);
+  animation: aurora-drift 26s ease-in-out infinite alternate;
+}
+.backdrop-aurora > span:nth-child(2) { animation-duration: 32s; animation-delay: -8s; }
+.backdrop-aurora > span:nth-child(3) { animation-duration: 38s; animation-delay: -14s; }
+@keyframes aurora-drift {
+  from { transform: translate3d(0, 0, 0) scale(1); }
+  to { transform: translate3d(6vw, 4vh, 0) scale(1.12); }
+}
+.backdrop-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+/* Mascot motion */
+.mascot-bob { animation: mascot-bob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-4px) scale(1.01, 0.99); }
+}
+.mascot-blink { animation: mascot-blink 5s infinite; }
+@keyframes mascot-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+.mascot-sparkle { animation: mascot-sparkle 1.8s ease-in-out infinite; transform-origin: 60px 60px; }
+@keyframes mascot-sparkle {
+  0%, 100% { opacity: 1; transform: scale(1) rotate(0deg); }
+  50% { opacity: 0.6; transform: scale(0.94) rotate(4deg); }
+}
+.mascot-float-z { animation: mascot-float-z 2.8s ease-in-out infinite; }
+@keyframes mascot-float-z {
+  0% { opacity: 0; transform: translate(0, 6px); }
+  30%, 70% { opacity: 1; }
+  100% { opacity: 0; transform: translate(4px, -8px); }
+}
+.mascot-hop { animation: mascot-hop 520ms cubic-bezier(0.3, 1.6, 0.5, 1); }
+@keyframes mascot-hop {
+  0% { transform: translateY(0) scale(1, 1); }
+  30% { transform: translateY(2px) scale(1.08, 0.9); }
+  60% { transform: translateY(-14px) scale(0.95, 1.06); }
+  100% { transform: translateY(0) scale(1, 1); }
+}
+.bubble-in { animation: bubble-in 260ms cubic-bezier(0.23, 1, 0.32, 1); transform-origin: bottom right; }
+@keyframes bubble-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot-bob,
+  .mascot-blink,
+  .mascot-sparkle,
+  .mascot-float-z,
+  .mascot-hop,
+  .bubble-in,
+  .backdrop-twinkle,
+  .backdrop-aurora > span {
+    animation: none !important;
+  }
+}

@@ -9,6 +9,8 @@ import { ThreadLoader } from "@/components/ThreadLoader";
 import { LiquidGlass } from "@/components/LiquidGlass";
 import { DeskAtmosphereIllustration } from "@/components/Illustrations";
 import { UntangleLogo } from "@/components/UntangleLogo";
+import { trackEvent } from "@/lib/analytics";
+import { DEFAULT_PRIORITY_LIMIT, PriorityLimit, TIME_OPTIONS } from "@/lib/todayFocus";
 
 gsap.registerPlugin(useGSAP);
 
@@ -26,6 +28,10 @@ export function OnboardingFlow() {
   const [name, setName] = useState(state.settings.name || user?.name || "");
   const [dumpText, setDumpText] = useState("");
   const [selectedAnchors, setSelectedAnchors] = useState<string[]>([]);
+  // "How much time do you have today?" sets how many priorities fit (and counts as a done day)
+  const [priorityLimit, setPriorityLimitDraft] = useState<PriorityLimit>(
+    state.settings.priorityLimit ?? DEFAULT_PRIORITY_LIMIT
+  );
 
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -73,13 +79,21 @@ export function OnboardingFlow() {
   const toggleAnchor = (line: string) => {
     setSelectedAnchors((prev) => {
       if (prev.includes(line)) return prev.filter((a) => a !== line);
+      if (prev.length >= priorityLimit) return prev;
       return [...prev, line];
     });
   };
 
+  const choosePriorityLimit = (limit: PriorityLimit) => {
+    setPriorityLimitDraft(limit);
+    // Keep the first choices in order when the day gets shorter
+    setSelectedAnchors((prev) => prev.slice(0, limit));
+  };
+
   const handleFinish = () => {
     const leftover = dumpLines.filter((l) => !selectedAnchors.includes(l));
-    completeOnboarding(name, [], selectedAnchors, leftover);
+    trackEvent("priority_limit_set", { limit: priorityLimit, source: "setup" });
+    completeOnboarding(name, [], selectedAnchors, leftover, priorityLimit);
   };
 
   return (
@@ -213,6 +227,36 @@ export function OnboardingFlow() {
                 </p>
               </div>
 
+              <fieldset className="space-y-2">
+                <legend className="text-xs font-medium text-[var(--text-secondary)]">
+                  How much time do you have today?
+                </legend>
+                <div role="radiogroup" aria-label="How much time do you have today?" className="grid grid-cols-3 gap-1.5">
+                  {TIME_OPTIONS.map((opt) => {
+                    const active = opt.limit === priorityLimit;
+                    return (
+                      <button
+                        key={opt.limit}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => choosePriorityLimit(opt.limit)}
+                        className={`btn-tactile flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-colors ${
+                          active
+                            ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                            : "border-[var(--border-hairline)] bg-[var(--bg-surface)]/80 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                        }`}
+                      >
+                        <span className="text-sm font-medium">{opt.label}</span>
+                        <span className={`text-[11px] ${active ? "opacity-80" : "text-[var(--text-secondary)]"}`}>
+                          {opt.hint}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+
               {dumpLines.length === 0 ? (
                 <div className="rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-4 text-xs text-[var(--text-secondary)]">
                   You did not write any tasks. You can add your first priority in the Today tab.
@@ -223,11 +267,14 @@ export function OnboardingFlow() {
                     aria-live="polite"
                     className="text-xs font-medium tabular-nums text-[var(--text-secondary)]"
                   >
-                    {selectedAnchors.length} {selectedAnchors.length === 1 ? "priority" : "priorities"} selected
+                    {selectedAnchors.length} of {priorityLimit} {priorityLimit === 1 ? "priority" : "priorities"} selected
+                    {selectedAnchors.length >= priorityLimit && dumpLines.length > priorityLimit
+                      ? ". That fits your day. The rest goes to Dump."
+                      : ""}
                   </p>
                   {dumpLines.map((line, i) => {
                     const chosen = selectedAnchors.includes(line);
-                    const blocked = false;
+                    const blocked = !chosen && selectedAnchors.length >= priorityLimit;
                     return (
                       <button
                         key={`${line}-${i}`}

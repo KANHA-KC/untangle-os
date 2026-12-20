@@ -66,3 +66,21 @@ self.addEventListener("fetch", (event) => {
     })
   );
 });
+
+// Opt-in "End your day" reminder: open (or focus) Today on the End your day card
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/app";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then(async (clients) => {
+      for (const client of clients) {
+        if (new URL(client.url).pathname.startsWith("/app")) {
+          await client.focus();
+          if ("navigate" in client) return client.navigate(target);
+          return undefined;
+        }
+      }
+      return self.clients.openWindow(target);
+    })
+  );
+});
