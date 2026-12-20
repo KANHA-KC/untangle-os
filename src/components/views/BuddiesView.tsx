@@ -443,31 +443,7 @@ export function BuddiesView() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 px-4 py-6 pb-[calc(env(safe-area-inset-bottom)+9rem)] sm:px-6 md:max-w-none md:pt-3 md:pr-3 md:pb-14 md:pl-0">
-      {/* Live "Watching You Right Now" Banner */}
-      {watchingMeBuddies.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--accent-sage)]/40 bg-[var(--accent-sage)]/14 px-4 py-3 text-sm">
-          <div className="flex items-center gap-2.5">
-            <span className="relative flex size-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-sage)] opacity-75" />
-              <span className="relative inline-flex size-2.5 rounded-full bg-[var(--accent-sage)]" />
-            </span>
-            <Eye className="size-4 text-[var(--accent-sage)]" />
-            <span className="font-medium text-[var(--text-primary)]">
-              {watchingMeBuddies.map((b) => b.display_name).join(", ")}{" "}
-              {watchingMeBuddies.length === 1 ? "is" : "are"} watching your dashboard right now
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => void sendReaction(watchingMeBuddies[0].user_id, "Hey! I see you 👀")}
-            className="btn-tactile rounded-full bg-[var(--text-primary)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg-canvas)]"
-          >
-            Wave back 👋
-          </button>
-        </div>
-      )}
-
-      {/* Header + Buddy Selector + Actions */}
+      {/* Header + Buddy Selector + Live Watching Pill + Actions */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-2xl font-medium tracking-tight sm:text-3xl">
@@ -509,6 +485,30 @@ export function BuddiesView() {
             </button>
           </div>
         </div>
+
+        {/* Live "Watching You Right Now" Inline Pill */}
+        {watchingMeBuddies.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2.5 rounded-full border border-[var(--accent-sage)]/40 bg-[var(--accent-sage)]/14 py-1 pr-1.5 pl-3 text-xs">
+            <div className="flex items-center gap-2">
+              <span className="relative flex size-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--accent-sage)] opacity-75" />
+                <span className="relative inline-flex size-2 rounded-full bg-[var(--accent-sage)]" />
+              </span>
+              <Eye className="size-3.5 shrink-0 text-[var(--accent-sage)]" />
+              <span className="font-medium text-[var(--text-primary)]">
+                {watchingMeBuddies.map((b) => b.display_name).join(", ")}{" "}
+                {watchingMeBuddies.length === 1 ? "is" : "are"} watching your dashboard right now
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void sendReaction(watchingMeBuddies[0].user_id, "Hey! I see you 👀")}
+              className="btn-tactile shrink-0 rounded-full bg-[var(--text-primary)] px-3 py-1 text-[11px] font-medium text-[var(--bg-canvas)]"
+            >
+              Wave back 👋
+            </button>
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {profile && (

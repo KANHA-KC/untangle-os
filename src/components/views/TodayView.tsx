@@ -174,7 +174,6 @@ export function TodayView() {
     addDumpNote,
     addCalendarEvent,
     setActiveTab,
-    setPriorityLimit,
     updateEveningReminder,
   } = useUntangle();
 
@@ -768,7 +767,7 @@ export function TodayView() {
     >
       {/* HERO: greeting, top tasks, add bar (the practical job first) */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8 lg:row-start-1">
+        <div data-card-id="greeting" className="bento-card rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-7 lg:col-span-8 lg:row-start-1">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="space-y-1">
               <h1 className="font-display font-medium text-2xl tracking-tight text-balance sm:text-3xl">
@@ -817,35 +816,6 @@ export function TodayView() {
               >
                 {momentumCopy}
               </span>
-              {anchors.length > 0 && (
-                <div className="flex shrink-0 items-center gap-1.5 text-[var(--text-secondary)]">
-                  <span id="day-goal-label">
-                    {energyZone === "low" ? "Day goal (low energy: 1)" : "Day goal"}
-                  </span>
-                  <div role="radiogroup" aria-labelledby="day-goal-label" className="flex items-center gap-0.5 rounded-full bg-[var(--bg-subtle)] p-0.5">
-                    {([1, 2, 3] as PriorityLimit[]).map((n) => {
-                      const active = chosenPriorityLimit === n;
-                      return (
-                        <button
-                          key={n}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          aria-label={`${n} ${n === 1 ? "priority" : "priorities"} make a done day`}
-                          onClick={() => setPriorityLimit(n)}
-                          className={`size-6 rounded-full text-[11px] font-semibold tabular-nums transition-colors ${
-                            active
-                              ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                              : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                          }`}
-                        >
-                          {n}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
             </div>
             {dailyGoalReached ? (
               <>

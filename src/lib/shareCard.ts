@@ -12,6 +12,7 @@ import {
   WORDMARK_THREAD_PATH,
 } from "@/lib/untangleGeometry";
 import { DAY_LETTERS, type ShareData, type ShareStat } from "@/lib/shareStats";
+import { PAPER, type VisionShareItem } from "@/lib/visionBoard";
 
 export type ShareSize = "story" | "post";
 export type ShareStyle = "ink" | "lime" | "paper" | "sticker" | "photo";
@@ -98,6 +99,8 @@ export interface RenderOptions {
   style: ShareStyle;
   fontFamily: string;
   photo?: HTMLImageElement | null;
+  /** Vision board: loaded pictures by card id (missing ones draw as a soft placeholder) */
+  images?: Map<string, HTMLImageElement>;
 }
 
 /** Resolve the app's sans font (next/font sets it as --font-sans) and make sure canvas can use it. */
@@ -462,6 +465,247 @@ function drawHabitsRoute(ctx: Ctx, data: Extract<ShareData, { kind: "habits" }>,
   });
 }
 
+
+/* ---------- Vision board: a mini copy of the board + a growth line ---------- */
+
+function rr(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, Math.max(0, Math.min(r, w / 2, h / 2)));
+}
+
+/** Placeholder text lines: shows a card has words without showing them. */
+function scribble(ctx: Ctx, x: number, y: number, w: number, h: number, color: string, lines: number) {
+  ctx.save();
+  ctx.fillStyle = color;
+  const lh = Math.max(6, Math.min(18, h / (lines * 2.2)));
+  for (let i = 0; i < lines; i++) {
+    const lw = w * (i === lines - 1 ? 0.55 : 0.92 - i * 0.06);
+    if (y + i * lh * 2 + lh > y + h) break;
+    rr(ctx, x, y + i * lh * 2, lw, lh, lh / 2);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawItemText(ctx: Ctx, text: string, x: number, y: number, w: number, h: number, px: number, color: string, family: string, weight = 600, italic = false) {
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.font = `${italic ? "italic " : ""}${font(weight, px, family)}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "top";
+  const maxLines = Math.max(1, Math.floor(h / (px * 1.25)));
+  wrapLines(ctx, text, w, maxLines).forEach((l, i) => ctx.fillText(l, x, y + i * px * 1.25));
+  ctx.restore();
+}
+
+function drawVisionItem(ctx: Ctx, it: VisionShareItem, b: Box, s: number, theme: Theme, family: string, images?: Map<string, HTMLImageElement>) {
+  const r = Math.max(6, 14 * s);
+  const pad = Math.max(6, 14 * s);
+  // Words stay legible on a phone: never smaller than 20px on the 1080px image
+  const px = (base: number) => Math.max(base * s, 20);
+  const readable = b.w >= 90 && b.h >= 44;
+
+  if (it.hidden) {
+    ctx.save();
+    rr(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.fillStyle = theme.faint;
+    ctx.fill();
+    ctx.setLineDash([8, 8]);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.faint;
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
+
+  const shadow = () => {
+    ctx.shadowColor = "rgba(0,0,0,0.18)";
+    ctx.shadowBlur = Math.max(6, 16 * s);
+    ctx.shadowOffsetY = Math.max(2, 5 * s);
+  };
+
+  if (it.kind === "picture") {
+    ctx.save();
+    shadow();
+    rr(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.restore();
+    const inset = Math.max(3, 6 * s);
+    const img = images?.get(it.id);
+    ctx.save();
+    rr(ctx, b.x + inset, b.y + inset, b.w - inset * 2, b.h - inset * 2, r * 0.7);
+    ctx.clip();
+    if (img) {
+      const iw = b.w - inset * 2;
+      const ih = b.h - inset * 2;
+      const k = Math.max(iw / img.naturalWidth, ih / img.naturalHeight);
+      const dw = img.naturalWidth * k;
+      const dh = img.naturalHeight * k;
+      ctx.drawImage(img, b.x + inset + (iw - dw) / 2, b.y + inset + (ih - dh) / 2, dw, dh);
+    } else {
+      const g = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+      g.addColorStop(0, "#FFD9C2");
+      g.addColorStop(1, "#CBE8FF");
+      ctx.fillStyle = g;
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+    }
+    ctx.restore();
+    return;
+  }
+
+  if (it.kind === "text") {
+    if (it.title && readable) drawItemText(ctx, it.title, b.x, b.y, b.w, b.h, px(30), theme.ink, family, 700);
+    else scribble(ctx, b.x, b.y + b.h * 0.2, b.w, b.h * 0.6, theme.ink, 1);
+    return;
+  }
+
+  if (it.kind === "quote") {
+    ctx.save();
+    shadow();
+    rr(ctx, b.x, b.y, b.w, b.h, r);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle = "#7A69E0";
+    ctx.font = font(700, Math.max(18, 40 * s), "Georgia, serif");
+    ctx.textBaseline = "top";
+    ctx.fillText("“", b.x + pad, b.y + pad * 0.6);
+    ctx.restore();
+    const top = b.y + pad + Math.max(18, 34 * s);
+    if (it.title && readable) drawItemText(ctx, it.title, b.x + pad, top, b.w - pad * 2, b.h - (top - b.y) - pad, px(20), "#141414", "Georgia, serif", 500, true);
+    else scribble(ctx, b.x + pad, top, b.w - pad * 2, b.h - (top - b.y) - pad, "rgba(20,20,20,0.18)", 2);
+    return;
+  }
+
+  // note or goal: pastel paper with dark ink
+  const paper = PAPER[it.color] ?? PAPER.ochre;
+  ctx.save();
+  shadow();
+  rr(ctx, b.x, b.y, b.w, b.h, it.kind === "note" ? r * 0.4 : r);
+  ctx.fillStyle = paper.bg;
+  ctx.fill();
+  ctx.restore();
+  let tx = b.x + pad;
+  if (it.kind === "goal") {
+    const cr = Math.max(7, 12 * s);
+    const cx = b.x + pad + cr;
+    const cy = b.y + pad + cr;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, cr, 0, Math.PI * 2);
+    if (it.achieved) {
+      ctx.fillStyle = "#03694A";
+      ctx.fill();
+      ctx.strokeStyle = "#FFFFFF";
+      ctx.lineWidth = Math.max(2, cr * 0.28);
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - cr * 0.45, cy);
+      ctx.lineTo(cx - cr * 0.1, cy + cr * 0.38);
+      ctx.lineTo(cx + cr * 0.5, cy - cr * 0.35);
+      ctx.stroke();
+    } else {
+      ctx.strokeStyle = paper.ink;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = Math.max(2, cr * 0.22);
+      ctx.stroke();
+    }
+    ctx.restore();
+    tx = cx + cr + pad * 0.7;
+  }
+  const tw = b.x + b.w - pad - tx;
+  const th = b.h - pad * 2;
+  if (it.title && readable) drawItemText(ctx, it.title, tx, b.y + pad, tw, th, px(it.kind === "goal" ? 17 : 15), paper.ink, family, it.kind === "goal" ? 700 : 500);
+  else scribble(ctx, tx, b.y + pad + 2, tw, th, `${paper.ink}33`, it.kind === "goal" ? 2 : 3);
+}
+
+function drawVisionRoute(ctx: Ctx, data: Extract<ShareData, { kind: "vision" }>, box: Box, theme: Theme, family: string, images?: Map<string, HTMLImageElement>) {
+  const growthH = Math.min(box.h * 0.26, 230);
+  const gap = Math.min(56, box.h * 0.06);
+  const frame: Box = { x: box.x, y: box.y, w: box.w, h: box.h - growthH - gap };
+
+  // Board frame with a dot grid
+  ctx.save();
+  rr(ctx, frame.x, frame.y, frame.w, frame.h, 40);
+  ctx.fillStyle = theme.faint;
+  ctx.globalAlpha = 0.45;
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.clip();
+  ctx.fillStyle = theme.faint;
+  for (let gx = frame.x + 24; gx < frame.x + frame.w; gx += 36) {
+    for (let gy = frame.y + 24; gy < frame.y + frame.h; gy += 36) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  if (data.items.length === 0) {
+    ctx.fillStyle = theme.muted;
+    ctx.font = font(600, 40, family);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("A fresh board, just getting started", frame.x + frame.w / 2, frame.y + frame.h / 2);
+  } else {
+    const minX = Math.min(...data.items.map((i) => i.box.x));
+    const minY = Math.min(...data.items.map((i) => i.box.y));
+    const maxX = Math.max(...data.items.map((i) => i.box.x + i.box.w));
+    const maxY = Math.max(...data.items.map((i) => i.box.y + i.box.h));
+    const inner = 48;
+    const s = Math.min((frame.w - inner * 2) / (maxX - minX), (frame.h - inner * 2) / (maxY - minY), 2.2);
+    const ox = frame.x + (frame.w - (maxX - minX) * s) / 2 - minX * s;
+    const oy = frame.y + (frame.h - (maxY - minY) * s) / 2 - minY * s;
+    for (const it of data.items) {
+      drawVisionItem(ctx, it, { x: ox + it.box.x * s, y: oy + it.box.y * s, w: it.box.w * s, h: it.box.h * s }, s, theme, family, images);
+    }
+  }
+  ctx.restore();
+
+  // Growth line: cards on the board over the last 12 weeks
+  const gTop = frame.y + frame.h + gap;
+  const labelPx = 30;
+  withShadow(ctx, theme, 8, () => {
+    ctx.font = font(600, labelPx, family);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = theme.muted;
+    ctx.fillText("Board growth · last 12 weeks", box.x, gTop + labelPx);
+  });
+  const lineTop = gTop + labelPx + 34;
+  const lineBottom = gTop + growthH - 14;
+  const max = Math.max(1, ...data.growth);
+  const step = box.w / (data.growth.length - 1);
+  const pts = data.growth.map((v, i) => ({
+    x: box.x + step * i,
+    y: lineBottom - ((lineBottom - lineTop) * v) / max,
+  }));
+  ctx.save();
+  ctx.strokeStyle = theme.faint;
+  ctx.lineWidth = 3;
+  ctx.setLineDash([2, 16]);
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(box.x, lineBottom);
+  ctx.lineTo(box.x + box.w, lineBottom);
+  ctx.stroke();
+  ctx.restore();
+  strokeThread(ctx, threadPath(pts, { min: lineTop - 6, max: lineBottom + 2 }), theme, Math.max(7, box.w * 0.01));
+  const last = pts[pts.length - 1];
+  knot(ctx, last.x, last.y, 16, true, theme);
+  const added = data.growth[data.growth.length - 1] - data.growth[0];
+  withShadow(ctx, theme, 8, () => {
+    ctx.font = font(700, 34, family);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillStyle = theme.ink;
+    ctx.fillText(added > 0 ? `+${added}` : String(data.growth[data.growth.length - 1]), last.x - 28, Math.max(lineTop + 20, last.y - 18));
+  });
+}
+
 /* ---------- Text blocks ---------- */
 
 function drawStats(ctx: Ctx, stats: ShareStat[], box: Box, theme: Theme, family: string) {
@@ -556,9 +800,9 @@ export function renderShareCard(canvas: HTMLCanvasElement, data: ShareData, opts
   let routeBottom = statsY - (story ? 110 : 64);
 
   // Optional quote sits between the label and the route
-  if (data.kind === "day" && data.quote) {
+  if ((data.kind === "day" || data.kind === "vision") && data.quote) {
     ctx.font = font(600, story ? 46 : 40, fam);
-    const lines = wrapLines(ctx, `“${data.quote}”`, innerW, story ? 3 : 2);
+    const lines = wrapLines(ctx, data.kind === "vision" ? `Word of the year: ${data.quote}` : `“${data.quote}”`, innerW, story ? 3 : 2);
     const lh = story ? 60 : 52;
     const qy = labelY + (story ? 96 : 72);
     withShadow(ctx, theme, 10, () => {
@@ -602,6 +846,7 @@ export function renderShareCard(canvas: HTMLCanvasElement, data: ShareData, opts
   const routeBox: Box = { x: pad, y: routeTop, w: innerW, h: routeBottom - routeTop };
   if (data.kind === "week") drawWeekRoute(ctx, data, routeBox, theme, fam);
   else if (data.kind === "day") drawDayRoute(ctx, data, routeBox, theme, fam);
+  else if (data.kind === "vision") drawVisionRoute(ctx, data, routeBox, theme, fam, opts.images);
   else drawHabitsRoute(ctx, data, routeBox, theme, fam);
 
   drawStats(ctx, data.stats, { x: pad, y: statsY, w: innerW, h: statsH }, theme, fam);
@@ -613,7 +858,7 @@ export function renderShareCard(canvas: HTMLCanvasElement, data: ShareData, opts
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
     ctx.fillStyle = theme.muted;
-    ctx.fillText("no broken streaks", w - pad, footerY + footerH * 0.6);
+    ctx.fillText(data.kind === "vision" ? "my year, on one board" : "no broken streaks", w - pad, footerY + footerH * 0.6);
   });
 }
 

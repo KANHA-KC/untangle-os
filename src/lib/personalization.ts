@@ -147,6 +147,7 @@ export interface ResolvedPersonalization {
   mascotInCorner: boolean;
   mascotOnToday: boolean;
   mascotTalks: boolean;
+  cardTone: CardTone;
 }
 
 /** Saved settings with defaults filled in and unknown values dropped. */
@@ -168,5 +169,56 @@ export function resolvePersonalization(ui: object | undefined): ResolvedPersonal
     mascotInCorner: u.mascotInCorner !== false,
     mascotOnToday: u.mascotOnToday !== false,
     mascotTalks: u.mascotTalks !== false,
+    cardTone: isCardTone(u.cardTone) ? u.cardTone : "plain",
   };
 }
+
+/* =========================================================
+   Card colors
+   - CardTone: how every card follows the theme (white, a light tint of the highlight, or a
+     stronger tint). Text stays the theme's ink, so contrast holds.
+   - CardColor: a color picked for one card. Each one carries its own ink colors in
+     src/app/globals.css under [data-card-color="…"], so text stays readable on it in
+     light and dark mode.
+   ========================================================= */
+export type CardTone = "plain" | "tinted" | "rich";
+export type CardColor =
+  | "auto"
+  | "white"
+  | "highlight"
+  | "lilac"
+  | "sky"
+  | "peach"
+  | "pink"
+  | "mint"
+  | "lemon"
+  | "sand"
+  | "ink"
+  | "navy"
+  | "forest";
+
+export const CARD_TONES: { id: CardTone; name: string; blurb: string }[] = [
+  { id: "plain", name: "Clean", blurb: "Plain cards, colors only on accents" },
+  { id: "tinted", name: "Tinted", blurb: "Cards take a light wash of your theme" },
+  { id: "rich", name: "Rich", blurb: "Stronger theme color on every card" },
+];
+
+/** Swatches for the picker. `fill` is the card color; `ink` is its text color. */
+export const CARD_COLORS: { id: CardColor; name: string; fill: string; ink: string }[] = [
+  { id: "auto", name: "Theme", fill: "var(--bg-surface)", ink: "var(--text-primary)" },
+  { id: "white", name: "White", fill: "#FFFFFF", ink: "#141414" },
+  { id: "highlight", name: "Highlight", fill: "var(--accent-lime)", ink: "var(--on-accent)" },
+  { id: "lilac", name: "Lilac", fill: "#DCD3FF", ink: "#1C1838" },
+  { id: "sky", name: "Sky", fill: "#CBE8FF", ink: "#0F2436" },
+  { id: "peach", name: "Peach", fill: "#FFD9C2", ink: "#3A1A08" },
+  { id: "pink", name: "Pink", fill: "#FFD1E6", ink: "#3A0F22" },
+  { id: "mint", name: "Mint", fill: "#C9F5DF", ink: "#0B2E1F" },
+  { id: "lemon", name: "Lemon", fill: "#FFF0B3", ink: "#332800" },
+  { id: "sand", name: "Sand", fill: "#EFE6D8", ink: "#2B2418" },
+  { id: "ink", name: "Charcoal", fill: "#17191C", ink: "#F4F4F1" },
+  { id: "navy", name: "Navy", fill: "#15233B", ink: "#EEF3FB" },
+  { id: "forest", name: "Forest", fill: "#163126", ink: "#EAF6EF" },
+];
+
+export const isCardTone = (v: unknown): v is CardTone => has(CARD_TONES, v);
+export const isCardColor = (v: unknown): v is CardColor => has(CARD_COLORS, v);

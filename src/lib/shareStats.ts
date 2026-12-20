@@ -7,8 +7,9 @@
  */
 
 import type { EnergyMode, UntangleState } from "../types/untangle.ts";
+import type { VisionShareData } from "./visionBoard.ts";
 
-export type ShareTemplate = "day" | "week" | "habits";
+export type ShareTemplate = "day" | "week" | "habits" | "vision";
 
 export const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
@@ -51,10 +52,14 @@ export interface HabitsShareData {
   stats: ShareStat[];
 }
 
-export type ShareData = DayShareData | WeekShareData | HabitsShareData;
+export type ShareData = DayShareData | WeekShareData | HabitsShareData | VisionShareData;
 
 export interface ShareOptions {
   includeWords: boolean;
+  /** Vision board: which year to share */
+  year?: number;
+  /** Vision board: draw hidden cards as blank tiles (true) or leave them out (false) */
+  showHiddenAsBlank?: boolean;
 }
 
 /** Monday = 0 .. Sunday = 6. */
@@ -237,12 +242,13 @@ export function buildHabitsShare(
 }
 
 export function buildShareData(
-  template: ShareTemplate,
+  template: Exclude<ShareTemplate, "vision">,
   state: UntangleState,
   now: Date = new Date(),
   opts: ShareOptions = { includeWords: false }
 ): ShareData {
   if (template === "day") return buildDayShare(state, now, opts);
   if (template === "habits") return buildHabitsShare(state, now, opts);
+  // The vision card is built by buildVisionShare (src/lib/visionBoard.ts); callers pass it in
   return buildWeekShare(state, now);
 }

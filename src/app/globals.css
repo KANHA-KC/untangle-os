@@ -894,6 +894,12 @@ p, .text-pretty {
     color 160ms ease,
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Rail nav scrolls quietly when the window is short; buttons shrink a bit first */
+.rail-nav { scrollbar-width: none; }
+.rail-nav::-webkit-scrollbar { display: none; }
+@media (max-height: 760px) {
+  aside.rail-panel .rail-btn { width: 42px; height: 42px; }
+}
 .rail-btn:hover {
   color: var(--rail-ink);
   background: rgba(255, 255, 255, 0.12);
@@ -1166,6 +1172,135 @@ p, .text-pretty {
   --energy-pill-bg: #D4C8FF;
   --energy-pill-text: #111315;
   --focus-ring: #D4C8FF;
+}
+
+/* =========================================================
+   Card colors (Settings > Personalize > Colors, and the
+   "Card colors" picker on any screen)
+   ========================================================= */
+
+/* Card tone: every card follows the theme. Only the surface takes the color; text keeps the
+   theme ink, so contrast stays at AA or better. Selectors carry [data-theme] and sit after the
+   palette and highlight blocks so they win. */
+:root[data-card-tone="tinted"][data-theme] {
+  --bg-surface: color-mix(in srgb, var(--accent-lime) 16%, #FFFFFF);
+  --bg-subtle: color-mix(in srgb, var(--accent-lime) 26%, #FFFFFF);
+  --border-hairline: color-mix(in srgb, var(--accent-lime) 34%, #D4D4D0);
+}
+:root[data-card-tone="rich"][data-theme] {
+  --bg-surface: color-mix(in srgb, var(--accent-lime) 34%, #FFFFFF);
+  --bg-subtle: color-mix(in srgb, var(--accent-lime) 48%, #FFFFFF);
+  --border-hairline: color-mix(in srgb, var(--accent-lime) 55%, #C9C9C4);
+  --text-secondary: color-mix(in srgb, var(--text-primary) 78%, var(--accent-lime));
+}
+:root[data-card-tone="tinted"][data-theme="dark"] {
+  --bg-surface: color-mix(in srgb, var(--accent-lime) 8%, var(--bg-canvas));
+  --bg-subtle: color-mix(in srgb, var(--accent-lime) 13%, var(--bg-canvas));
+  --border-hairline: color-mix(in srgb, var(--accent-lime) 18%, var(--bg-canvas));
+}
+:root[data-card-tone="rich"][data-theme="dark"] {
+  --bg-surface: color-mix(in srgb, var(--accent-lime) 15%, var(--bg-canvas));
+  --bg-subtle: color-mix(in srgb, var(--accent-lime) 21%, var(--bg-canvas));
+  --border-hairline: color-mix(in srgb, var(--accent-lime) 28%, var(--bg-canvas));
+  --text-secondary: color-mix(in srgb, var(--text-primary) 76%, var(--accent-lime));
+}
+
+/* One card's own color. Each color sets its fill (--cc-fill) and ink (--cc-ink); the shared
+   blocks below derive every token a card uses from those two, so text, borders, inputs and
+   status colors stay readable on that card in light and dark mode. */
+:root body [data-card-color="white"] { --cc-fill: #FFFFFF; --cc-ink: #141414; }
+:root { --highlight-fill: var(--accent-lime); }
+:root body [data-card-color="highlight"] { --cc-fill: var(--highlight-fill); --cc-ink: #141414; }
+:root body [data-card-color="lilac"] { --cc-fill: #DCD3FF; --cc-ink: #1C1838; }
+:root body [data-card-color="sky"] { --cc-fill: #CBE8FF; --cc-ink: #0F2436; }
+:root body [data-card-color="peach"] { --cc-fill: #FFD9C2; --cc-ink: #3A1A08; }
+:root body [data-card-color="pink"] { --cc-fill: #FFD1E6; --cc-ink: #3A0F22; }
+:root body [data-card-color="mint"] { --cc-fill: #C9F5DF; --cc-ink: #0B2E1F; }
+:root body [data-card-color="lemon"] { --cc-fill: #FFF0B3; --cc-ink: #332800; }
+:root body [data-card-color="sand"] { --cc-fill: #EFE6D8; --cc-ink: #2B2418; }
+:root body [data-card-color="ink"] { --cc-fill: #17191C; --cc-ink: #F4F4F1; }
+:root body [data-card-color="navy"] { --cc-fill: #15233B; --cc-ink: #EEF3FB; }
+:root body [data-card-color="forest"] { --cc-fill: #163126; --cc-ink: #EAF6EF; }
+
+/* Light fills: dark ink, deep status colors */
+:root body :is([data-card-color="white"], [data-card-color="highlight"], [data-card-color="lilac"], [data-card-color="sky"], [data-card-color="peach"], [data-card-color="pink"], [data-card-color="mint"], [data-card-color="lemon"], [data-card-color="sand"]) {
+  --bg-surface: var(--cc-fill);
+  --bg-subtle: color-mix(in srgb, var(--cc-ink) 7%, var(--cc-fill));
+  --bg-canvas: color-mix(in srgb, #FFFFFF 55%, var(--cc-fill));
+  --text-primary: var(--cc-ink);
+  --text-secondary: color-mix(in srgb, var(--cc-ink) 76%, var(--cc-fill));
+  --border-hairline: color-mix(in srgb, var(--cc-ink) 13%, var(--cc-fill));
+  --border-strong: color-mix(in srgb, var(--cc-ink) 30%, var(--cc-fill));
+  --focus-ring: var(--cc-ink);
+  --on-accent: #141414;
+  --accent-lime-soft: color-mix(in srgb, var(--highlight-fill) 45%, var(--cc-fill));
+  --accent-lime-ink: var(--cc-ink);
+  --accent-sage: #03694A;
+  --on-sage: #FFFFFF;
+  --accent-terracotta: #A3360A;
+  --accent-coral: #A3360A;
+  --on-terracotta: #FFFFFF;
+  --accent-ochre: #7F5003;
+  --accent-ochre-ink: #7F5003;
+  --accent-slate: #155A8F;
+  --accent-lavender: #5140B3;
+  --accent-rose: #A82A55;
+  --accent-teal: #066770;
+  --rail-ink: var(--cc-ink);
+  --rail-muted: color-mix(in srgb, var(--cc-ink) 74%, var(--cc-fill));
+  --rail-tile: color-mix(in srgb, var(--cc-ink) 8%, var(--cc-fill));
+  --energy-pill-bg: var(--cc-ink);
+  --energy-pill-text: var(--cc-fill);
+}
+/* The highlight card is the accent color itself: flip accent fills to ink so they stay visible */
+:root body [data-card-color="highlight"] {
+  --accent-lime: #141414;
+  --on-accent: var(--cc-fill);
+}
+
+/* Dark fills: light ink, bright status colors */
+:root body :is([data-card-color="ink"], [data-card-color="navy"], [data-card-color="forest"]) {
+  --bg-surface: var(--cc-fill);
+  --bg-subtle: color-mix(in srgb, #FFFFFF 8%, var(--cc-fill));
+  --bg-canvas: color-mix(in srgb, #FFFFFF 6%, var(--cc-fill));
+  --text-primary: var(--cc-ink);
+  --text-secondary: color-mix(in srgb, var(--cc-ink) 72%, var(--cc-fill));
+  --border-hairline: color-mix(in srgb, #FFFFFF 13%, var(--cc-fill));
+  --border-strong: color-mix(in srgb, #FFFFFF 28%, var(--cc-fill));
+  --focus-ring: var(--accent-lime);
+  --on-accent: #111111;
+  --accent-lime-soft: color-mix(in srgb, var(--accent-lime) 16%, var(--cc-fill));
+  --accent-lime-ink: var(--accent-lime);
+  --accent-sage: #4CC38A;
+  --on-sage: #111111;
+  --accent-terracotta: #F2726E;
+  --accent-coral: #F2726E;
+  --on-terracotta: #111111;
+  --accent-ochre: #F0B449;
+  --accent-ochre-ink: #F0B449;
+  --accent-slate: #6EB0E6;
+  --accent-lavender: #A99CF5;
+  --accent-rose: #EC85A0;
+  --accent-teal: #5BC3CE;
+  --rail-ink: var(--cc-ink);
+  --rail-muted: color-mix(in srgb, var(--cc-ink) 72%, var(--cc-fill));
+  --rail-tile: color-mix(in srgb, #FFFFFF 9%, var(--cc-fill));
+  --energy-pill-bg: var(--accent-lime);
+  --energy-pill-text: #111111;
+}
+
+/* Paint the card itself (beats .card-lime / .rail-panel fills) */
+:root body [data-card-color]:not([data-card-color="auto"]) {
+  background: var(--cc-fill) !important;
+  color: var(--cc-ink);
+  border-color: var(--border-hairline) !important;
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+/* Picker mode: show which cards can take a color */
+:root[data-card-editing] main [data-card-key] {
+  outline: 2px dashed color-mix(in srgb, var(--text-primary) 35%, transparent);
+  outline-offset: 3px;
 }
 
 /* Heading typeface */

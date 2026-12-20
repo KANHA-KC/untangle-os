@@ -1,26 +1,33 @@
 "use client";
 
-import React, { useMemo, useRef, useState } from "react";
-import gsap from "gsap";
-import { useGSAP } from "@gsap/react";
+// Vision board: a free canvas for the year.
+// Write anywhere (double-click), paste or drop pictures, add sticky notes, loose text, goals and
+// quotes, then drag, resize and arrange them. Pan by dragging empty space or scrolling; zoom with
+// Ctrl/⌘ + scroll, a trackpad pinch, or the toolbar.
+
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
   Check,
   ChevronLeft,
   ChevronRight,
+  Eye,
+  EyeOff,
   ImagePlus,
-  Link2,
-  Pencil,
+  Maximize2,
+  Minus,
   Plus,
   Quote,
+  Share2,
+  StickyNote,
   Target,
   Trash2,
-  X,
+  Type,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { TrackColor, VisionArea, VisionCard } from "@/types/untangle";
-
-gsap.registerPlugin(useGSAP);
+import { DEFAULT_CARD_SIZE, PAPER, PAPER_ORDER, boxOf } from "@/lib/visionBoard";
+import { openShareCard } from "@/components/ShareCardModal";
 
 const AREAS: { id: VisionArea; label: string; color: TrackColor }[] = [
   { id: "health", label: "Health", color: "sage" },
@@ -31,80 +38,43 @@ const AREAS: { id: VisionArea; label: string; color: TrackColor }[] = [
   { id: "home", label: "Home", color: "teal" },
   { id: "fun", label: "Fun", color: "terracotta" },
 ];
-const AREA_BY_ID = Object.fromEntries(AREAS.map((a) => [a.id, a])) as Record<
-  VisionArea,
-  (typeof AREAS)[number]
->;
-
-const COLORS: TrackColor[] = ["terracotta", "sage", "ochre", "slate", "lavender", "rose", "teal"];
-
-const DOT: Record<TrackColor, string> = {
-  terracotta: "bg-[var(--accent-terracotta)]",
-  sage: "bg-[var(--accent-sage)]",
-  ochre: "bg-[var(--accent-ochre)]",
-  slate: "bg-[var(--accent-slate)]",
-  lavender: "bg-[var(--accent-lavender)]",
-  rose: "bg-[var(--accent-rose)]",
-  teal: "bg-[var(--accent-teal)]",
-};
-
-const TEXT: Record<TrackColor, string> = {
-  terracotta: "text-[var(--accent-terracotta)]",
-  sage: "text-[var(--accent-sage)]",
-  ochre: "text-[var(--accent-ochre)]",
-  slate: "text-[var(--accent-slate)]",
-  lavender: "text-[var(--accent-lavender)]",
-  rose: "text-[var(--accent-rose)]",
-  teal: "text-[var(--accent-teal)]",
-};
-
-const TINT: Record<TrackColor, string> = {
-  terracotta: "bg-[var(--accent-terracotta)]/12 border-[var(--accent-terracotta)]/30",
-  sage: "bg-[var(--accent-sage)]/12 border-[var(--accent-sage)]/30",
-  ochre: "bg-[var(--accent-ochre)]/12 border-[var(--accent-ochre)]/30",
-  slate: "bg-[var(--accent-slate)]/12 border-[var(--accent-slate)]/30",
-  lavender: "bg-[var(--accent-lavender)]/12 border-[var(--accent-lavender)]/30",
-  rose: "bg-[var(--accent-rose)]/12 border-[var(--accent-rose)]/30",
-  teal: "bg-[var(--accent-teal)]/12 border-[var(--accent-teal)]/30",
-};
+const AREA_BY_ID = Object.fromEntries(AREAS.map((a) => [a.id, a])) as Record<VisionArea, (typeof AREAS)[number]>;
 
 const STARTERS: { title: string; area: VisionArea }[] = [
   { title: "Run a 10k without stopping", area: "health" },
   { title: "Save three months of rent", area: "money" },
   { title: "Read 12 books", area: "growth" },
   { title: "Take one trip somewhere new", area: "fun" },
-  { title: "Call family every Sunday", area: "people" },
 ];
 
 type Kind = VisionCard["kind"];
 
-interface Draft {
-  kind: Kind;
-  title: string;
-  note: string;
-  area: VisionArea;
-  color: TrackColor;
-  imageUrl: string;
-}
+const DEFAULT_SIZE = DEFAULT_CARD_SIZE;
+const MIN_SIZE = { w: 120, h: 56 };
+const MIN_SCALE = 0.25;
+const MAX_SCALE = 2.5;
 
-const emptyDraft = (kind: Kind = "goal", area: VisionArea = "growth"): Draft => ({
-  kind,
-  title: "",
-  note: "",
-  area,
-  color: AREA_BY_ID[area].color,
-  imageUrl: "",
-});
+interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+interface View {
+  x: number;
+  y: number;
+  scale: number;
+}
 
 /** In December, plan the coming year; otherwise this one. */
 function defaultYear(now = new Date()) {
   return now.getMonth() === 11 ? now.getFullYear() + 1 : now.getFullYear();
 }
 
-/** Shrinks an uploaded picture so it can be saved and synced with the workspace. */
-function compressImage(file: File, maxSide = 720, quality = 0.72): Promise<string> {
+/** Shrinks a picture so it can be saved and synced with the workspace. */
+function compressImage(file: Blob, maxSide = 900, quality = 0.74): Promise<{ url: string; w: number; h: number }> {
   return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
+    const src = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
       const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
@@ -112,22 +82,33 @@ function compressImage(file: File, maxSide = 720, quality = 0.72): Promise<strin
       canvas.width = Math.round(img.width * scale);
       canvas.height = Math.round(img.height * scale);
       const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        URL.revokeObjectURL(url);
-        reject(new Error("no canvas"));
-        return;
-      }
+      URL.revokeObjectURL(src);
+      if (!ctx) return reject(new Error("no canvas"));
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      URL.revokeObjectURL(url);
-      resolve(canvas.toDataURL("image/jpeg", quality));
+      resolve({ url: canvas.toDataURL("image/jpeg", quality), w: canvas.width, h: canvas.height });
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(src);
       reject(new Error("bad image"));
     };
+    img.src = src;
+  });
+}
+
+/** Reads a remote picture's size (for a pasted image link). */
+function measureImage(url: string): Promise<{ w: number; h: number } | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve({ w: img.naturalWidth, h: img.naturalHeight });
+    img.onerror = () => resolve(null);
     img.src = url;
   });
 }
+
+const IMAGE_LINK = /^https?:\/\/\S+\.(png|jpe?g|gif|webp|avif|svg)(\?\S*)?$/i;
+
+const isTyping = (el: EventTarget | null) =>
+  el instanceof HTMLElement && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
 export function VisionView() {
   const {
@@ -140,107 +121,363 @@ export function VisionView() {
     visionCardToTrack,
   } = useUntangle();
 
-  const containerRef = useRef<HTMLDivElement>(null);
+  const boardRef = useRef<HTMLDivElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [year, setYear] = useState(defaultYear);
-  const [areaFilter, setAreaFilter] = useState<VisionArea | "all">("all");
-  const [formOpen, setFormOpen] = useState(false);
+  const [view, setView] = useState<View>({ x: 80, y: 80, scale: 1 });
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Draft>(() => emptyDraft());
-  const [imageError, setImageError] = useState("");
-  /** Text being typed for the word of the year; null shows the saved word. */
+  const [live, setLive] = useState<({ id: string } & Box) | null>(null);
+  const [panning, setPanning] = useState(false);
+  const [dropping, setDropping] = useState(false);
+  const [notice, setNotice] = useState("");
   const [wordEdit, setWordEdit] = useState<{ year: number; text: string } | null>(null);
+  const drag = useRef<
+    | { mode: "pan"; sx: number; sy: number; view: View }
+    | { mode: "move" | "resize"; id: string; sx: number; sy: number; box: Box; moved: boolean }
+    | null
+  >(null);
+  const spaceDown = useRef(false);
 
   const savedWord = state.visionWords?.[String(year)] ?? "";
   const wordDraft = wordEdit?.year === year ? wordEdit.text : savedWord;
 
   const yearCards = useMemo(
-    () => (state.visionCards ?? []).filter((c) => c.year === year),
+    () =>
+      (state.visionCards ?? [])
+        .filter((c) => c.year === year)
+        .map((c, i) => ({ card: c, box: boxOf(c, i) }))
+        .sort((a, b) => (a.card.z ?? 0) - (b.card.z ?? 0)),
     [state.visionCards, year]
   );
-  const shownCards =
-    areaFilter === "all" ? yearCards : yearCards.filter((c) => c.area === areaFilter);
-  const usedAreas = AREAS.filter((a) => yearCards.some((c) => c.area === a.id));
-  const goals = yearCards.filter((c) => c.kind === "goal");
-  const achieved = goals.filter((c) => c.achieved).length;
-  const pct = goals.length ? Math.round((achieved / goals.length) * 100) : 0;
+  const goals = yearCards.filter(({ card }) => card.kind === "goal");
+  const achieved = goals.filter(({ card }) => card.achieved).length;
+  const topZ = yearCards.reduce((m, { card }) => Math.max(m, card.z ?? 0), 0);
 
-  useGSAP(
-    () => {
-      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-      gsap.from(".vision-card", {
-        y: 16,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.04,
-        ease: "power3.out",
-        clearProps: "transform,opacity",
-      });
+  const flash = useCallback((msg: string) => {
+    setNotice(msg);
+    window.setTimeout(() => setNotice(""), 2600);
+  }, []);
+
+  /* ---------- Coordinates ---------- */
+  const toBoard = useCallback(
+    (clientX: number, clientY: number) => {
+      const r = boardRef.current?.getBoundingClientRect();
+      if (!r) return { x: 0, y: 0 };
+      return { x: (clientX - r.left - view.x) / view.scale, y: (clientY - r.top - view.y) / view.scale };
     },
-    { scope: containerRef, dependencies: [year] }
+    [view]
   );
+  const viewCenter = useCallback(() => {
+    const r = boardRef.current?.getBoundingClientRect();
+    if (!r) return { x: 0, y: 0 };
+    return toBoard(r.left + r.width / 2, r.top + r.height / 2);
+  }, [toBoard]);
 
-  const openNew = (kind: Kind = "goal", preset?: Partial<Draft>) => {
-    const area = preset?.area ?? (areaFilter === "all" ? "growth" : areaFilter);
-    setDraft({ ...emptyDraft(kind, area), ...preset });
-    setEditingId(null);
-    setImageError("");
-    setFormOpen(true);
-  };
-
-  const openEdit = (card: VisionCard) => {
-    setDraft({
-      kind: card.kind,
-      title: card.title,
-      note: card.note ?? "",
-      area: card.area,
-      color: card.color,
-      imageUrl: card.imageUrl ?? "",
-    });
-    setEditingId(card.id);
-    setImageError("");
-    setFormOpen(true);
-  };
-
-  const closeForm = () => {
-    setFormOpen(false);
-    setEditingId(null);
-  };
-
-  const canSave =
-    draft.kind === "picture" ? Boolean(draft.imageUrl.trim()) : Boolean(draft.title.trim());
-
-  const save = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSave) return;
-    const fields = {
-      kind: draft.kind,
-      title: draft.title.trim(),
-      note: draft.note.trim() || undefined,
-      area: draft.area,
-      color: draft.color,
-      imageUrl: draft.kind === "picture" ? draft.imageUrl.trim() : undefined,
-    };
-    if (editingId) updateVisionCard(editingId, fields);
-    else addVisionCard({ ...fields, year });
-    closeForm();
-  };
-
-  const onPickFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      setImageError("Choose a picture file (JPG, PNG, WebP).");
+  /** Fit all cards in view (or reset to the origin when empty). */
+  const fit = useCallback(() => {
+    const r = boardRef.current?.getBoundingClientRect();
+    if (!r) return;
+    if (yearCards.length === 0) {
+      setView({ x: 80, y: 80, scale: 1 });
       return;
     }
-    try {
-      const dataUrl = await compressImage(file);
-      setImageError("");
-      setDraft((d) => ({ ...d, imageUrl: dataUrl }));
-    } catch {
-      setImageError("We could not read this picture. Try another one.");
+    const minX = Math.min(...yearCards.map((c) => c.box.x));
+    const minY = Math.min(...yearCards.map((c) => c.box.y));
+    const maxX = Math.max(...yearCards.map((c) => c.box.x + c.box.w));
+    const maxY = Math.max(...yearCards.map((c) => c.box.y + c.box.h));
+    const pad = 64;
+    const scale = Math.min(1, Math.max(MIN_SCALE, Math.min((r.width - pad * 2) / (maxX - minX), (r.height - pad * 2) / (maxY - minY))));
+    setView({
+      scale,
+      x: (r.width - (maxX - minX) * scale) / 2 - minX * scale,
+      y: (r.height - (maxY - minY) * scale) / 2 - minY * scale,
+    });
+  }, [yearCards]);
+
+  // Fit when the board opens and when the year changes
+  const fittedYear = useRef<number | null>(null);
+  useEffect(() => {
+    if (fittedYear.current === year) return;
+    fittedYear.current = year;
+    const id = requestAnimationFrame(fit);
+    return () => cancelAnimationFrame(id);
+  }, [year, fit]);
+
+  const zoomAt = useCallback((factor: number, cx?: number, cy?: number) => {
+    setView((v) => {
+      const r = boardRef.current?.getBoundingClientRect();
+      const px = cx ?? (r ? r.left + r.width / 2 : 0);
+      const py = cy ?? (r ? r.top + r.height / 2 : 0);
+      const ox = px - (r?.left ?? 0);
+      const oy = py - (r?.top ?? 0);
+      const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.scale * factor));
+      const k = scale / v.scale;
+      return { scale, x: ox - (ox - v.x) * k, y: oy - (oy - v.y) * k };
+    });
+  }, []);
+
+  // Wheel: scroll pans, Ctrl/⌘ + wheel (or trackpad pinch) zooms. Needs a non-passive listener.
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (isTyping(e.target) && !(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) zoomAt(Math.exp(-e.deltaY * 0.0025), e.clientX, e.clientY);
+      else setView((v) => ({ ...v, x: v.x - e.deltaX, y: v.y - e.deltaY }));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [zoomAt]);
+
+  /* ---------- Creating ---------- */
+  const place = (kind: Kind, at: { x: number; y: number }, size = DEFAULT_SIZE[kind]) => ({
+    x: Math.round(at.x - size.w / 2),
+    y: Math.round(at.y - size.h / 2),
+    w: Math.round(size.w),
+    h: Math.round(size.h),
+    z: topZ + 1,
+  });
+
+  const createItem = (
+    kind: Kind,
+    at = viewCenter(),
+    extra: Partial<Omit<VisionCard, "id" | "createdAt">> = {},
+    edit = true
+  ) => {
+    const area: VisionArea = extra.area ?? "growth";
+    const color: TrackColor = extra.color ?? (kind === "note" ? "ochre" : AREA_BY_ID[area].color);
+    const id = addVisionCard({
+      kind,
+      year,
+      area,
+      color,
+      title: "",
+      ...place(kind, at, extra.w && extra.h ? { w: extra.w, h: extra.h } : DEFAULT_SIZE[kind]),
+      ...extra,
+    });
+    if (id) {
+      setSelectedId(id);
+      if (edit) setEditingId(id);
     }
+    return id;
+  };
+
+  const pictureSize = (w: number, h: number) => {
+    const width = Math.min(320, Math.max(180, w));
+    return { w: width, h: Math.round(width * (h / w)) + 12 };
+  };
+
+  const addPictureFiles = async (files: File[], at = viewCenter()) => {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (images.length === 0) {
+      if (files.length) flash("Only pictures can go on the board (JPG, PNG, WebP, GIF).");
+      return;
+    }
+    let i = 0;
+    for (const file of images) {
+      try {
+        const img = await compressImage(file);
+        const size = pictureSize(img.w, img.h);
+        createItem("picture", { x: at.x + i * 28, y: at.y + i * 28 }, { imageUrl: img.url, ...size }, false);
+        i += 1;
+      } catch {
+        flash("We could not read one of the pictures. Try another one.");
+      }
+    }
+  };
+
+  const addFromText = async (text: string, at = viewCenter()) => {
+    const value = text.trim();
+    if (!value) return;
+    if (IMAGE_LINK.test(value)) {
+      const dims = await measureImage(value);
+      const size = dims ? pictureSize(dims.w, dims.h) : DEFAULT_SIZE.picture;
+      createItem("picture", at, { imageUrl: value, ...size }, false);
+      return;
+    }
+    const lines = value.split("\n").length;
+    createItem("note", at, { title: value.slice(0, 600), h: Math.min(360, 140 + lines * 22) }, false);
+  };
+
+  // Paste anywhere on the board: pictures become picture cards, text becomes a note
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (isTyping(e.target)) return;
+      const items = Array.from(e.clipboardData?.items ?? []);
+      const files = items.filter((it) => it.kind === "file").map((it) => it.getAsFile()).filter(Boolean) as File[];
+      if (files.length) {
+        e.preventDefault();
+        void addPictureFiles(files);
+        return;
+      }
+      const text = e.clipboardData?.getData("text/plain");
+      if (text) {
+        e.preventDefault();
+        void addFromText(text);
+      }
+    };
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
+
+  /* ---------- Keyboard ---------- */
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code === "Space" && !isTyping(e.target)) {
+        spaceDown.current = e.type === "keydown";
+        if (e.type === "keydown") e.preventDefault();
+      }
+      if (e.type !== "keydown" || isTyping(e.target)) return;
+      const card = yearCards.find((c) => c.card.id === selectedId);
+      if (e.key === "Escape") {
+        setSelectedId(null);
+        setEditingId(null);
+      } else if (card && (e.key === "Delete" || e.key === "Backspace")) {
+        e.preventDefault();
+        deleteVisionCard(card.card.id);
+        setSelectedId(null);
+      } else if (card && e.key === "Enter" && card.card.kind !== "picture") {
+        e.preventDefault();
+        setEditingId(card.card.id);
+      } else if (card && e.key.startsWith("Arrow")) {
+        e.preventDefault();
+        const step = e.shiftKey ? 40 : 10;
+        const dx = e.key === "ArrowLeft" ? -step : e.key === "ArrowRight" ? step : 0;
+        const dy = e.key === "ArrowUp" ? -step : e.key === "ArrowDown" ? step : 0;
+        updateVisionCard(card.card.id, { ...card.box, x: card.box.x + dx, y: card.box.y + dy });
+      } else if ((e.metaKey || e.ctrlKey) && (e.key === "=" || e.key === "+")) {
+        e.preventDefault();
+        zoomAt(1.2);
+      } else if ((e.metaKey || e.ctrlKey) && e.key === "-") {
+        e.preventDefault();
+        zoomAt(1 / 1.2);
+      } else if (e.shiftKey && e.key === "!") {
+        fit();
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "n") {
+        createItem("note");
+      } else if (!e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === "t") {
+        createItem("text");
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+    };
+  });
+
+  /* ---------- Pointer: pan, move, resize ---------- */
+  /** Ends typing in a card: blurring first lets the card save its text before it stops editing. */
+  const stopEditing = () => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && boardRef.current?.contains(active) && isTyping(active)) active.blur();
+    setEditingId(null);
+  };
+
+  const onBoardPointerDown = (e: React.PointerEvent) => {
+    if (e.button !== 0 && e.button !== 1) return;
+    const target = e.target as HTMLElement;
+    const itemEl = target.closest<HTMLElement>("[data-board-item]");
+    const handle = target.closest<HTMLElement>("[data-resize]");
+    if (target.closest("[data-board-ui]")) return;
+
+    if (itemEl && !spaceDown.current && e.button === 0) {
+      const id = itemEl.dataset.boardItem!;
+      const entry = yearCards.find((c) => c.card.id === id);
+      if (!entry) return;
+      if (editingId === id && !handle) return; // typing inside it
+      if (isTyping(target) || target.closest("button")) {
+        if (selectedId !== id) setSelectedId(id);
+        return;
+      }
+      if (editingId && editingId !== id) stopEditing();
+      setSelectedId(id);
+      if ((entry.card.z ?? 0) < topZ) updateVisionCard(id, { z: topZ + 1 });
+      drag.current = { mode: handle ? "resize" : "move", id, sx: e.clientX, sy: e.clientY, box: entry.box, moved: false };
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      return;
+    }
+    // Empty board (or space / middle button): pan
+    setSelectedId(null);
+    stopEditing();
+    drag.current = { mode: "pan", sx: e.clientX, sy: e.clientY, view };
+    setPanning(true);
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const onBoardPointerMove = (e: React.PointerEvent) => {
+    const d = drag.current;
+    if (!d) return;
+    const dx = e.clientX - d.sx;
+    const dy = e.clientY - d.sy;
+    if (d.mode === "pan") {
+      setView({ ...d.view, x: d.view.x + dx, y: d.view.y + dy });
+      return;
+    }
+    if (!d.moved && Math.hypot(dx, dy) < 3) return;
+    d.moved = true;
+    const bx = dx / view.scale;
+    const by = dy / view.scale;
+    if (d.mode === "move") setLive({ id: d.id, ...d.box, x: Math.round(d.box.x + bx), y: Math.round(d.box.y + by) });
+    else
+      setLive({
+        id: d.id,
+        ...d.box,
+        w: Math.round(Math.max(MIN_SIZE.w, d.box.w + bx)),
+        h: Math.round(Math.max(MIN_SIZE.h, d.box.h + by)),
+      });
+  };
+
+  const onBoardPointerUp = () => {
+    const d = drag.current;
+    drag.current = null;
+    setPanning(false);
+    if (d && d.mode !== "pan" && d.moved && live && live.id === d.id) {
+      updateVisionCard(d.id, { x: live.x, y: live.y, w: live.w, h: live.h });
+    }
+    setLive(null);
+  };
+
+  const onBoardDoubleClick = (e: React.MouseEvent) => {
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-board-ui]")) return;
+    const itemEl = target.closest<HTMLElement>("[data-board-item]");
+    if (itemEl) {
+      const id = itemEl.dataset.boardItem!;
+      const entry = yearCards.find((c) => c.card.id === id);
+      if (entry && entry.card.kind !== "picture") setEditingId(id);
+      return;
+    }
+    createItem("note", toBoard(e.clientX, e.clientY));
+  };
+
+  /* ---------- Drop files ---------- */
+  const onDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setDropping(false);
+    const at = toBoard(e.clientX, e.clientY);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length) void addPictureFiles(files, at);
+    else {
+      const text = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
+      if (text) void addFromText(text, at);
+    }
+  };
+
+  /* ---------- Editing ---------- */
+  const finishEdit = (card: VisionCard, patch: Partial<VisionCard>) => {
+    const next = { ...card, ...patch };
+    const empty = !next.title.trim() && !next.imageUrl;
+    if (empty && (card.kind === "note" || card.kind === "text" || card.kind === "goal" || card.kind === "quote")) {
+      deleteVisionCard(card.id);
+      setSelectedId(null);
+    } else if (patch.title !== card.title || patch.note !== card.note) {
+      updateVisionCard(card.id, patch);
+    }
+    setEditingId((cur) => (cur === card.id ? null : cur));
   };
 
   const saveWord = () => {
@@ -251,366 +488,590 @@ export function VisionView() {
   const trackExists = (card: VisionCard) =>
     Boolean(card.trackId && state.tracks.some((t) => t.id === card.trackId && t.status !== "deleted"));
 
-  return (
-    <div ref={containerRef} className="mx-auto w-full max-w-6xl space-y-6 px-4 pt-6 pb-40 sm:px-6 md:pb-12">
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <p className="text-xs font-medium tracking-wide text-[var(--text-secondary)] uppercase">
-            Vision board
-          </p>
-          <div className="mt-1 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setYear((y) => y - 1)}
-              aria-label={`Show ${year - 1}`}
-              className="btn-tactile rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            >
-              <ChevronLeft className="size-5" />
-            </button>
-            <h1 className="text-3xl font-semibold tracking-tight tabular-nums sm:text-4xl">{year}</h1>
-            <button
-              type="button"
-              onClick={() => setYear((y) => y + 1)}
-              aria-label={`Show ${year + 1}`}
-              className="btn-tactile rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
-            >
-              <ChevronRight className="size-5" />
-            </button>
-          </div>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">
-            What you want this year to feel like, in goals, pictures and words.
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            onClick={() => openNew("picture")}
-            className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
-          >
-            <ImagePlus className="size-3.5" />
-            <span>Picture</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openNew("quote")}
-            className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-2 text-xs font-medium hover:bg-[var(--bg-subtle)]"
-          >
-            <Quote className="size-3.5" />
-            <span>Quote</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openNew("goal")}
-            className="btn-tactile inline-flex items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
-          >
-            <Plus className="size-3.5" />
-            <span>Add goal</span>
-          </button>
-        </div>
-      </header>
+  const selected = yearCards.find((c) => c.card.id === selectedId);
+  const selectedBox = selected ? (live?.id === selected.card.id ? live : selected.box) : null;
 
-      {/* Word of the year + progress */}
-      <section className="grid gap-4 md:grid-cols-3">
-        <label className="flex flex-col justify-between gap-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--accent-lime)] p-5 text-[var(--on-accent)] md:col-span-2">
-          <span className="text-xs font-medium opacity-70">Word of the year</span>
+  return (
+    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 pt-6 pb-36 sm:px-6 md:h-dvh md:pb-6">
+      {/* Header */}
+      {/* Header: one row, every control the same height so they line up */}
+      <header className="flex flex-wrap items-center gap-3">
+        <h1 className="sr-only">Vision board {year}</h1>
+        <div className="flex h-11 shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pr-1 pl-4">
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">Vision board</span>
+          <span className="mx-1.5 h-5 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={() => setYear((y) => y - 1)}
+            aria-label={`Show ${year - 1}`}
+            className="btn-tactile flex size-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          >
+            <ChevronLeft className="size-4" />
+          </button>
+          <span className="min-w-[3.25rem] text-center text-lg font-semibold tracking-tight tabular-nums" aria-live="polite">
+            {year}
+          </span>
+          <button
+            type="button"
+            onClick={() => setYear((y) => y + 1)}
+            aria-label={`Show ${year + 1}`}
+            className="btn-tactile flex size-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        </div>
+
+        <label className="flex h-11 min-w-[240px] flex-1 items-center gap-3 rounded-full bg-[var(--accent-lime)] px-5 text-[var(--on-accent)] focus-within:shadow-[inset_0_0_0_2px_var(--on-accent)] sm:max-w-3xl">
+          <span className="shrink-0 text-xs font-semibold opacity-70">Word of the year</span>
           <input
             type="text"
             value={wordDraft}
-            maxLength={28}
+            maxLength={48}
             onChange={(e) => setWordEdit({ year, text: e.target.value })}
             onBlur={saveWord}
             onKeyDown={(e) => {
               if (e.key === "Enter") (e.target as HTMLInputElement).blur();
             }}
-            placeholder="One word, like Steady"
-            className="w-full bg-transparent font-serif !text-4xl font-semibold tracking-tight italic sm:!text-5xl placeholder:text-[var(--on-accent)]/25 focus:outline-none"
+            placeholder="Steady"
+            aria-label="Word of the year"
+            className="h-full min-w-0 flex-1 truncate bg-transparent font-serif text-lg font-semibold italic placeholder:text-[var(--on-accent)]/40 focus:outline-none"
           />
         </label>
-        <div className="flex flex-col justify-between gap-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">Goals reached</span>
-          <div>
-            <p className="text-4xl font-semibold tabular-nums">
-              {achieved}
-              <span className="text-lg text-[var(--text-secondary)]"> / {goals.length}</span>
-            </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-              <div
-                className="h-full rounded-full bg-[var(--accent-sage)] transition-[width] duration-500"
-                style={{ width: `${pct}%` }}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
 
-      {/* Area filter */}
-      {usedAreas.length > 1 && (
-        <div role="tablist" aria-label="Filter by life area" className="flex flex-wrap gap-1.5">
-          {[{ id: "all" as const, label: "All" }, ...usedAreas].map((a) => {
-            const selected = areaFilter === a.id;
-            return (
-              <button
-                key={a.id}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setAreaFilter(a.id)}
-                className={`btn-tactile inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
-                  selected
-                    ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                    : "border border-[var(--border-hairline)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                {a.id !== "all" && <span className={`size-2 rounded-full ${DOT[AREA_BY_ID[a.id].color]}`} />}
-                <span>{a.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Add / edit form */}
-      {formOpen && (
-        <form
-          onSubmit={save}
-          className="animate-panel-in space-y-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div role="radiogroup" aria-label="Card type" className="flex gap-1 rounded-full bg-[var(--bg-subtle)] p-1">
-              {(
-                [
-                  { id: "goal", label: "Goal", icon: Target },
-                  { id: "picture", label: "Picture", icon: ImagePlus },
-                  { id: "quote", label: "Quote", icon: Quote },
-                ] as const
-              ).map((k) => {
-                const Icon = k.icon;
-                const on = draft.kind === k.id;
-                return (
-                  <button
-                    key={k.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setDraft((d) => ({ ...d, kind: k.id }))}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
-                      on ? "bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm" : "text-[var(--text-secondary)]"
-                    }`}
-                  >
-                    <Icon className="size-3.5" />
-                    {k.label}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={closeForm}
-              aria-label="Close"
-              className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-
-          {draft.kind === "picture" && (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-              <div className="flex aspect-[4/3] w-full shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-canvas)] sm:w-48">
-                {draft.imageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={draft.imageUrl} alt="" className="size-full object-cover" />
-                ) : (
-                  <ImagePlus className="size-6 text-[var(--text-secondary)]" />
-                )}
-              </div>
-              <div className="flex-1 space-y-2">
-                <input ref={fileRef} type="file" accept="image/*" onChange={onPickFile} className="hidden" />
-                <button
-                  type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
-                >
-                  <ImagePlus className="size-3.5" />
-                  Upload a picture
-                </button>
-                <div className="flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 focus-within:border-[var(--text-primary)]">
-                  <Link2 className="size-3.5 shrink-0 text-[var(--text-secondary)]" />
-                  <input
-                    type="url"
-                    value={draft.imageUrl.startsWith("data:") ? "" : draft.imageUrl}
-                    onChange={(e) => setDraft((d) => ({ ...d, imageUrl: e.target.value }))}
-                    placeholder="…or paste an image link"
-                    className="w-full bg-transparent py-2 text-sm focus:outline-none"
-                  />
-                </div>
-                {imageError && <p className="text-xs text-[var(--accent-terracotta)]">{imageError}</p>}
-              </div>
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {goals.length > 0 && (
+            <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm">
+              <Target className="size-4 text-[var(--accent-sage)]" />
+              <span className="font-semibold tabular-nums">
+                {achieved}/{goals.length}
+              </span>
+              <span className="text-[var(--text-secondary)]">goals reached</span>
             </div>
           )}
-
-          {draft.kind === "quote" ? (
-            <textarea
-              value={draft.title}
-              onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-              placeholder="A line you want to remember this year"
-              rows={2}
-              autoFocus
-              className="w-full resize-none rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 font-serif text-base italic focus:border-[var(--text-primary)] focus:outline-none"
-            />
-          ) : (
-            <input
-              type="text"
-              value={draft.title}
-              onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }))}
-              placeholder={draft.kind === "goal" ? "Goal (example: Run a 10k)" : "Caption (optional)"}
-              autoFocus={draft.kind === "goal"}
-              className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-            />
-          )}
-          <input
-            type="text"
-            value={draft.note}
-            onChange={(e) => setDraft((d) => ({ ...d, note: e.target.value }))}
-            placeholder={draft.kind === "quote" ? "Who said it (optional)" : "Why it matters to you (optional)"}
-            className="w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-sm focus:border-[var(--text-primary)] focus:outline-none"
-          />
-
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex flex-wrap gap-1.5" aria-label="Life area">
-                {AREAS.map((a) => (
-                  <button
-                    key={a.id}
-                    type="button"
-                    aria-pressed={draft.area === a.id}
-                    onClick={() => setDraft((d) => ({ ...d, area: a.id, color: a.color }))}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
-                      draft.area === a.id
-                        ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                        : "bg-[var(--bg-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    }`}
-                  >
-                    <span className={`size-2 rounded-full ${DOT[a.color]}`} />
-                    {a.label}
-                  </button>
-                ))}
-              </div>
-              <div className="flex items-center gap-1.5">
-                {COLORS.map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setDraft((d) => ({ ...d, color: c }))}
-                    aria-label={`Color ${c}`}
-                    aria-pressed={draft.color === c}
-                    className={`size-4 rounded-full ${DOT[c]} ${
-                      draft.color === c ? "ring-2 ring-[var(--text-primary)] ring-offset-2 ring-offset-[var(--bg-surface)]" : ""
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={closeForm}
-                className="rounded-full px-3.5 py-1.5 text-xs text-[var(--text-secondary)]"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={!canSave}
-                className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-1.5 text-xs font-medium text-[var(--bg-canvas)] disabled:opacity-45"
-              >
-                {editingId ? "Save" : "Add to board"}
-              </button>
-            </div>
-          </div>
-        </form>
-      )}
+          <button
+            type="button"
+            onClick={() => openShareCard("vision", year)}
+            className="btn-tactile inline-flex h-11 items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 text-sm font-semibold text-[var(--bg-surface)]"
+          >
+            <Share2 className="size-4" />
+            Share
+          </button>
+        </div>
+      </header>
 
       {/* Board */}
-      {yearCards.length === 0 && !formOpen ? (
-        <section className="rounded-3xl border border-dashed border-[var(--border-hairline)] bg-[var(--bg-surface)] p-8 text-center">
-          <p className="text-base font-semibold">Your {year} board is empty</p>
-          <p className="mx-auto mt-1 max-w-md text-sm text-[var(--text-secondary)]">
-            Start with 3 to 5 things you want to be true by the end of the year. Tap one to start, or write your own.
-          </p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            {STARTERS.map((s) => (
-              <button
-                key={s.title}
-                type="button"
-                onClick={() => openNew("goal", { title: s.title, area: s.area, color: AREA_BY_ID[s.area].color })}
-                className="btn-tactile inline-flex items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
-              >
-                <span className={`size-2 rounded-full ${DOT[AREA_BY_ID[s.area].color]}`} />
-                {s.title}
-              </button>
-            ))}
-          </div>
-        </section>
-      ) : (
-        <section key={year} className="columns-1 gap-4 sm:columns-2 lg:columns-3 [&>*]:mb-4">
-          {shownCards.map((card) => (
-            <VisionCardView
+      <div
+        ref={boardRef}
+        role="application"
+        aria-label={`${year} vision board. Double-click to write, paste or drop pictures.`}
+        tabIndex={-1}
+        onPointerDown={onBoardPointerDown}
+        onPointerMove={onBoardPointerMove}
+        onPointerUp={onBoardPointerUp}
+        onPointerCancel={onBoardPointerUp}
+        onDoubleClick={onBoardDoubleClick}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDropping(true);
+        }}
+        onDragLeave={(e) => {
+          if (e.currentTarget === e.target) setDropping(false);
+        }}
+        onDrop={onDrop}
+        className={`relative h-[70dvh] min-h-[420px] flex-1 touch-none overflow-hidden rounded-[28px] border bg-[var(--bg-surface)] select-none md:h-auto ${
+          dropping ? "border-[var(--text-primary)] border-dashed" : "border-[var(--border-hairline)]"
+        } ${panning ? "cursor-grabbing" : "cursor-default"}`}
+        style={{
+          backgroundImage: "radial-gradient(color-mix(in srgb, var(--text-primary) 16%, transparent) 1.1px, transparent 1.2px)",
+          backgroundSize: `${24 * view.scale}px ${24 * view.scale}px`,
+          backgroundPosition: `${view.x}px ${view.y}px`,
+        }}
+      >
+        {/* World */}
+        <div
+          className="absolute top-0 left-0 origin-top-left"
+          style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale})` }}
+        >
+          {yearCards.map(({ card, box }) => (
+            <BoardItem
               key={card.id}
               card={card}
-              hasTrack={trackExists(card)}
+              box={live?.id === card.id ? live : box}
+              selected={selectedId === card.id}
+              editing={editingId === card.id}
+              lifting={live?.id === card.id}
+              onFinish={(patch) => finishEdit(card, patch)}
               onToggle={() => updateVisionCard(card.id, { achieved: !card.achieved })}
-              onEdit={() => openEdit(card)}
-              onDelete={() => deleteVisionCard(card.id)}
-              onMakeTrack={() => visionCardToTrack(card.id)}
-              onOpenTrack={() => setActiveTab("path")}
+              onSelect={() => setSelectedId(card.id)}
             />
           ))}
-        </section>
+        </div>
+
+        {/* Toolbar for the selected item */}
+        {selected && selectedBox && !live && (
+          <ItemToolbar
+            card={selected.card}
+            anchorX={view.x + (selectedBox.x + selectedBox.w / 2) * view.scale}
+            cardTop={view.y + selectedBox.y * view.scale}
+            cardBottom={view.y + (selectedBox.y + selectedBox.h) * view.scale}
+            hasTrack={trackExists(selected.card)}
+            onColor={(color) => updateVisionCard(selected.card.id, { color })}
+            onShareHidden={(hidden) => updateVisionCard(selected.card.id, { shareHidden: hidden })}
+            onEdit={() => setEditingId(selected.card.id)}
+            onDelete={() => {
+              deleteVisionCard(selected.card.id);
+              setSelectedId(null);
+            }}
+            onMakeTrack={() => visionCardToTrack(selected.card.id)}
+            onOpenTrack={() => setActiveTab("path")}
+          />
+        )}
+
+        {/* Empty board */}
+        {yearCards.length === 0 && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
+            <div
+              data-board-ui
+              className="pointer-events-auto max-w-md rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]/90 p-6 text-center shadow-[0_18px_48px_rgba(0,0,0,0.08)] backdrop-blur"
+            >
+              <p className="text-base font-semibold">Your {year} board is empty</p>
+              <p className="mt-1 text-sm text-[var(--text-secondary)]">
+                Double-click anywhere to write. Paste or drop pictures right onto the board. Or start with a goal:
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2">
+                {STARTERS.map((s, i) => (
+                  <button
+                    key={s.title}
+                    type="button"
+                    onClick={() => {
+                      const c = viewCenter();
+                      createItem("goal", { x: c.x + (i - 1.5) * 40, y: c.y + (i - 1.5) * 30 }, { title: s.title, area: s.area }, false);
+                    }}
+                    className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+                  >
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Drop hint */}
+        {dropping && (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-[var(--bg-surface)]/40">
+            <p className="rounded-full bg-[var(--text-primary)] px-4 py-2 text-sm font-semibold text-[var(--bg-surface)]">
+              Drop to add to your board
+            </p>
+          </div>
+        )}
+
+        {notice && (
+          <p
+            role="status"
+            data-board-ui
+            className="absolute top-4 left-1/2 -translate-x-1/2 rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-surface)]"
+          >
+            {notice}
+          </p>
+        )}
+
+        {/* Main toolbar */}
+        <div
+          data-board-ui
+          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.14)]"
+        >
+          <ToolButton label="Note (N)" onClick={() => createItem("note")}>
+            <StickyNote className="size-4" />
+            <span className="hidden sm:inline">Note</span>
+          </ToolButton>
+          <ToolButton label="Text (T)" onClick={() => createItem("text")}>
+            <Type className="size-4" />
+            <span className="hidden sm:inline">Text</span>
+          </ToolButton>
+          <ToolButton label="Picture (or paste / drop one)" onClick={() => fileRef.current?.click()}>
+            <ImagePlus className="size-4" />
+            <span className="hidden sm:inline">Picture</span>
+          </ToolButton>
+          <ToolButton label="Goal" onClick={() => createItem("goal")}>
+            <Target className="size-4" />
+            <span className="hidden sm:inline">Goal</span>
+          </ToolButton>
+          <ToolButton label="Quote" onClick={() => createItem("quote")}>
+            <Quote className="size-4" />
+            <span className="hidden sm:inline">Quote</span>
+          </ToolButton>
+          <span className="mx-1 h-6 w-px bg-[var(--border-hairline)]" />
+          <ToolButton label="Zoom out (⌘ −)" onClick={() => zoomAt(1 / 1.2)}>
+            <Minus className="size-4" />
+          </ToolButton>
+          <button
+            type="button"
+            onClick={() => setView((v) => ({ ...v, scale: 1 }))}
+            title="Reset zoom to 100%"
+            className="w-12 rounded-full py-1.5 text-center text-xs font-semibold tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+          >
+            {Math.round(view.scale * 100)}%
+          </button>
+          <ToolButton label="Zoom in (⌘ +)" onClick={() => zoomAt(1.2)}>
+            <Plus className="size-4" />
+          </ToolButton>
+          <ToolButton label="Fit everything (Shift 1)" onClick={fit}>
+            <Maximize2 className="size-4" />
+          </ToolButton>
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            void addPictureFiles(files);
+          }}
+        />
+
+        {/* Hint */}
+        <p
+          data-board-ui
+          className="pointer-events-none absolute top-4 right-5 hidden text-[11px] text-[var(--text-secondary)] lg:block"
+        >
+          Double-click to write · Paste or drop pictures · Drag empty space to move around
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ToolButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+    >
+      {children}
+    </button>
+  );
+}
+
+/* ---------- One item on the board ---------- */
+function BoardItem({
+  card,
+  box,
+  selected,
+  editing,
+  lifting,
+  onFinish,
+  onToggle,
+  onSelect,
+}: {
+  card: VisionCard;
+  box: Box;
+  selected: boolean;
+  editing: boolean;
+  lifting: boolean;
+  onFinish: (patch: Partial<VisionCard>) => void;
+  onToggle: () => void;
+  onSelect: () => void;
+}) {
+  const [title, setTitle] = useState(card.title);
+  const [note, setNote] = useState(card.note ?? "");
+  const [imgBroken, setImgBroken] = useState(false);
+  const [wasEditing, setWasEditing] = useState(editing);
+  // Start each edit from the saved text
+  if (editing !== wasEditing) {
+    setWasEditing(editing);
+    if (editing) {
+      setTitle(card.title);
+      setNote(card.note ?? "");
+    }
+  }
+  const finish = () => onFinish({ title: title.trim(), note: note.trim() || undefined });
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Escape" || (e.key === "Enter" && (e.metaKey || e.ctrlKey))) {
+      e.preventDefault();
+      (e.target as HTMLElement).blur();
+    }
+  };
+  const area = AREA_BY_ID[card.area] ?? AREAS[0];
+  const paper = PAPER[card.color] ?? PAPER.ochre;
+  const paperStyle = {
+    background: paper.bg,
+    color: paper.ink,
+    ["--text-primary" as string]: paper.ink,
+    ["--text-secondary" as string]: `color-mix(in srgb, ${paper.ink} 72%, ${paper.bg})`,
+  } as React.CSSProperties;
+
+  const frame = `absolute flex flex-col ${lifting ? "shadow-[0_24px_48px_rgba(0,0,0,0.22)]" : ""} ${
+    selected ? "outline-2 outline-offset-4 outline-[var(--text-primary)] outline" : ""
+  }`;
+  const field = "w-full resize-none bg-transparent focus:outline-none";
+
+  let body: React.ReactNode;
+  if (card.kind === "note") {
+    body = (
+      <div className="flex size-full flex-col rounded-md p-4 shadow-[0_2px_0_rgba(0,0,0,0.04),0_10px_24px_-12px_rgba(0,0,0,0.25)]" style={paperStyle}>
+        {editing ? (
+          <textarea
+            autoFocus
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            onBlur={finish}
+            onKeyDown={onKeyDown}
+            placeholder="Write anything…"
+            aria-label="Note text"
+            className={`${field} flex-1 text-[15px] leading-snug placeholder:text-[var(--text-secondary)]`}
+          />
+        ) : (
+          <p className="flex-1 overflow-hidden text-[15px] leading-snug break-words whitespace-pre-wrap">{card.title}</p>
+        )}
+      </div>
+    );
+  } else if (card.kind === "text") {
+    body = editing ? (
+      <textarea
+        autoFocus
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        onBlur={finish}
+        onKeyDown={onKeyDown}
+        placeholder="Type here"
+        aria-label="Board text"
+        className={`${field} font-display size-full text-3xl leading-tight font-semibold tracking-tight placeholder:text-[var(--text-secondary)]`}
+      />
+    ) : (
+      <p className="font-display size-full overflow-hidden text-3xl leading-tight font-semibold tracking-tight break-words whitespace-pre-wrap">
+        {card.title}
+      </p>
+    );
+  } else if (card.kind === "picture") {
+    body = (
+      <figure className="flex size-full flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.3)]">
+        {card.imageUrl && !imgBroken ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={card.imageUrl}
+            alt={card.title || `${area.label} picture`}
+            draggable={false}
+            onError={() => setImgBroken(true)}
+            className="min-h-0 w-full flex-1 rounded-lg object-cover"
+          />
+        ) : (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg bg-[var(--bg-subtle)]">
+            <ImagePlus className="size-6 text-[var(--text-secondary)]" />
+          </div>
+        )}
+        {card.title && <figcaption className="truncate px-1.5 pt-1.5 text-xs font-medium">{card.title}</figcaption>}
+      </figure>
+    );
+  } else if (card.kind === "quote") {
+    body = (
+      <div className="flex size-full flex-col rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.25)]">
+        <Quote className="size-5 shrink-0" style={{ color: `var(--accent-${card.color})` }} />
+        {editing ? (
+          <>
+            <textarea
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onKeyDown={onKeyDown}
+              onBlur={(e) => {
+                if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) finish();
+              }}
+              placeholder="A line you want to remember"
+              aria-label="Quote"
+              className={`${field} mt-2 flex-1 font-serif text-xl leading-snug italic`}
+            />
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              onKeyDown={onKeyDown}
+              onBlur={(e) => {
+                if (!e.currentTarget.parentElement?.contains(e.relatedTarget as Node)) finish();
+              }}
+              placeholder="Who said it (optional)"
+              aria-label="Who said it"
+              className={`${field} text-xs text-[var(--text-secondary)]`}
+            />
+          </>
+        ) : (
+          <>
+            <p className="mt-2 flex-1 overflow-hidden font-serif text-xl leading-snug break-words italic">{card.title}</p>
+            {card.note && <p className="truncate text-xs text-[var(--text-secondary)]">— {card.note}</p>}
+          </>
+        )}
+      </div>
+    );
+  } else {
+    // goal
+    body = (
+      <div
+        className={`flex size-full flex-col rounded-2xl p-4 shadow-[0_10px_24px_-14px_rgba(0,0,0,0.28)] ${card.achieved ? "opacity-85" : ""}`}
+        style={paperStyle}
+      >
+        <div className="flex min-h-0 flex-1 items-start gap-3">
+          <button
+            type="button"
+            onClick={onToggle}
+            role="checkbox"
+            aria-checked={Boolean(card.achieved)}
+            aria-label={card.achieved ? `Mark ${card.title} as not reached` : `Mark ${card.title} as reached`}
+            className={`btn-tactile mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 ${
+              card.achieved ? "border-transparent bg-[#03694A] text-white" : "border-current/40 hover:border-current"
+            }`}
+          >
+            {card.achieved && <Check className="size-3.5" strokeWidth={3} />}
+          </button>
+          {editing ? (
+            <textarea
+              autoFocus
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              onBlur={finish}
+              onKeyDown={onKeyDown}
+              placeholder="A goal, like Run a 10k"
+              aria-label="Goal"
+              className={`${field} flex-1 text-base leading-snug font-semibold placeholder:text-[var(--text-secondary)]`}
+            />
+          ) : (
+            <p
+              className={`flex-1 overflow-hidden text-base leading-snug font-semibold break-words ${
+                card.achieved ? "line-through decoration-2" : ""
+              }`}
+            >
+              {card.title}
+            </p>
+          )}
+        </div>
+        <span className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
+          <Target className="size-3" />
+          {card.achieved ? "Reached" : area.label}
+        </span>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-board-item={card.id}
+      tabIndex={0}
+      role="group"
+      aria-label={`${card.kind}${card.title ? `: ${card.title}` : ""}`}
+      onFocus={onSelect}
+      className={`${frame} ${editing ? "cursor-text" : "cursor-grab active:cursor-grabbing"} focus-visible:outline-none`}
+      style={{ left: box.x, top: box.y, width: box.w, height: box.h, zIndex: card.z ?? 0 }}
+    >
+      {body}
+      {card.shareHidden && (
+        <span
+          title="Hidden on shared images"
+          className="absolute -top-2.5 -left-2.5 flex size-6 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] shadow-sm"
+        >
+          <EyeOff className="size-3.5" />
+        </span>
+      )}
+      {selected && (
+        <span
+          data-resize
+          aria-hidden="true"
+          className="absolute -right-2 -bottom-2 size-4 cursor-nwse-resize rounded-full border-2 border-[var(--bg-surface)] bg-[var(--text-primary)] shadow"
+        />
       )}
     </div>
   );
 }
 
-function VisionCardView({
+/* ---------- Floating toolbar for the selected item ---------- */
+function ItemToolbar({
   card,
+  anchorX,
+  cardTop,
+  cardBottom,
   hasTrack,
-  onToggle,
+  onColor,
+  onShareHidden,
   onEdit,
   onDelete,
   onMakeTrack,
   onOpenTrack,
 }: {
   card: VisionCard;
+  anchorX: number;
+  cardTop: number;
+  cardBottom: number;
   hasTrack: boolean;
-  onToggle: () => void;
+  onColor: (c: TrackColor) => void;
+  onShareHidden: (hidden: boolean) => void;
   onEdit: () => void;
   onDelete: () => void;
   onMakeTrack: () => void;
   onOpenTrack: () => void;
 }) {
-  const area = AREA_BY_ID[card.area] ?? AREAS[0];
-  const [imgBroken, setImgBroken] = useState(false);
+  const colored = card.kind === "note" || card.kind === "goal" || card.kind === "quote";
+  const barRef = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number }>({
+    left: Math.max(12, anchorX - 160),
+    top: cardTop - 52 >= 12 ? cardTop - 52 : cardBottom + 10,
+  });
 
-  const actions = (
-    <div className="flex items-center gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+  useLayoutEffect(() => {
+    const el = barRef.current;
+    const parent = el?.offsetParent as HTMLElement | null;
+    if (!el || !parent) return;
+    const barW = el.offsetWidth;
+    const barH = el.offsetHeight;
+    const maxLeft = Math.max(12, parent.clientWidth - barW - 12);
+    const left = Math.min(maxLeft, Math.max(12, anchorX - barW / 2));
+    const aboveTop = cardTop - barH - 10;
+    const top =
+      aboveTop >= 12
+        ? aboveTop
+        : Math.min(Math.max(12, parent.clientHeight - barH - 12), cardBottom + 10);
+    setPos({ left, top });
+  }, [anchorX, cardTop, cardBottom, card.id, card.kind, hasTrack]);
+
+  return (
+    <div
+      ref={barRef}
+      data-board-ui
+      className="animate-panel-in absolute z-[5] flex items-center gap-1 whitespace-nowrap rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shadow-[0_10px_28px_rgba(0,0,0,0.16)]"
+      style={{ left: pos.left, top: pos.top }}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+    >
+      {colored &&
+        PAPER_ORDER.map((c) => (
+          <button
+            key={c}
+            type="button"
+            onClick={() => onColor(c)}
+            aria-label={`${PAPER[c].name} color`}
+            aria-pressed={card.color === c}
+            className={`size-6 rounded-full ring-1 ring-black/10 ${card.color === c ? "outline-2 outline-offset-1 outline-[var(--text-primary)] outline" : ""}`}
+            style={{ background: card.kind === "quote" ? `var(--accent-${c})` : PAPER[c].bg }}
+          />
+        ))}
+      {colored && <span className="mx-0.5 h-5 w-px bg-[var(--border-hairline)]" />}
       {card.kind === "goal" && card.title && (
         hasTrack ? (
           <button
             type="button"
             onClick={onOpenTrack}
-            title="Open in Path"
-            aria-label={`Open ${card.title} in Path`}
-            className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
           >
             <ArrowUpRight className="size-3.5" />
+            Open in Path
           </button>
         ) : (
           <button
             type="button"
             onClick={onMakeTrack}
-            title="Turn into a Path project"
-            className="rounded-full px-2 py-1 text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="rounded-full px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
           >
             Make project
           </button>
@@ -618,108 +1079,28 @@ function VisionCardView({
       )}
       <button
         type="button"
-        onClick={onEdit}
-        aria-label="Edit card"
-        className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+        onClick={() => onShareHidden(!card.shareHidden)}
+        aria-pressed={Boolean(card.shareHidden)}
+        title={card.shareHidden ? "Hidden on shared images. Click to show it." : "Hide this card on shared images"}
+        className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
       >
-        <Pencil className="size-3.5" />
+        {card.shareHidden ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+        {card.shareHidden ? "Private" : "Shared"}
       </button>
+      {card.kind !== "picture" && (
+        <button type="button" onClick={onEdit} className="rounded-full px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]">
+          Edit
+        </button>
+      )}
       <button
         type="button"
         onClick={onDelete}
-        aria-label="Remove card"
+        aria-label="Remove from board"
+        title="Remove (Delete)"
         className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--accent-terracotta)]"
       >
         <Trash2 className="size-3.5" />
       </button>
     </div>
-  );
-
-  const areaTag = (
-    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
-      <span className={`size-2 rounded-full ${DOT[card.color]}`} />
-      {area.label}
-    </span>
-  );
-
-  if (card.kind === "picture") {
-    return (
-      <article className="vision-card group break-inside-avoid overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)]">
-        {card.imageUrl && !imgBroken ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={card.imageUrl}
-            alt={card.title || `${area.label} picture`}
-            loading="lazy"
-            onError={() => setImgBroken(true)}
-            className="w-full object-cover"
-          />
-        ) : (
-          <div className={`flex aspect-[4/3] items-center justify-center ${TINT[card.color]}`}>
-            <ImagePlus className="size-6 text-[var(--text-secondary)]" />
-          </div>
-        )}
-        <div className="flex items-center justify-between gap-2 px-4 py-3">
-          <div className="min-w-0">
-            {card.title && <p className="text-sm font-medium break-words">{card.title}</p>}
-            {card.note && <p className="mt-0.5 text-xs text-[var(--text-secondary)] break-words">{card.note}</p>}
-            {!card.title && !card.note && areaTag}
-          </div>
-          {actions}
-        </div>
-      </article>
-    );
-  }
-
-  if (card.kind === "quote") {
-    return (
-      <article className="vision-card group break-inside-avoid rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
-        <Quote className={`size-5 ${TEXT[card.color]}`} />
-        <p className="mt-3 font-serif text-xl leading-snug italic break-words">{card.title}</p>
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <span className="text-xs text-[var(--text-secondary)]">{card.note ? `— ${card.note}` : area.label}</span>
-          {actions}
-        </div>
-      </article>
-    );
-  }
-
-  return (
-    <article
-      className={`vision-card group break-inside-avoid rounded-3xl border p-5 transition-colors ${TINT[card.color]} ${
-        card.achieved ? "opacity-80" : ""
-      }`}
-    >
-      <div className="flex items-start gap-3">
-        <button
-          type="button"
-          onClick={onToggle}
-          role="checkbox"
-          aria-checked={Boolean(card.achieved)}
-          aria-label={card.achieved ? `Mark ${card.title} as not reached` : `Mark ${card.title} as reached`}
-          className={`btn-tactile mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full border-2 transition-colors ${
-            card.achieved
-              ? "border-transparent bg-[var(--accent-sage)] text-[var(--on-sage)]"
-              : "border-[var(--text-secondary)]/40 hover:border-[var(--text-primary)]"
-          }`}
-        >
-          {card.achieved && <Check className="size-3.5" strokeWidth={3} />}
-        </button>
-        <div className="min-w-0 flex-1">
-          <p className={`text-base leading-snug font-semibold break-words ${card.achieved ? "line-through decoration-2" : ""}`}>
-            {card.title}
-          </p>
-          {card.note && <p className="mt-1 text-sm text-[var(--text-secondary)] break-words">{card.note}</p>}
-        </div>
-      </div>
-      <div className="mt-4 flex items-center justify-between gap-2">
-        {card.achieved ? (
-          <span className="text-xs font-medium text-[var(--accent-sage)]">Reached</span>
-        ) : (
-          areaTag
-        )}
-        {actions}
-      </div>
-    </article>
   );
 }

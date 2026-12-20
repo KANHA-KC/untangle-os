@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
+import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/soundEngine";
 import type { UiDesignerSettings } from "@/types/untangle";
 import { MascotArt } from "@/components/Mascots";
 import { BackdropArt } from "@/components/Backdrop";
@@ -22,6 +23,7 @@ import { DEFAULT_PALETTE, PALETTES, isPaletteId, type PaletteId } from "@/lib/pa
 import {
   BACKDROPS,
   HEADING_FONTS,
+  CARD_TONES,
   HIGHLIGHTS,
   MASCOTS,
   MASCOT_TINTS,
@@ -35,6 +37,7 @@ import {
   resolvePersonalization,
 } from "@/lib/personalization";
 import { useMascotContext } from "@/components/MascotCompanion";
+import { openCardColors } from "@/components/CardColorBridge";
 
 export type PersonalizeSection = "looks" | "colors" | "mascot" | "backdrop" | "style";
 
@@ -110,6 +113,7 @@ interface Props {
 export function PersonalizeStudio({ isOpen, onClose, initialSection = "looks" }: Props) {
   const { state, toggleTheme, updateUiDesigner, resetUiDesigner } = useUntangle();
   const [section, setSection] = useState<PersonalizeSection>(initialSection);
+  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const ctx = useMascotContext();
 
   useEffect(() => {
@@ -151,6 +155,7 @@ export function PersonalizeStudio({ isOpen, onClose, initialSection = "looks" }:
       mascotTint: pick(MASCOT_TINTS).id,
       headingFont: pick(HEADING_FONTS).id,
       cornerRadius: pick(["soft", "default", "pillowy"] as const),
+      cardTone: pick(CARD_TONES).id,
     });
   };
 
@@ -361,6 +366,52 @@ export function PersonalizeStudio({ isOpen, onClose, initialSection = "looks" }:
                       );
                     })}
                   </div>
+                </Section>
+
+                <Section title="Cards" subtitle="How much of your theme color the cards take. Text stays dark on light cards and light on dark cards.">
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    {CARD_TONES.map((t, i) => {
+                      const pal = PALETTES.find((x) => x.id === activePalette)!;
+                      const hl = HIGHLIGHTS.find((h) => h.id === p.highlightId)!;
+                      const accent = hl.id === "palette" ? pal.swatches.primary : hl.fill;
+                      const dark = theme === "dark";
+                      const base = dark ? pal.swatches.dark : "#FFFFFF";
+                      const pct = [0, dark ? 8 : 16, dark ? 15 : 34][i];
+                      const fill = `color-mix(in srgb, ${accent} ${pct}%, ${base})`;
+                      return (
+                        <OptionCard key={t.id} active={p.cardTone === t.id} onClick={() => set({ cardTone: t.id })}>
+                          <div
+                            className="flex h-16 items-center gap-2 rounded-xl p-2"
+                            style={{ background: dark ? pal.swatches.dark : pal.swatches.canvas }}
+                          >
+                            {[0, 1].map((k) => (
+                              <span
+                                key={k}
+                                className="flex h-full flex-1 flex-col justify-center gap-1 rounded-lg px-2 ring-1 ring-black/5"
+                                style={{ background: fill }}
+                              >
+                                <span className="h-1.5 w-3/4 rounded-full" style={{ background: dark ? "#F4F4F1" : "#141414" }} />
+                                <span className="h-1.5 w-1/2 rounded-full opacity-50" style={{ background: dark ? "#F4F4F1" : "#141414" }} />
+                              </span>
+                            ))}
+                          </div>
+                          <p className="mt-2 text-sm font-semibold">{t.name}</p>
+                          <p className="text-xs leading-snug text-[var(--text-secondary)]">{t.blurb}</p>
+                        </OptionCard>
+                      );
+                    })}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClose();
+                      window.setTimeout(openCardColors, 50);
+                    }}
+                    className="btn-tactile mt-3 inline-flex items-center gap-2 rounded-full border border-[var(--border-strong)] px-4 py-2 text-sm font-semibold hover:bg-[var(--bg-subtle)]"
+                  >
+                    <Palette className="size-4" />
+                    Pick colors card by card
+                  </button>
                 </Section>
 
                 <Section title="Highlight color" subtitle="The fill used on buttons, the energy pill, tags and the active tab.">
@@ -575,6 +626,19 @@ export function PersonalizeStudio({ isOpen, onClose, initialSection = "looks" }:
 
                 <Section title="Glass effect" subtitle="How frosted menus and panels look.">
                   <Slider value={ui.glassIntensity} onChange={(v) => set({ glassIntensity: v })} left="Clear" right="Frosted" label="Glass intensity" />
+                </Section>
+
+                <Section title="Feedback" subtitle="Gentle taps and chimes as you check things off.">
+                  <Toggle
+                    label="Sounds & haptics"
+                    hint="Plays soft clicks and vibrations on supported devices."
+                    checked={soundOn}
+                    onChange={(next) => {
+                      setSoundEnabled(next);
+                      setSoundOn(next);
+                      if (next) playFeedback("toggle");
+                    }}
+                  />
                 </Section>
               </>
             )}

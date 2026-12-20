@@ -20,6 +20,7 @@ import { GlobalModalsAndShortcuts } from "@/components/Modals";
 import { EveningReminderBridge } from "@/components/EveningReminderBridge";
 import { WorkspaceBackdrop } from "@/components/Backdrop";
 import { MascotCompanion } from "@/components/MascotCompanion";
+import { CardColorBridge } from "@/components/CardColorBridge";
 import { resolvePersonalization } from "@/lib/personalization";
 
 /**
@@ -134,13 +135,18 @@ function UntangleShell() {
       </main>
       <MobileNav />
       <MascotCompanion />
+      <CardColorBridge />
       <GlobalModalsAndShortcuts />
       {undoToast && (
         <div
           key={undoToast.id}
           role="status"
           aria-live="polite"
-          className="fixed bottom-[calc(env(safe-area-inset-bottom)+9rem)] left-1/2 z-50 -translate-x-1/2 md:bottom-6"
+          className={`fixed left-1/2 z-50 -translate-x-1/2 md:right-6 md:bottom-6 md:left-auto md:translate-x-0 ${
+            activeTab === "vision"
+              ? "bottom-[calc(env(safe-area-inset-bottom)+11rem)]"
+              : "bottom-[calc(env(safe-area-inset-bottom)+9rem)]"
+          }`}
         >
           <LiquidGlass
             variant="pill"

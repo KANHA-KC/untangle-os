@@ -406,7 +406,7 @@ export function TodayRightWidget({
   ];
 
   return (
-    <div className="rail-panel relative flex flex-col justify-between p-5 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1">
+    <div className="rail-panel relative flex flex-col justify-between gap-5 p-5 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:self-start">
       {/* Top bar: title + optional pack pager + quiet constant widget switcher */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">

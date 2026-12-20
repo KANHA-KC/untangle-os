@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Compass, FileText, Layers, RotateCcw, Search, SunMedium, Telescope, X } from "lucide-react";
 import { useUntangle } from "@/context/UntangleContext";
 import { LiquidGlass } from "@/components/LiquidGlass";
@@ -23,6 +23,12 @@ export function GlobalModalsAndShortcuts() {
 
   const [cmdQuery, setCmdQuery] = useState("");
   const [dumpText, setDumpText] = useState("");
+  const cmdInputRef = useRef<HTMLInputElement>(null);
+
+  const closeCommand = useCallback(() => {
+    cmdInputRef.current?.blur();
+    setIsCommandOpen(false);
+  }, [setIsCommandOpen]);
 
   const q = cmdQuery.trim().toLowerCase();
   const matchingTasks = q
@@ -52,7 +58,11 @@ export function GlobalModalsAndShortcuts() {
 
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        setIsCommandOpen(!isCommandOpen);
+        if (isCommandOpen) {
+          closeCommand();
+        } else {
+          setIsCommandOpen(true);
+        }
         return;
       }
 
@@ -67,7 +77,7 @@ export function GlobalModalsAndShortcuts() {
       }
 
       if (e.key === "Escape") {
-        setIsCommandOpen(false);
+        closeCommand();
         setIsQuickDumpOpen(false);
         setIsFreshStartOpen(false);
       }
@@ -78,6 +88,7 @@ export function GlobalModalsAndShortcuts() {
   }, [
     isCommandOpen,
     isQuickDumpOpen,
+    closeCommand,
     setIsCommandOpen,
     setIsQuickDumpOpen,
     setIsFreshStartOpen,
@@ -97,7 +108,7 @@ export function GlobalModalsAndShortcuts() {
     if (!cmdQuery.trim()) return;
     addTask(cmdQuery, { isAnchor: false, timeBlock: "afternoon" });
     setCmdQuery("");
-    setIsCommandOpen(false);
+    closeCommand();
   };
 
   return (
@@ -106,7 +117,7 @@ export function GlobalModalsAndShortcuts() {
       {isCommandOpen && (
         <div
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/18 pt-24 px-4"
-          onClick={() => setIsCommandOpen(false)}
+          onClick={closeCommand}
         >
           <LiquidGlass
             variant="panel"
@@ -115,11 +126,24 @@ export function GlobalModalsAndShortcuts() {
             role="dialog"
             aria-label="Search and commands"
           >
-            <form onSubmit={handleCommandAction} className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-3">
+            <form
+              onSubmit={handleCommandAction}
+              autoComplete="off"
+              className="flex items-center gap-2.5 border-b border-[var(--border-hairline)] pb-3"
+            >
               <Search className="size-4 text-[var(--text-secondary)]" />
               <input
+                ref={cmdInputRef}
                 autoFocus
-                type="text"
+                type="search"
+                name="untangle-command-search"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-lpignore="true"
+                data-1p-ignore="true"
+                data-form-type="other"
                 value={cmdQuery}
                 onChange={(e) => setCmdQuery(e.target.value)}
                 placeholder="Search tasks, projects and notes. Press Enter to add a task to Today."
@@ -127,7 +151,7 @@ export function GlobalModalsAndShortcuts() {
               />
               <button
                 type="button"
-                onClick={() => setIsCommandOpen(false)}
+                onClick={closeCommand}
                 aria-label="Close search"
                 className="rounded-full p-1 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
               >

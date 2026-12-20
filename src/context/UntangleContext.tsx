@@ -275,7 +275,8 @@ interface UntangleContextValue {
   parkTrack: (id: string) => void;
   completeTrack: (id: string) => void;
   addTrack: (title: string, milestone: string, color: TrackColor, status?: "active" | "parked") => void;
-  addVisionCard: (card: Omit<VisionCard, "id" | "createdAt">) => void;
+  /** Adds a card and returns its id (null for a picture with no image). Other kinds may start empty. */
+  addVisionCard: (card: Omit<VisionCard, "id" | "createdAt">) => string | null;
   updateVisionCard: (id: string, patch: Partial<Omit<VisionCard, "id">>) => void;
   deleteVisionCard: (id: string) => void;
   setVisionWord: (year: number, word: string) => void;
@@ -310,7 +311,9 @@ interface UntangleContextValue {
     blockId: string,
     updater: (block: CustomPackBlock) => CustomPackBlock
   ) => void;
-  toggleFeatureUnlock: (feature: "calendar" | "packs") => void;
+  toggleFeatureUnlock: (
+    feature: "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs" | "buddies"
+  ) => void;
   setMoneyCap: (amount: number, period?: "weekly" | "monthly") => void;
   setMoneyCurrency: (code: CurrencyCode) => void;
   addExpense: (label: string, amount: number, category: "Food" | "Transit" | "Bills" | "Fun") => void;
@@ -897,6 +900,7 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     const personal = resolvePersonalization(ui);
     root.setAttribute("data-highlight", personal.highlightId);
     root.setAttribute("data-heading-font", personal.headingFont);
+    root.setAttribute("data-card-tone", personal.cardTone);
     try {
       localStorage.setItem(PALETTE_STORAGE_KEY, paletteId);
     } catch {
@@ -1682,17 +1686,20 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
 
   const addVisionCard = useCallback((card: Omit<VisionCard, "id" | "createdAt">) => {
     const title = card.title.trim();
-    if (!title && !card.imageUrl) return;
+    // Board cards start empty and are filled in place (an empty one is removed when you leave it);
+    // only a picture needs something to show.
+    if (card.kind === "picture" && !card.imageUrl && !title) return null;
     playFeedback("add");
     const next: VisionCard = {
       ...card,
       title,
       note: card.note?.trim() || undefined,
-      id: `vc-${Date.now()}`,
+      id: `vc-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       createdAt: new Date().toISOString(),
     };
     setState((prev) => ({ ...prev, visionCards: [...(prev.visionCards ?? []), next] }));
     trackEvent("vision_card_added", { kind: card.kind });
+    return next.id;
   }, []);
 
   const updateVisionCard = useCallback((id: string, patch: Partial<Omit<VisionCard, "id">>) => {
@@ -2109,18 +2116,23 @@ export function UntangleProvider({ children }: { children: React.ReactNode }) {
     []
   );
 
-  const toggleFeatureUnlock = useCallback((feature: "calendar" | "packs") => {
-    setState((prev) => ({
-      ...prev,
-      settings: {
-        ...prev.settings,
-        unlockedCalendar:
-          feature === "calendar" ? !prev.settings.unlockedCalendar : prev.settings.unlockedCalendar,
-        unlockedPacks:
-          feature === "packs" ? !prev.settings.unlockedPacks : prev.settings.unlockedPacks,
-      },
-    }));
-  }, []);
+  const toggleFeatureUnlock = useCallback(
+    (feature: "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs" | "buddies") => {
+      setState((prev) => {
+        const s = prev.settings;
+        const nextSettings = { ...s };
+        if (feature === "calendar") nextSettings.unlockedCalendar = !s.unlockedCalendar;
+        else if (feature === "packs") nextSettings.unlockedPacks = !s.unlockedPacks;
+        else if (feature === "rhythm") nextSettings.unlockedRhythm = s.unlockedRhythm === false;
+        else if (feature === "path") nextSettings.unlockedPath = s.unlockedPath === false;
+        else if (feature === "vision") nextSettings.unlockedVision = s.unlockedVision === false;
+        else if (feature === "dump") nextSettings.unlockedDump = s.unlockedDump === false;
+        else if (feature === "buddies") nextSettings.unlockedBuddies = s.unlockedBuddies === false;
+        return { ...prev, settings: nextSettings };
+      });
+    },
+    []
+  );
 
   const setMoneyCap = useCallback(
     (amount: number, period?: "weekly" | "monthly") => {

@@ -1,5 +1,7 @@
 import type {
   BackdropId,
+  CardColor,
+  CardTone,
   HeadingFont,
   HighlightId,
   MascotId,
@@ -231,6 +233,10 @@ export interface UiDesignerSettings {
   mascotInCorner?: boolean;
   mascotOnToday?: boolean;
   mascotTalks?: boolean;
+  /** How all cards follow the theme: plain, tinted or rich (see src/lib/personalization.ts). */
+  cardTone?: CardTone;
+  /** Colors picked for single cards, keyed by "<screen>:<card>". */
+  cardColors?: Record<string, CardColor>;
 }
 
 export interface UserSettings {
@@ -241,6 +247,11 @@ export interface UserSettings {
   activePacks: PackId[];
   unlockedCalendar: boolean;
   unlockedPacks: boolean;
+  unlockedRhythm?: boolean;
+  unlockedPath?: boolean;
+  unlockedVision?: boolean;
+  unlockedDump?: boolean;
+  unlockedBuddies?: boolean;
   showTimestamps: boolean;
   hasCompletedOnboarding: boolean;
   selectedDayIndex: number; // 0..6
@@ -269,7 +280,8 @@ export interface VisionCard {
   id: string;
   /** 4-digit year this card belongs to */
   year: number;
-  kind: "goal" | "picture" | "quote";
+  /** goal, picture, quote, or free board items: a sticky note or loose text */
+  kind: "goal" | "picture" | "quote" | "note" | "text";
   area: VisionArea;
   /** The goal, the picture caption, or the quote text */
   title: string;
@@ -281,6 +293,15 @@ export interface VisionCard {
   achieved?: boolean;
   /** Path project made from this card */
   trackId?: string;
+  /** Place on the free board (board pixels). Cards without one are laid out in a grid. */
+  x?: number;
+  y?: number;
+  w?: number;
+  h?: number;
+  /** Stacking order on the board (higher is on top) */
+  z?: number;
+  /** Left off (or blanked) on the vision board share image */
+  shareHidden?: boolean;
   createdAt: string;
 }
 

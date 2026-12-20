@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   Sun,
   Moon,
-  Sparkles,
   LogIn,
   UserPlus,
   LogOut,
@@ -16,8 +15,6 @@ import {
   Share2,
   Bell,
   BellOff,
-  Volume2,
-  VolumeX,
   Home,
   Flower2,
   Route,
@@ -25,9 +22,9 @@ import {
   Inbox,
   CalendarDays,
   LayoutGrid,
+  X,
   type LucideIcon,
 } from "lucide-react";
-import { isSoundEnabled, playFeedback, setSoundEnabled } from "@/lib/soundEngine";
 import { useUntangle } from "@/context/UntangleContext";
 import { NavTab } from "@/types/untangle";
 import { LiquidGlass } from "@/components/LiquidGlass";
@@ -35,9 +32,10 @@ import { UntangleLogo } from "@/components/UntangleLogo";
 import { ProfileAvatarIllustration } from "@/components/Illustrations";
 import { PersonalizeStudio, type PersonalizeSection } from "@/components/PersonalizeStudio";
 import { OPEN_PERSONALIZE_EVENT } from "@/components/MascotCompanion";
+import { openCardColors } from "@/components/CardColorBridge";
 import { MascotArt } from "@/components/Mascots";
 import { resolvePersonalization } from "@/lib/personalization";
-import { SHARE_CARD_EVENT, ShareCardModal } from "@/components/ShareCardModal";
+import { SHARE_CARD_EVENT, ShareCardModal, type ShareCardRequest } from "@/components/ShareCardModal";
 import type { ShareTemplate } from "@/lib/shareStats";
 import { trackEvent } from "@/lib/analytics";
 import { DEFAULT_REMINDER_TIME, formatReminderTime } from "@/lib/eveningReminder";
@@ -54,7 +52,6 @@ export function TopNav() {
     setActiveTab,
     toggleTheme,
     toggleFeatureUnlock,
-    reopenOnboarding,
     exportWorkspaceJson,
     updateEveningReminder,
     triggerThreadTransition,
@@ -62,6 +59,7 @@ export function TopNav() {
   } = useUntangle();
 
   const [profileOpen, setProfileOpen] = useState(false);
+  const [tabsModalOpen, setTabsModalOpen] = useState(false);
   const [isDesignerOpen, setIsDesignerOpen] = useState(false);
   const [designerSection, setDesignerSection] = useState<PersonalizeSection>("looks");
   const personal = resolvePersonalization(state.settings.uiDesigner);
@@ -78,6 +76,7 @@ export function TopNav() {
     return () => window.removeEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
   }, []);
   const [shareTemplate, setShareTemplate] = useState<ShareTemplate | null>(null);
+  const [shareYear, setShareYear] = useState<number | undefined>(undefined);
   const openShare = (template: ShareTemplate, source: string) => {
     setShareTemplate(template);
     trackEvent("share_card_opened", { template, source });
@@ -86,14 +85,15 @@ export function TopNav() {
 
   React.useEffect(() => {
     const onOpen = (e: Event) => {
-      const template = (e as CustomEvent<ShareTemplate>).detail ?? "week";
+      const detail = (e as CustomEvent<ShareCardRequest>).detail;
+      const template = (typeof detail === "string" ? detail : detail?.template) ?? "week";
+      setShareYear(typeof detail === "object" ? detail?.year : undefined);
       setShareTemplate(template);
       trackEvent("share_card_opened", { template, source: "in_view" });
     };
     window.addEventListener(SHARE_CARD_EVENT, onOpen);
     return () => window.removeEventListener(SHARE_CARD_EVENT, onOpen);
   }, []);
-  const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const navRef = useRef<HTMLElement>(null);
   const logoClicksRef = useRef(0);
   const logoClickResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -116,12 +116,27 @@ export function TopNav() {
 
   const navItems: { id: NavTab; label: string; icon: LucideIcon; visible: boolean }[] = [
     { id: "today", label: "Today", icon: Home, visible: true },
-    { id: "rhythm", label: "Ritual", icon: Flower2, visible: true },
-    { id: "path", label: "Path", icon: Route, visible: true },
-    { id: "vision", label: "Vision", icon: Telescope, visible: true },
-    { id: "dump", label: "Dump", icon: Inbox, visible: true },
+    { id: "rhythm", label: "Ritual", icon: Flower2, visible: state.settings.unlockedRhythm !== false },
+    { id: "path", label: "Path", icon: Route, visible: state.settings.unlockedPath !== false },
+    { id: "vision", label: "Vision", icon: Telescope, visible: state.settings.unlockedVision !== false },
+    { id: "dump", label: "Dump", icon: Inbox, visible: state.settings.unlockedDump !== false },
     { id: "calendar", label: "Calendar", icon: CalendarDays, visible: state.settings.unlockedCalendar },
     { id: "packs", label: "Packs", icon: LayoutGrid, visible: state.settings.unlockedPacks },
+    { id: "buddies", label: "Buddies", icon: Users, visible: state.settings.unlockedBuddies !== false },
+  ];
+
+  const toggleableTabs: {
+    key: "rhythm" | "path" | "vision" | "dump" | "calendar" | "packs" | "buddies";
+    label: string;
+    enabled: boolean;
+  }[] = [
+    { key: "rhythm", label: "Ritual", enabled: state.settings.unlockedRhythm !== false },
+    { key: "path", label: "Path", enabled: state.settings.unlockedPath !== false },
+    { key: "vision", label: "Vision", enabled: state.settings.unlockedVision !== false },
+    { key: "dump", label: "Dump", enabled: state.settings.unlockedDump !== false },
+    { key: "calendar", label: "Calendar", enabled: state.settings.unlockedCalendar },
+    { key: "packs", label: "Packs", enabled: state.settings.unlockedPacks },
+    { key: "buddies", label: "Buddies", enabled: state.settings.unlockedBuddies !== false },
   ];
 
   const handleThemeClick = (e: React.MouseEvent<HTMLButtonElement>) => {
@@ -140,7 +155,7 @@ export function TopNav() {
       aria-label="Workspace"
       className="rail-panel fixed top-3 bottom-3 left-3 z-30 hidden w-[84px] flex-col items-center justify-between py-5 md:flex"
     >
-      <div className="flex flex-col items-center gap-6">
+      <div className="flex min-h-0 flex-1 flex-col items-center gap-5">
         <button
           type="button"
           onClick={handleLogoClick}
@@ -150,7 +165,7 @@ export function TopNav() {
         >
           <UntangleLogo size="md" showWordmark={false} />
         </button>
-        <nav className="flex flex-col items-center gap-3" aria-label="Primary navigation">
+        <nav className="rail-nav flex min-h-0 flex-col items-center gap-2.5 overflow-y-auto px-1.5 py-0.5" aria-label="Primary navigation">
           {visibleItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -170,26 +185,7 @@ export function TopNav() {
           })}
         </nav>
       </div>
-      <div className="flex flex-col items-center gap-3">
-        <button
-          type="button"
-          onClick={() => setActiveTab("buddies")}
-          aria-current={activeTab === "buddies" ? "page" : undefined}
-          className="rail-btn"
-          aria-label="Buddies"
-          title="Buddies"
-        >
-          <Users className="size-[18px]" strokeWidth={1.9} />
-        </button>
-        <button
-          type="button"
-          onClick={() => openShare("week", "rail")}
-          className="rail-btn"
-          aria-label="Share your progress"
-          title="Share your progress"
-        >
-          <Share2 className="size-[18px]" strokeWidth={1.9} />
-        </button>
+      <div className="flex shrink-0 flex-col items-center gap-2.5 pt-3">
         <button
           type="button"
           onClick={() => setIsCommandOpen(true)}
@@ -201,22 +197,10 @@ export function TopNav() {
         </button>
         <button
           type="button"
-          onClick={handleThemeClick}
-          className="rail-btn"
-          aria-label={state.settings.theme === "light" ? "Switch to dark mode" : "Switch to light mode"}
-          title={state.settings.theme === "light" ? "Dark mode" : "Light mode"}
-        >
-          {state.settings.theme === "light" ? (
-            <Moon className="size-[18px]" strokeWidth={1.9} />
-          ) : (
-            <Sun className="size-[18px]" strokeWidth={1.9} />
-          )}
-        </button>
-        <button
-          type="button"
           onClick={() => setProfileOpen((o) => !o)}
-          className="btn-tactile mt-2 flex size-12 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/15 hover:ring-[var(--accent-lime)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-lime)]"
+          className="btn-tactile mt-1 flex size-12 items-center justify-center overflow-hidden rounded-full ring-2 ring-white/15 hover:ring-[var(--accent-lime)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-lime)]"
           aria-label={user ? `Account menu (${user.name})` : "Account and settings menu"}
+          title="Account, theme and settings"
           aria-expanded={profileOpen}
         >
           <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
@@ -356,6 +340,41 @@ export function TopNav() {
                   )}
                 </div>
               </div>
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                {[
+                  {
+                    label: state.settings.theme === "light" ? "Dark mode" : "Light mode",
+                    icon: state.settings.theme === "light" ? Moon : Sun,
+                    onClick: (e: React.MouseEvent<HTMLButtonElement>) => handleThemeClick(e),
+                  },
+                  {
+                    label: "Card colors",
+                    icon: Palette,
+                    onClick: () => {
+                      setProfileOpen(false);
+                      openCardColors();
+                    },
+                  },
+                  {
+                    label: "Share",
+                    icon: Share2,
+                    onClick: () => {
+                      setProfileOpen(false);
+                      openShare("week", "menu");
+                    },
+                  },
+                ].map(({ label, icon: Icon, onClick }) => (
+                  <button
+                    key={label}
+                    type="button"
+                    onClick={onClick}
+                    className="btn-tactile flex flex-col items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-1 py-2 text-[11px] font-medium hover:border-[var(--border-strong)]"
+                  >
+                    <Icon className="size-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
                 Personalize
@@ -396,49 +415,20 @@ export function TopNav() {
                 <Palette className="size-4 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]" />
               </button>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
-              <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                Turn on more tabs
-              </div>
-              <button
-                type="button"
-                onClick={() => toggleFeatureUnlock("calendar")}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-              >
-                <span>Show the Calendar tab</span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {state.settings.unlockedCalendar ? "On" : "Off"}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleFeatureUnlock("packs")}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-              >
-                <span>Show the Packs tab</span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {state.settings.unlockedPacks ? "On" : "Off"}
-                </span>
-              </button>
               <button
                 type="button"
                 onClick={() => {
-                  const next = !soundOn;
-                  setSoundEnabled(next);
-                  setSoundOn(next);
-                  if (next) playFeedback("toggle");
+                  setProfileOpen(false);
+                  setTabsModalOpen(true);
                 }}
                 className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
               >
                 <span className="flex items-center gap-2">
-                  {soundOn ? (
-                    <Volume2 className="size-4 text-[var(--accent-sage)]" />
-                  ) : (
-                    <VolumeX className="size-4 text-[var(--text-secondary)]" />
-                  )}
-                  <span>Sounds &amp; haptics</span>
+                  <LayoutGrid className="size-4 text-[var(--accent-slate)]" />
+                  <span>Turn on more tabs</span>
                 </span>
-                <span className="text-xs text-[var(--text-secondary)]">
-                  {soundOn ? "On" : "Off"}
+                <span className="text-xs text-[var(--text-secondary)] tabular-nums">
+                  {toggleableTabs.filter((t) => t.enabled).length}/{toggleableTabs.length}
                 </span>
               </button>
               <button
@@ -447,7 +437,7 @@ export function TopNav() {
                   setProfileOpen(false);
                   setActiveTab("buddies");
                 }}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70 md:hidden"
               >
                 <span className="flex items-center gap-2">
                   <Users className="size-4 text-[var(--accent-sage)]" />
@@ -455,19 +445,6 @@ export function TopNav() {
                 </span>
                 <span className="rounded-full bg-[var(--accent-lime)]/30 px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
                   Live
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  openShare("week", "profile_menu");
-                }}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-              >
-                <span className="flex items-center gap-2">
-                  <Share2 className="size-4 text-[var(--accent-slate)]" />
-                  <span>Share your progress</span>
                 </span>
               </button>
               <button
@@ -521,37 +498,9 @@ export function TopNav() {
                   </span>
                 </button>
               )}
-              <button
-                type="button"
-                onClick={() => {
-                  setProfileOpen(false);
-                  reopenOnboarding();
-                }}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-              >
-                <Sparkles className="size-4 text-[var(--accent-ochre)]" />
-                <span>Do the setup again (3 min)</span>
-              </button>
               <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               {user ? (
                 <>
-                  <Link
-                    href="/login"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-                  >
-                    <LogIn className="size-4 text-[var(--text-secondary)]" />
-                    <span>Switch account</span>
-                  </Link>
-                  <Link
-                    href="/signup"
-                    onClick={() => setProfileOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
-                  >
-                    <UserPlus className="size-4 text-[var(--text-secondary)]" />
-                    <span>Create account</span>
-                  </Link>
-                  <div className="my-1.5 border-t border-[var(--border-hairline)]" />
                   <button
                     type="button"
                     onClick={() => {
@@ -588,6 +537,76 @@ export function TopNav() {
           </>
         )}
 
+      {tabsModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/20 p-4"
+          onClick={() => setTabsModalOpen(false)}
+        >
+          <LiquidGlass
+            variant="panel"
+            className="animate-panel-in w-full max-w-md p-6"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Turn on more tabs"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-xl font-medium tracking-tight text-[var(--text-primary)]">
+                  Turn on more tabs
+                </h2>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Choose which workspace modules appear in your navigation rail.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setTabsModalOpen(false)}
+                aria-label="Close"
+                className="rounded-full p-1.5 text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-2">
+              {toggleableTabs.map((tab) => (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => {
+                    if (tab.enabled && activeTab === tab.key) setActiveTab("today");
+                    toggleFeatureUnlock(tab.key);
+                  }}
+                  className="btn-tactile flex w-full items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70"
+                >
+                  <span className="font-medium text-[var(--text-primary)]">{tab.label}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                      tab.enabled
+                        ? "bg-[var(--accent-sage)]/18 text-[var(--accent-sage)]"
+                        : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {tab.enabled ? "On" : "Off"}
+                  </span>
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setTabsModalOpen(false)}
+                className="btn-tactile rounded-full bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-canvas)]"
+              >
+                Done
+              </button>
+            </div>
+          </LiquidGlass>
+        </div>
+      )}
+
       <PersonalizeStudio
         key={isDesignerOpen ? designerSection : "closed"}
         isOpen={isDesignerOpen}
@@ -595,7 +614,7 @@ export function TopNav() {
         onClose={() => setIsDesignerOpen(false)}
       />
       {shareTemplate !== null && (
-        <ShareCardModal key={shareTemplate} isOpen initialTemplate={shareTemplate} onClose={closeShare} />
+        <ShareCardModal key={shareTemplate} isOpen initialTemplate={shareTemplate} initialYear={shareYear} onClose={closeShare} />
       )}
     </>
   );
