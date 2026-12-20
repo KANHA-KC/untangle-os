@@ -492,36 +492,38 @@ export function VisionView() {
   const selectedBox = selected ? (live?.id === selected.card.id ? live : selected.box) : null;
 
   return (
-    <div className="mx-auto flex w-full max-w-[1600px] flex-col gap-4 px-4 pt-6 pb-36 sm:px-6 md:h-dvh md:pb-6">
-      {/* Header */}
-      {/* Header: one row, every control the same height so they line up */}
-      <header className="flex flex-wrap items-center gap-3">
+    <div className="mx-auto flex h-dvh w-full max-w-[1600px] flex-col gap-2.5 px-3 pt-3 pb-[calc(env(safe-area-inset-bottom)+5.25rem)] sm:gap-4 sm:px-6 sm:pt-6 md:pb-6">
+      {/* Header: compact 2-row on mobile, 1-row on desktop */}
+      <header className="flex flex-wrap items-center gap-2 sm:gap-3">
         <h1 className="sr-only">Vision board {year}</h1>
-        <div className="flex h-11 shrink-0 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pr-1 pl-4">
-          <span className="text-xs font-semibold text-[var(--text-secondary)]">Vision board</span>
-          <span className="mx-1.5 h-5 w-px bg-[var(--border-hairline)]" aria-hidden="true" />
+        <div className="order-1 flex h-10 shrink-0 items-center gap-0.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] pr-1 pl-3 sm:h-11 sm:gap-1 sm:pl-4">
+          <span className="text-xs font-semibold text-[var(--text-secondary)]">
+            <span className="hidden sm:inline">Vision board</span>
+            <span className="sm:hidden">Board</span>
+          </span>
+          <span className="mx-1 h-4 w-px bg-[var(--border-hairline)] sm:mx-1.5 sm:h-5" aria-hidden="true" />
           <button
             type="button"
             onClick={() => setYear((y) => y - 1)}
             aria-label={`Show ${year - 1}`}
-            className="btn-tactile flex size-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:size-8"
           >
             <ChevronLeft className="size-4" />
           </button>
-          <span className="min-w-[3.25rem] text-center text-lg font-semibold tracking-tight tabular-nums" aria-live="polite">
+          <span className="min-w-[2.75rem] text-center text-base font-semibold tracking-tight tabular-nums sm:min-w-[3.25rem] sm:text-lg" aria-live="polite">
             {year}
           </span>
           <button
             type="button"
             onClick={() => setYear((y) => y + 1)}
             aria-label={`Show ${year + 1}`}
-            className="btn-tactile flex size-8 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="btn-tactile flex size-7 items-center justify-center rounded-full text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:size-8"
           >
             <ChevronRight className="size-4" />
           </button>
         </div>
 
-        <label className="flex h-11 min-w-[240px] flex-1 items-center gap-3 rounded-full bg-[var(--accent-lime)] px-5 text-[var(--on-accent)] focus-within:shadow-[inset_0_0_0_2px_var(--on-accent)] sm:max-w-3xl">
+        <label className="order-3 flex h-10 w-full items-center gap-2.5 rounded-full bg-[var(--accent-lime)] px-4 text-[var(--on-accent)] focus-within:shadow-[inset_0_0_0_2px_var(--on-accent)] md:order-2 md:h-11 md:min-w-[240px] md:w-auto md:flex-1 md:max-w-3xl md:gap-3 md:px-5">
           <span className="shrink-0 text-xs font-semibold opacity-70">Word of the year</span>
           <input
             type="text"
@@ -534,26 +536,26 @@ export function VisionView() {
             }}
             placeholder="Steady"
             aria-label="Word of the year"
-            className="h-full min-w-0 flex-1 truncate bg-transparent font-serif text-lg font-semibold italic placeholder:text-[var(--on-accent)]/40 focus:outline-none"
+            className="h-full min-w-0 flex-1 truncate bg-transparent font-serif text-base font-semibold italic placeholder:text-[var(--on-accent)]/40 focus:outline-none sm:text-lg"
           />
         </label>
 
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        <div className="order-2 ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2 md:order-3">
           {goals.length > 0 && (
-            <div className="flex h-11 items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 text-sm">
-              <Target className="size-4 text-[var(--accent-sage)]" />
+            <div className="flex h-10 items-center gap-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs sm:h-11 sm:gap-2 sm:px-4 sm:text-sm">
+              <Target className="size-3.5 text-[var(--accent-sage)] sm:size-4" />
               <span className="font-semibold tabular-nums">
                 {achieved}/{goals.length}
               </span>
-              <span className="text-[var(--text-secondary)]">goals reached</span>
+              <span className="hidden text-[var(--text-secondary)] sm:inline">goals reached</span>
             </div>
           )}
           <button
             type="button"
             onClick={() => openShareCard("vision", year)}
-            className="btn-tactile inline-flex h-11 items-center gap-2 rounded-full bg-[var(--text-primary)] px-5 text-sm font-semibold text-[var(--bg-surface)]"
+            className="btn-tactile inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--text-primary)] px-3.5 text-xs font-semibold text-[var(--bg-surface)] sm:h-11 sm:gap-2 sm:px-5 sm:text-sm"
           >
-            <Share2 className="size-4" />
+            <Share2 className="size-3.5 sm:size-4" />
             Share
           </button>
         </div>
@@ -578,7 +580,7 @@ export function VisionView() {
           if (e.currentTarget === e.target) setDropping(false);
         }}
         onDrop={onDrop}
-        className={`relative h-[70dvh] min-h-[420px] flex-1 touch-none overflow-hidden rounded-[28px] border bg-[var(--bg-surface)] select-none md:h-auto ${
+        className={`relative min-h-0 flex-1 touch-none overflow-hidden rounded-[24px] border bg-[var(--bg-surface)] select-none sm:rounded-[28px] ${
           dropping ? "border-[var(--text-primary)] border-dashed" : "border-[var(--border-hairline)]"
         } ${panning ? "cursor-grabbing" : "cursor-default"}`}
         style={{
@@ -676,10 +678,10 @@ export function VisionView() {
           </p>
         )}
 
-        {/* Main toolbar */}
+        {/* Main toolbar — left-aligned beside + Note on phones, centered on sm+ */}
         <div
           data-board-ui
-          className="absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1.5 shadow-[0_14px_36px_rgba(0,0,0,0.14)]"
+          className="no-scrollbar absolute bottom-3 left-2.5 flex h-11 max-w-[calc(100%-7.25rem)] items-center gap-0.5 overflow-x-auto rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1 shadow-[0_14px_36px_rgba(0,0,0,0.14)] sm:bottom-4 sm:left-1/2 sm:h-auto sm:max-w-[calc(100%-2rem)] sm:-translate-x-1/2 sm:gap-1 sm:p-1.5"
         >
           <ToolButton label="Note (N)" onClick={() => createItem("note")}>
             <StickyNote className="size-4" />
@@ -701,7 +703,7 @@ export function VisionView() {
             <Quote className="size-4" />
             <span className="hidden sm:inline">Quote</span>
           </ToolButton>
-          <span className="mx-1 h-6 w-px bg-[var(--border-hairline)]" />
+          <span className="mx-0.5 h-5 w-px shrink-0 bg-[var(--border-hairline)] sm:mx-1 sm:h-6" />
           <ToolButton label="Zoom out (⌘ −)" onClick={() => zoomAt(1 / 1.2)}>
             <Minus className="size-4" />
           </ToolButton>
@@ -709,7 +711,7 @@ export function VisionView() {
             type="button"
             onClick={() => setView((v) => ({ ...v, scale: 1 }))}
             title="Reset zoom to 100%"
-            className="w-12 rounded-full py-1.5 text-center text-xs font-semibold tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)]"
+            className="min-w-[2.75rem] shrink-0 whitespace-nowrap rounded-full px-2 py-1.5 text-center text-[11px] font-semibold tabular-nums text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] hover:text-[var(--text-primary)] sm:w-12 sm:px-0 sm:text-xs"
           >
             {Math.round(view.scale * 100)}%
           </button>
@@ -752,7 +754,7 @@ function ToolButton({ label, onClick, children }: { label: string; onClick: () =
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="btn-tactile inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+      className="btn-tactile inline-flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] sm:px-3 sm:py-2"
     >
       {children}
     </button>

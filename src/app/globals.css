@@ -642,7 +642,7 @@ p, .text-pretty {
   --text-secondary: #585B62;
   --border-hairline: rgba(20, 20, 20, 0.09);
   --nav-cta-text: #FAF8F5;
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.82);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow:
@@ -656,7 +656,7 @@ p, .text-pretty {
   --text-secondary: #B4B8BF;
   --border-hairline: rgba(255, 255, 255, 0.16);
   --nav-cta-text: #141414;
-  background: rgba(34, 34, 38, 0.68);
+  background: rgba(30, 30, 34, 0.82);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow:
@@ -676,7 +676,7 @@ p, .text-pretty {
 
 .liquid-glass-menu {
   border-radius: var(--radius-menu);
-  background: rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.82);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
   box-shadow:
@@ -895,8 +895,10 @@ p, .text-pretty {
     transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 /* Rail nav scrolls quietly when the window is short; buttons shrink a bit first */
-.rail-nav { scrollbar-width: none; }
-.rail-nav::-webkit-scrollbar { display: none; }
+.rail-nav,
+.no-scrollbar { scrollbar-width: none; }
+.rail-nav::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar { display: none; }
 @media (max-height: 760px) {
   aside.rail-panel .rail-btn { width: 42px; height: 42px; }
 }

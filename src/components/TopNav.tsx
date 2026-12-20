@@ -33,15 +33,12 @@ import { ProfileAvatarIllustration } from "@/components/Illustrations";
 import { PersonalizeStudio, type PersonalizeSection } from "@/components/PersonalizeStudio";
 import { OPEN_PERSONALIZE_EVENT } from "@/components/MascotCompanion";
 import { openCardColors } from "@/components/CardColorBridge";
-import { MascotArt } from "@/components/Mascots";
-import { resolvePersonalization } from "@/lib/personalization";
 import { SHARE_CARD_EVENT, ShareCardModal, type ShareCardRequest } from "@/components/ShareCardModal";
 import type { ShareTemplate } from "@/lib/shareStats";
 import { trackEvent } from "@/lib/analytics";
 import { DEFAULT_REMINDER_TIME, formatReminderTime } from "@/lib/eveningReminder";
 
-// Skill preset for pill navs, with a little extra blur so labels stay legible over content
-const PHONE_PILL_GLASS = { scale: -85, chroma: 4.5, border: 0.09, blur: 8, saturate: 1.6, fallbackBlur: 20 };
+export const OPEN_PROFILE_MENU_EVENT = "untangle:open-profile-menu";
 
 export function TopNav() {
   const {
@@ -62,7 +59,6 @@ export function TopNav() {
   const [tabsModalOpen, setTabsModalOpen] = useState(false);
   const [isDesignerOpen, setIsDesignerOpen] = useState(false);
   const [designerSection, setDesignerSection] = useState<PersonalizeSection>("looks");
-  const personal = resolvePersonalization(state.settings.uiDesigner);
 
   // Any screen can open Settings > Personalize (the mascot's "Change buddy", Today's buddy)
   React.useEffect(() => {
@@ -75,6 +71,21 @@ export function TopNav() {
     window.addEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_PERSONALIZE_EVENT, onOpen);
   }, []);
+
+  React.useEffect(() => {
+    const onOpenProfile = () => setProfileOpen(true);
+    window.addEventListener(OPEN_PROFILE_MENU_EVENT, onOpenProfile);
+    return () => window.removeEventListener(OPEN_PROFILE_MENU_EVENT, onOpenProfile);
+  }, []);
+
+  React.useEffect(() => {
+    if (!profileOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [profileOpen]);
   const [shareTemplate, setShareTemplate] = useState<ShareTemplate | null>(null);
   const [shareYear, setShareYear] = useState<number | undefined>(undefined);
   const openShare = (template: ShareTemplate, source: string) => {
@@ -94,7 +105,6 @@ export function TopNav() {
     window.addEventListener(SHARE_CARD_EVENT, onOpen);
     return () => window.removeEventListener(SHARE_CARD_EVENT, onOpen);
   }, []);
-  const navRef = useRef<HTMLElement>(null);
   const logoClicksRef = useRef(0);
   const logoClickResetRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -208,109 +218,42 @@ export function TopNav() {
       </div>
     </aside>
 
-    {/* Phones: the floating glass pill (tabs live in the bottom bar) */}
-    <header ref={navRef} className="sticky top-0 z-30 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-1 sm:px-6 md:hidden">
-      <div className="relative mx-auto max-w-6xl">
-        {/* Unified Apple Liquid Glass Nav Bar */}
-        <LiquidGlass
-          variant="pill"
-          options={PHONE_PILL_GLASS}
-          className="px-5 py-3.5"
-        >
-          <div className="flex items-center justify-between gap-4">
-            {/* Left: Brand Mark */}
-            <div className="flex min-w-0 items-center">
-              <button
-                type="button"
-                onClick={handleLogoClick}
-                className="btn-tactile hit-44 flex shrink-0 items-center rounded-full px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)]"
-                aria-label="Untangle — Go to Today"
-              >
-                <UntangleLogo size="sm" wordmark="Untangle" />
-              </button>
-            </div>
-
-            {/* Right: Navigation Tabs + Theme + Settings */}
-            <div className="flex shrink-0 items-center gap-2">
-              <nav className="hidden items-center gap-1 md:flex" aria-label="Primary navigation">
-                {navItems
-                  .filter((item) => item.visible)
-                  .map((item) => {
-                    const active = activeTab === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setActiveTab(item.id)}
-                        className={`btn-tactile rounded-full px-3.5 py-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text-primary)] ${
-                          active
-                            ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
-                            : "text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]/70 hover:text-[var(--text-primary)]"
-                        }`}
-                      >
-                        {item.label}
-                      </button>
-                    );
-                  })}
-              </nav>
-
-              <div className="hidden h-5 w-px bg-[var(--border-hairline)] md:block" />
-
-              <button
-                type="button"
-                onClick={() => setIsCommandOpen(true)}
-                className="btn-tactile hit-44 flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                aria-label="Search (⌘K)"
-                title="Search (⌘K)"
-              >
-                <Search className="size-4" />
-              </button>
-
-              <button
-                type="button"
-                onClick={handleThemeClick}
-                className="btn-tactile hit-44 flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]/75 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                aria-label={
-                  state.settings.theme === "light" ? "Switch to dark mode" : "Switch to light mode"
-                }
-              >
-                {state.settings.theme === "light" ? (
-                  <Moon className="size-4" />
-                ) : (
-                  <Sun className="size-4" />
-                )}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setProfileOpen((o) => !o)}
-                className="btn-tactile hit-44 flex size-9 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--text-secondary)]/45"
-                aria-label={user ? `Account menu (${user.name})` : "Account and settings menu"}
-                aria-expanded={profileOpen}
-              >
-                <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
-              </button>
-            </div>
-          </div>
-        </LiquidGlass>
-
-      </div>
-    </header>
+    {/* Phones: unified into the bottom MobileNav dock (no redundant top bar) */}
 
         {/* Profile & Workspace Modules Dropdown rendered outside overflow-hidden LiquidGlass pill */}
         {profileOpen && (
           <>
             <div
-              className="fixed inset-0 z-40"
+              className="fixed inset-0 z-40 hidden md:block"
               onClick={() => setProfileOpen(false)}
               aria-hidden="true"
             />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Account and settings"
+              className="fixed inset-0 z-50 bg-[var(--bg-canvas)] md:inset-auto md:bottom-4 md:left-[108px] md:bg-transparent"
+            >
             <LiquidGlass
               variant="menu"
-              className="animate-panel-in fixed top-[calc(env(safe-area-inset-top)+4.75rem)] right-4 z-50 w-68 origin-top-right p-1.5 md:top-auto md:right-auto md:bottom-4 md:left-[108px] md:origin-bottom-left"
+              className="animate-panel-in flex h-full flex-col overflow-y-auto rounded-none border-0 bg-[var(--bg-canvas)] px-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] pb-[calc(env(safe-area-inset-bottom)+1.5rem)] md:block md:h-auto md:w-68 md:origin-bottom-left md:overflow-visible md:rounded-[var(--radius-menu)] md:p-1.5"
             >
-              <div className="flex items-center gap-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2.5">
-                <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+              {/* Mobile full-screen header */}
+              <div className="mb-5 flex items-center justify-between md:hidden">
+                <h2 className="font-display text-2xl font-medium tracking-tight text-[var(--text-primary)]">
+                  Account
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setProfileOpen(false)}
+                  aria-label="Close account menu"
+                  className="btn-tactile flex size-11 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  <X className="size-5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-3.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4 md:gap-3 md:rounded-xl md:bg-[var(--bg-canvas)]/70 md:p-2.5">
+                <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] md:size-10">
                   <ProfileAvatarIllustration signedIn={Boolean(user)} className="size-full" />
                 </span>
                 <div className="min-w-0 flex-1">
@@ -340,7 +283,7 @@ export function TopNav() {
                   )}
                 </div>
               </div>
-              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+              <div className="mt-3 grid grid-cols-3 gap-2 md:mt-1.5 md:gap-1.5">
                 {[
                   {
                     label: state.settings.theme === "light" ? "Dark mode" : "Light mode",
@@ -368,17 +311,15 @@ export function TopNav() {
                     key={label}
                     type="button"
                     onClick={onClick}
-                    className="btn-tactile flex flex-col items-center gap-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 px-1 py-2 text-[11px] font-medium hover:border-[var(--border-strong)]"
+                    className="btn-tactile flex min-h-14 flex-col items-center justify-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-3 text-xs font-medium hover:border-[var(--border-strong)] md:min-h-0 md:gap-1 md:rounded-xl md:bg-[var(--bg-canvas)]/70 md:px-1 md:py-2 md:text-[11px]"
                   >
                     <Icon className="size-4" />
                     {label}
                   </button>
                 ))}
               </div>
-              <div className="my-1.5 border-t border-[var(--border-hairline)]" />
-              <div className="px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)]">
-                Personalize
-              </div>
+              <div className="my-4 hidden border-t border-[var(--border-hairline)] md:my-1.5 md:block" />
+              <div className="mt-4 divide-y divide-[var(--border-hairline)] overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] md:mt-0 md:divide-y-0 md:rounded-none md:border-0 md:bg-transparent">
               <button
                 type="button"
                 onClick={() => {
@@ -386,45 +327,21 @@ export function TopNav() {
                   setDesignerSection("looks");
                   setIsDesignerOpen(true);
                 }}
-                className="group flex w-full items-center gap-3 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/70 p-2 text-left hover:border-[var(--border-strong)]"
+                className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:gap-2 md:rounded-xl md:px-3 md:py-2"
               >
-                <span className="relative flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-[var(--accent-lime)]">
-                  {personal.mascotId !== "none" ? (
-                    <MascotArt
-                      id={personal.mascotId}
-                      mood="happy"
-                      tint={personal.mascotTint}
-                      className="size-11 translate-y-1 transition-transform duration-300 group-hover:-translate-y-0.5"
-                    />
-                  ) : (
-                    <Palette className="size-5 text-[var(--on-accent)]" />
-                  )}
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium">Colors, graphics &amp; buddy</span>
-                  <span className="mt-1 flex items-center gap-1">
-                    {["--accent-lime", "--accent-lilac", "--accent-sky", "--accent-sage", "--accent-terracotta"].map((v) => (
-                      <span
-                        key={v}
-                        className="size-3 rounded-full ring-1 ring-black/10"
-                        style={{ background: `var(${v})` }}
-                      />
-                    ))}
-                  </span>
-                </span>
-                <Palette className="size-4 shrink-0 text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]" />
+                <Palette className="size-4 text-[var(--text-secondary)]" />
+                <span>Colors, graphics &amp; buddy</span>
               </button>
-              <div className="my-1.5 border-t border-[var(--border-hairline)]" />
               <button
                 type="button"
                 onClick={() => {
                   setProfileOpen(false);
                   setTabsModalOpen(true);
                 }}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                className="flex min-h-12 w-full items-center justify-between px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:rounded-xl md:px-3 md:py-2"
               >
-                <span className="flex items-center gap-2">
-                  <LayoutGrid className="size-4 text-[var(--accent-slate)]" />
+                <span className="flex items-center gap-3 md:gap-2">
+                  <LayoutGrid className="size-4 text-[var(--text-secondary)]" />
                   <span>Turn on more tabs</span>
                 </span>
                 <span className="text-xs text-[var(--text-secondary)] tabular-nums">
@@ -437,13 +354,13 @@ export function TopNav() {
                   setProfileOpen(false);
                   setActiveTab("buddies");
                 }}
-                className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70 md:hidden"
+                className="flex min-h-12 w-full items-center justify-between px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70 md:hidden"
               >
-                <span className="flex items-center gap-2">
-                  <Users className="size-4 text-[var(--accent-sage)]" />
+                <span className="flex items-center gap-3">
+                  <Users className="size-4 text-[var(--text-secondary)]" />
                   <span>Buddies</span>
                 </span>
-                <span className="rounded-full bg-[var(--accent-lime)]/30 px-2 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
+                <span className="rounded-full bg-[var(--accent-lime)]/30 px-2.5 py-0.5 text-[11px] font-medium text-[var(--text-primary)]">
                   Live
                 </span>
               </button>
@@ -453,9 +370,9 @@ export function TopNav() {
                   setProfileOpen(false);
                   exportWorkspaceJson();
                 }}
-                className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:gap-2 md:rounded-xl md:px-3 md:py-2"
               >
-                <Download className="size-4 text-[var(--accent-slate)]" />
+                <Download className="size-4 text-[var(--text-secondary)]" />
                 <span>Export my data (.json)</span>
               </button>
               {typeof window !== "undefined" && "Notification" in window && (
@@ -484,12 +401,12 @@ export function TopNav() {
                     }
                   }}
                   aria-pressed={Boolean(state.settings.eveningReminder?.enabled)}
-                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                  className="flex min-h-12 w-full items-center gap-3 px-4 py-3 text-sm hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:gap-2 md:rounded-xl md:px-3 md:py-2"
                 >
                   {state.settings.eveningReminder?.enabled ? (
-                    <BellOff className="size-4 text-[var(--accent-ochre)]" />
+                    <BellOff className="size-4 text-[var(--text-secondary)]" />
                   ) : (
-                    <Bell className="size-4 text-[var(--accent-ochre)]" />
+                    <Bell className="size-4 text-[var(--text-secondary)]" />
                   )}
                   <span>
                     {state.settings.eveningReminder?.enabled
@@ -498,7 +415,9 @@ export function TopNav() {
                   </span>
                 </button>
               )}
-              <div className="my-1.5 border-t border-[var(--border-hairline)]" />
+              </div>
+              <div className="my-1.5 hidden border-t border-[var(--border-hairline)] md:block" />
+              <div className="mt-auto pt-6 md:mt-0 md:pt-0">
               {user ? (
                 <>
                   <button
@@ -507,18 +426,18 @@ export function TopNav() {
                       logout();
                       setProfileOpen(false);
                     }}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]/70"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-medium text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:justify-start md:rounded-xl md:border-0 md:bg-transparent md:px-3 md:py-2 md:font-normal"
                   >
                     <LogOut className="size-4" />
                     <span>Log out</span>
                   </button>
                 </>
               ) : (
-                <>
+                <div className="grid grid-cols-2 gap-2 md:block md:space-y-0">
                   <Link
                     href="/login"
                     onClick={() => setProfileOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm hover:bg-[var(--bg-subtle)]/70"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-4 py-3 text-sm font-medium hover:bg-[var(--bg-subtle)]/70 md:min-h-0 md:justify-start md:rounded-xl md:border-0 md:bg-transparent md:px-3 md:py-2 md:font-normal"
                   >
                     <LogIn className="size-4 text-[var(--text-secondary)]" />
                     <span>Log in</span>
@@ -526,14 +445,16 @@ export function TopNav() {
                   <Link
                     href="/signup"
                     onClick={() => setProfileOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm text-[var(--accent-terracotta)] hover:bg-[var(--bg-subtle)]/70"
+                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--text-primary)] px-4 py-3 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90 md:min-h-0 md:justify-start md:rounded-xl md:bg-transparent md:px-3 md:py-2 md:font-normal md:text-[var(--accent-terracotta)] md:hover:bg-[var(--bg-subtle)]/70"
                   >
                     <UserPlus className="size-4" />
                     <span>Sign up</span>
                   </Link>
-                </>
+                </div>
               )}
+              </div>
             </LiquidGlass>
+            </div>
           </>
         )}
 
