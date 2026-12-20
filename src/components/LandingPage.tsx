@@ -7,14 +7,26 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 import {
   ArrowRight,
+  CalendarDays,
   Check,
-  Copy,
   ChevronDown,
+  Download,
   Droplets,
+  Eye,
+  Flower2,
+  Home,
+  Inbox,
+  LayoutGrid,
+  Palette,
   Pause,
   Play,
   Plus,
   RotateCcw,
+  Route,
+  ShieldCheck,
+  Star,
+  Telescope,
+  Users,
 } from "lucide-react";
 import { LandingNavbar } from "@/components/LandingNavbar";
 import {
@@ -23,420 +35,261 @@ import {
   detectLocalCurrency,
   formatMoney,
 } from "@/lib/currency";
-import { LiquidGlass } from "@/components/LiquidGlass";
 import { UntangleLogo } from "@/components/UntangleLogo";
 import { HeroYarnStage } from "@/components/HeroYarnStage";
 import {
   DeskAtmosphereIllustration,
-  EnergyFigureIllustration,
-  FocusTracksIllustration,
-  PacksTrayIllustration,
   QuietSpaceIllustration,
-  RitualGardenIllustration,
-  RiverStonesGraphic,
   WeeklyResetIllustration,
 } from "@/components/Illustrations";
 
 gsap.registerPlugin(useGSAP, ScrollTrigger);
 
-type DemoEnergy = "low" | "mid" | "high";
-
-interface DemoAnchor {
+interface DemoTask {
   id: string;
   title: string;
-  track: string;
   done: boolean;
 }
 
-const INITIAL_ANCHORS: Record<DemoEnergy, DemoAnchor[]> = {
-  low: [
-    { id: "l1", title: "Submit 1-page internship reflection", track: "Fall Studio", done: true },
-    { id: "l2", title: "15-minute walk without phone", track: "Steady Movement", done: false },
-  ],
-  mid: [
-    { id: "m1", title: "Tighten hero copy on case study", track: "Job Search", done: true },
-    { id: "m2", title: "Read Chapter 4 typography notes", track: "Fall Studio", done: false },
-    { id: "m3", title: "Log weekly groceries & transit", track: "Money Check", done: false },
-  ],
-  high: [
-    { id: "h1", title: "Export 3 mobile portfolio mockups", track: "Job Search", done: true },
-    { id: "h2", title: "Draft 6-slide midterm critique deck", track: "Fall Studio", done: false },
-    { id: "h3", title: "Send 2 warm alumni intro notes", track: "Job Search", done: false },
-  ],
-};
+const INITIAL_DEMO_TASKS: DemoTask[] = [
+  { id: "p1", title: "Finish landing page draft", done: true },
+  { id: "p2", title: "Review project roadmap steps", done: false },
+  { id: "p3", title: "Log weekly groceries & transit", done: false },
+];
 
-const ENERGY_META: Record<DemoEnergy, { label: string; subtitle: string; target: number }> = {
-  low: {
-    label: "Low energy",
-    subtitle: "Only 1–2 essentials matter today. Everything else rests.",
-    target: 1,
+const WORKSPACE_SCREENS = [
+  {
+    id: "today",
+    title: "Today",
+    icon: Home,
+    accent: "bg-[var(--accent-lime)] text-[var(--on-accent)]",
+    description:
+      "Starred priorities (P1–P3+), drag-and-drop schedule, continuous 0–100% energy check-in, reminders, and a calm End your day finish line.",
   },
-  mid: {
-    label: "Mid energy",
-    subtitle: "Steady rhythm down your priority list.",
-    target: 3,
+  {
+    id: "ritual",
+    title: "Ritual",
+    icon: Flower2,
+    accent: "bg-[var(--accent-sage)]/15 text-[var(--accent-sage)]",
+    description:
+      "Weekly habit grid with gentle trends and a unified Weekly Reflections history so you notice how weeks actually felt.",
   },
-  high: {
-    label: "High energy",
-    subtitle: "Deep focus unlocked. Full desk open.",
-    target: 3,
+  {
+    id: "path",
+    title: "Project paths",
+    icon: Route,
+    accent: "bg-[var(--accent-terracotta)]/15 text-[var(--accent-terracotta)]",
+    description:
+      "Work on 2–4 active projects at a time with steps, progress bars, a direct Later list, and a 5-minute weekly review.",
   },
-};
+  {
+    id: "vision",
+    title: "Vision board",
+    icon: Telescope,
+    accent: "bg-[var(--accent-lilac)]/40 text-[var(--on-accent)]",
+    description:
+      "A free-form yearly moodboard canvas for draggable notes, pictures, goals, quotes, zoom controls, and your word of the year.",
+  },
+  {
+    id: "dump",
+    title: "Dump",
+    icon: Inbox,
+    accent: "bg-[var(--accent-sky)]/35 text-[var(--on-accent)]",
+    description:
+      "Capture stray thoughts anytime with ⌘D, organize into Inbox, Pinned, or Archive, and sort them cleanly later.",
+  },
+  {
+    id: "calendar",
+    title: "Calendar",
+    icon: CalendarDays,
+    accent: "bg-[var(--accent-slate)]/15 text-[var(--accent-slate)]",
+    description:
+      "Day, Week, and Month views with Google or work .ics import/export, track-color filters, date picker, and Selected Day agenda.",
+  },
+  {
+    id: "packs",
+    title: "Life Packs",
+    icon: LayoutGrid,
+    accent: "bg-[var(--accent-ochre)]/20 text-[var(--accent-ochre-ink)]",
+    description:
+      "Modular tools you turn on only when needed: Study Pomodoro, Money Reality Check, Health & Cycle/PMOS tracker, and Custom Packs.",
+  },
+  {
+    id: "buddies",
+    title: "Buddies (Live)",
+    icon: Users,
+    accent: "bg-[var(--text-primary)] text-[var(--bg-canvas)]",
+    description:
+      "Add friends by email or UNT-XXXXXX code, see live watching presence, browse shared screens via top tabs, and send emoji cheers.",
+  },
+];
 
 const FAQS = [
   {
     q: "Do I have to spend hours setting it up like Notion?",
-    a: "No. Untangle opens with a 60-second Brain Dump: write what is on your mind, pick 2–3 active Tracks, and your Today desk is ready immediately.",
+    a: "No. Open Untangle and your Today desk works immediately. Write a task in one bar, star your top priorities, and turn on extra tabs only when you need them.",
   },
   {
-    q: "What happens if I miss a day or burn out mid-semester?",
-    a: "Nothing turns red, and no streak resets to zero. Your 7-Day Stones stay intact, and Low-Energy mode trims your day down to a single anchor.",
+    q: "What happens if I miss a day or need a break?",
+    a: "Nothing turns red and no streak resets to zero. You can use a grace day to protect a missed day in Active days this week and pick back up calmly.",
+  },
+  {
+    q: "How does the live Buddies feature protect my privacy?",
+    a: "You choose exactly which screens your buddies can see (Today & Tasks, Paths, Dump Notes, Moodboard) via granular Sharing toggles enforced on the server.",
   },
   {
     q: "Can I use it right now without creating an account?",
-    a: "Yes. Click Start Free or Try without sign-up to explore the guest workspace immediately. Create a free account anytime to save your desk and keep it synced across devices.",
+    a: "Yes. Click Start Free to explore the local-first workspace right away in your browser. Create an account anytime to sync across devices and connect with buddies.",
   },
   {
-    q: "Where is my data stored?",
-    a: "When you sign in, your desk is stored and synced in your private cloud storage. Before signing up, guest trial sessions are kept temporarily in your browser.",
+    q: "Do I own my data?",
+    a: "Yes. Everything is local-first in your browser, optionally synced via Supabase when signed in, and exportable anytime in one click as a dated .json backup.",
   },
 ];
 
-const MONEY_DEMO_PRESETS: Record<
-  CurrencyCode,
-  { initial: number; budget: number; coffee: number }
-> = {
-  USD: { initial: 142, budget: 220, coffee: 6 },
-  EUR: { initial: 130, budget: 200, coffee: 5 },
-  GBP: { initial: 112, budget: 175, coffee: 4 },
-  INR: { initial: 3550, budget: 5500, coffee: 150 },
-  CAD: { initial: 190, budget: 300, coffee: 7 },
-  AUD: { initial: 210, budget: 330, coffee: 7 },
-  NZD: { initial: 230, budget: 360, coffee: 7 },
-  SGD: { initial: 190, budget: 300, coffee: 7 },
-  AED: { initial: 520, budget: 800, coffee: 22 },
-  JPY: { initial: 21000, budget: 33000, coffee: 650 },
-  CNY: { initial: 1000, budget: 1550, coffee: 35 },
-  KRW: { initial: 190000, budget: 300000, coffee: 5500 },
-  CHF: { initial: 125, budget: 195, coffee: 6 },
-  SEK: { initial: 1450, budget: 2250, coffee: 55 },
-  BRL: { initial: 750, budget: 1150, coffee: 18 },
-  MXN: { initial: 2500, budget: 3900, coffee: 85 },
-  ZAR: { initial: 2500, budget: 3900, coffee: 65 },
-  NGN: { initial: 45000, budget: 70000, coffee: 2500 },
-  PHP: { initial: 7800, budget: 12000, coffee: 180 },
+const MONEY_DEMO_PRESETS: Record<CurrencyCode, { initial: number; spend: number }> = {
+  USD: { initial: 120, spend: 12 },
+  INR: { initial: 5000, spend: 250 },
+  EUR: { initial: 110, spend: 10 },
+  GBP: { initial: 95, spend: 8 },
+  CAD: { initial: 160, spend: 15 },
+  AUD: { initial: 180, spend: 16 },
+  JPY: { initial: 18000, spend: 1200 },
+  SGD: { initial: 150, spend: 12 },
+  AED: { initial: 420, spend: 35 },
+  PHP: { initial: 6500, spend: 350 },
+  BRL: { initial: 600, spend: 45 },
+  KRW: { initial: 160000, spend: 10000 },
+  MXN: { initial: 2200, spend: 180 },
+  ZAR: { initial: 2100, spend: 160 },
+  NZD: { initial: 190, spend: 18 },
+  SEK: { initial: 1200, spend: 100 },
+  CHF: { initial: 110, spend: 10 },
+  CNY: { initial: 850, spend: 60 },
+  NGN: { initial: 180000, spend: 8000 },
 };
+
+const PALETTE_SWATCHES = [
+  { name: "Volt", colors: ["#D4F34A", "#C4BBFA", "#94D7EC", "#141414"] },
+  { name: "Butter", colors: ["#F7E37A", "#F2C6DE", "#A7D8C9", "#1F1D18"] },
+  { name: "Glacier", colors: ["#A6DDF5", "#C7C9F8", "#9AE0CE", "#14181C"] },
+  { name: "Matcha", colors: ["#B9DC95", "#DFD3B9", "#A8C9C3", "#1A2218"] },
+  { name: "Apricot", colors: ["#F8BE97", "#E6C2DC", "#B6D8BE", "#221916"] },
+];
 
 export function LandingPage() {
   const pageRef = useRef<HTMLDivElement>(null);
-  const { contextSafe } = useGSAP({ scope: pageRef });
 
-  const [energy, setEnergy] = useState<DemoEnergy>("mid");
-  const [demoEnergyPct, setDemoEnergyPct] = useState(55);
-  const [isDemoDragging, setIsDemoDragging] = useState(false);
-  const [anchorsByEnergy, setAnchorsByEnergy] = useState(INITIAL_ANCHORS);
-  const [quickDumpInput, setQuickDumpInput] = useState("");
-  const [dumpFeedback, setDumpFeedback] = useState("");
+  // Interactive miniature desk state
+  const [demoTasks, setDemoTasks] = useState<DemoTask[]>(INITIAL_DEMO_TASKS);
+  const [demoInput, setDemoInput] = useState("");
+  const [demoEnergy, setDemoEnergy] = useState(72);
 
-  // Interactive Pack micro-widgets
+  // Interactive Life Pack micro-widgets
   const [pomoRunning, setPomoRunning] = useState(false);
   const [pomoSeconds, setPomoSeconds] = useState(25 * 60);
   const [demoCurrency, setDemoCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
   const [safeToSpend, setSafeToSpend] = useState(MONEY_DEMO_PRESETS[DEFAULT_CURRENCY].initial);
   const [waterGlasses, setWaterGlasses] = useState(4);
 
-  useEffect(() => {
-    const detected = detectLocalCurrency();
-    if (detected !== DEFAULT_CURRENCY) {
-      setDemoCurrency(detected);
-      setSafeToSpend(MONEY_DEMO_PRESETS[detected].initial);
-    }
-  }, []);
-
-  const moneyPreset = MONEY_DEMO_PRESETS[demoCurrency];
-
+  // Interactive Buddy preview state
+  const [buddyCheer, setBuddyCheer] = useState<string | null>(null);
   const [openFaqs, setOpenFaqs] = useState<number[]>([0]);
 
-  const toggleFaq = (idx: number) => {
-    setOpenFaqs((prev) =>
-      prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-    );
-  };
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const detected = detectLocalCurrency();
+      if (detected !== DEFAULT_CURRENCY && MONEY_DEMO_PRESETS[detected]) {
+        setDemoCurrency(detected);
+        setSafeToSpend(MONEY_DEMO_PRESETS[detected].initial);
+      }
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
 
-  // Entrance & thread-draw choreography
+  useEffect(() => {
+    if (!pomoRunning) return;
+    const id = setInterval(() => {
+      setPomoSeconds((s) => (s <= 1 ? 0 : s - 1));
+    }, 1000);
+    return () => clearInterval(id);
+  }, [pomoRunning]);
+
   useGSAP(
     () => {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
       gsap.from(".hero-stagger", {
-        y: 14,
+        y: 18,
         opacity: 0,
-        duration: 0.55,
+        duration: 0.65,
         stagger: 0.08,
         ease: "power3.out",
         clearProps: "transform,opacity",
       });
 
-      // Smooth ScrollTrigger reveals for sections below the hero (triggered per item near viewport center)
-      gsap.utils.toArray<HTMLElement>(".scroll-reveal-item").forEach((item) => {
-        const isBottomFaq = Boolean(item.closest("#faq"));
-        gsap.from(item, {
-          y: 22,
-          scale: 0.985,
+      gsap.utils.toArray<HTMLElement>(".scroll-reveal-group").forEach((group) => {
+        const items = group.querySelectorAll(".scroll-reveal-item");
+        if (!items.length) return;
+        gsap.from(items, {
+          y: 20,
           opacity: 0,
-          duration: 0.65,
-          ease: "power3.out",
+          duration: 0.55,
+          stagger: 0.06,
+          ease: "power2.out",
           clearProps: "transform,opacity",
           scrollTrigger: {
-            trigger: item,
-            start: isBottomFaq ? "top 80%" : "top 62%",
+            trigger: group,
+            start: "top 85%",
             once: true,
           },
         });
       });
-
-      // Concentric Year / Month / Day rings draw-in on scroll
-      const ringArcs = gsap.utils.toArray<SVGCircleElement>(".concentric-ring-arc");
-      if (ringArcs.length > 0) {
-        gsap.from(ringArcs, {
-          strokeDashoffset: (_idx: number, el: SVGCircleElement) =>
-            Number(el.getAttribute("stroke-dasharray") || 300),
-          duration: 0.95,
-          stagger: 0.12,
-          ease: "power3.out",
-          scrollTrigger: {
-            trigger: ".concentric-rings-card",
-            start: "top 62%",
-            once: true,
-          },
-        });
-      }
-
-      // Focus Tracks illustration + 01-03 steps staggered entrance
-      const focusCard = pageRef.current?.querySelector(".focus-tracks-card");
-      if (focusCard) {
-        const focusTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: focusCard,
-            start: "top 60%",
-            once: true,
-          },
-        });
-        focusTl
-          .from(".focus-track-active", {
-            x: -10,
-            opacity: 0,
-            duration: 0.45,
-            stagger: 0.08,
-            ease: "power2.out",
-            clearProps: "transform,opacity",
-          })
-          .from(
-            ".focus-track-paused",
-            {
-              x: 8,
-              opacity: 0,
-              duration: 0.4,
-              stagger: 0.06,
-              ease: "power2.out",
-              clearProps: "transform,opacity",
-            },
-            "-=0.25"
-          )
-          .from(
-            ".focus-track-sun",
-            {
-              scale: 0.4,
-              opacity: 0,
-              transformOrigin: "center center",
-              duration: 0.45,
-              ease: "back.out(2)",
-              clearProps: "transform,opacity",
-            },
-            "-=0.3"
-          )
-          .from(
-            ".focus-step-item",
-            {
-              y: 10,
-              opacity: 0,
-              duration: 0.4,
-              stagger: 0.08,
-              ease: "power2.out",
-              clearProps: "transform,opacity",
-            },
-            "-=0.35"
-          );
-      }
-
-      // Pointer-driven quickTo micro-parallax for the Desk illustration
-      const deskCard = pageRef.current?.querySelector<HTMLElement>(".desk-card-interactive");
-      const deskIllus = pageRef.current?.querySelector<HTMLElement>(".desk-illustration-float");
-      if (deskCard && deskIllus && window.matchMedia("(pointer: fine)").matches) {
-        const xTo = gsap.quickTo(deskIllus, "x", { duration: 0.45, ease: "power3.out" });
-        const yTo = gsap.quickTo(deskIllus, "y", { duration: 0.45, ease: "power3.out" });
-        const onMove = (e: PointerEvent) => {
-          const rect = deskCard.getBoundingClientRect();
-          const nx = (e.clientX - rect.left) / rect.width - 0.5;
-          const ny = (e.clientY - rect.top) / rect.height - 0.5;
-          xTo(nx * 8);
-          yTo(ny * 6);
-        };
-        const onLeave = () => {
-          xTo(0);
-          yTo(0);
-        };
-        deskCard.addEventListener("pointermove", onMove);
-        deskCard.addEventListener("pointerleave", onLeave);
-        return () => {
-          deskCard.removeEventListener("pointermove", onMove);
-          deskCard.removeEventListener("pointerleave", onLeave);
-        };
-      }
     },
     { scope: pageRef }
   );
 
-  // Live Pomodoro micro-timer in Study Pack card
-  useEffect(() => {
-    if (!pomoRunning) return;
-    const id = setInterval(() => {
-      setPomoSeconds((s) => (s > 0 ? s - 1 : 0));
-    }, 1000);
-    return () => clearInterval(id);
-  }, [pomoRunning]);
+  const moneyPreset = MONEY_DEMO_PRESETS[demoCurrency];
+  const doneCount = demoTasks.filter((t) => t.done).length;
+  const pomoMin = String(Math.floor(pomoSeconds / 60)).padStart(2, "0");
+  const pomoSec = String(pomoSeconds % 60).padStart(2, "0");
 
-  const pomoMins = String(Math.floor(pomoSeconds / 60)).padStart(2, "0");
-  const pomoSecs = String(pomoSeconds % 60).padStart(2, "0");
+  const handleToggleDemoTask = (id: string) => {
+    setDemoTasks((prev) => prev.map((t) => (t.id === id ? { ...t, done: !t.done } : t)));
+  };
 
-  const activeAnchors = anchorsByEnergy[energy];
-  const doneCount = activeAnchors.filter((a) => a.done).length;
-
-  const toggleDemoAnchor = contextSafe((id: string, e: React.MouseEvent<HTMLButtonElement>) => {
-    setAnchorsByEnergy((prev) => ({
-      ...prev,
-      [energy]: prev[energy].map((a) => (a.id === id ? { ...a, done: !a.done } : a)),
-    }));
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const badge = e.currentTarget.querySelector(".demo-check-badge");
-    if (badge) {
-      gsap.fromTo(
-        badge,
-        { scale: 0.7 },
-        { scale: 1, duration: 0.35, ease: "back.out(2.4)" }
-      );
-    }
-  });
-
-  const handleEnergySwitch = contextSafe((nextEnergy: DemoEnergy) => {
-    setEnergy(nextEnergy);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(
-      ".demo-anchor-card",
-      { y: 6, opacity: 0.7 },
-      { y: 0, opacity: 1, duration: 0.25, stagger: 0.04, ease: "power2.out", clearProps: "transform,opacity" }
-    );
-  });
-
-  const handleQuickDump = contextSafe((e: React.FormEvent) => {
+  const handleAddDemoTask = (e: React.FormEvent) => {
     e.preventDefault();
-    const clean = quickDumpInput.trim();
+    const clean = demoInput.trim();
     if (!clean) return;
-    setAnchorsByEnergy((prev) => ({
-      ...prev,
-      [energy]: [
-        ...prev[energy].slice(0, 2),
-        { id: `d-${Date.now()}`, title: clean, track: "Quick Dump", done: false },
-      ],
-    }));
-    setQuickDumpInput("");
-    setDumpFeedback("Added to your desk");
-    setTimeout(() => setDumpFeedback(""), 1800);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(
-      ".dump-plus-icon",
-      { rotation: 90, scale: 1.25 },
-      { rotation: 0, scale: 1, duration: 0.35, ease: "back.out(2)" }
-    );
-    requestAnimationFrame(() => {
-      const cards = pageRef.current?.querySelectorAll(".demo-anchor-card");
-      const last = cards?.[cards.length - 1];
-      if (last) {
-        gsap.fromTo(
-          last,
-          { y: 8, scale: 0.96, opacity: 0 },
-          { y: 0, scale: 1, opacity: 1, duration: 0.32, ease: "power2.out", clearProps: "transform,opacity" }
-        );
-      }
-    });
-  });
+    setDemoTasks((prev) => [...prev.slice(-3), { id: `dt-${Date.now()}`, title: clean, done: false }]);
+    setDemoInput("");
+  };
 
-  const handleWaterTap = contextSafe((e: React.MouseEvent<HTMLButtonElement>) => {
-    setWaterGlasses((g) => (g >= 8 ? 1 : g + 1));
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const drop = e.currentTarget.querySelector(".water-drop-icon");
-    if (drop) {
-      gsap.fromTo(drop, { y: -4, scale: 1.2 }, { y: 0, scale: 1, duration: 0.3, ease: "power2.out" });
-    }
-  });
-
-  const handlePomoToggle = contextSafe(() => {
-    setPomoRunning((r) => !r);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(
-      ".pomo-readout",
-      { scale: 1.08 },
-      { scale: 1, duration: 0.28, ease: "back.out(2)" }
-    );
-  });
-
-  const handlePomoReset = contextSafe(() => {
-    setPomoRunning(false);
-    setPomoSeconds(25 * 60);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(
-      ".pomo-reset-icon",
-      { rotation: -180 },
-      { rotation: 0, duration: 0.4, ease: "back.out(1.7)" }
-    );
-  });
-
-  const animateMoneyChange = contextSafe((nextAmount: number) => {
-    setSafeToSpend(nextAmount);
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    gsap.fromTo(
-      ".money-left-pill",
-      { scale: 0.92 },
-      { scale: 1, duration: 0.3, ease: "back.out(2.2)" }
-    );
-    gsap.to(".money-progress-fill", {
-      scaleX: Math.min(1, Math.max(0, nextAmount / moneyPreset.budget)),
-      duration: 0.35,
-      ease: "power2.out",
-    });
-  });
+  const toggleFaq = (idx: number) => {
+    setOpenFaqs((prev) => (prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]));
+  };
 
   return (
     <div ref={pageRef} className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      {/* Floating Liquid Glass Nav Pill */}
       <LandingNavbar isHome />
 
       <main>
-        {/* EDITORIAL HERO (ABOVE THE FOLD) */}
-        <section className="relative mx-auto flex min-h-[calc(100dvh-76px)] max-w-6xl flex-col justify-center px-4 pt-6 pb-12 sm:px-6 sm:pt-8 sm:pb-16">
+        {/* 1. HERO */}
+        <section className="relative mx-auto flex min-h-[calc(100dvh-76px)] max-w-6xl flex-col justify-center px-4 pt-8 pb-12 sm:px-6 sm:pb-16">
           <div className="mx-auto max-w-4xl text-center">
-            <h1 className="hero-stagger -mt-4 font-display font-medium text-5xl leading-[1.06] tracking-[-0.025em] text-balance text-[var(--text-primary)] sm:-mt-6 sm:text-6xl lg:text-[4.25rem]">
+            <h1 className="hero-stagger font-display text-5xl leading-[1.06] font-medium tracking-[-0.025em] text-balance sm:text-6xl lg:text-[4.25rem]">
               Too much{" "}
-              <span className="text-[var(--accent-terracotta)]/80">
+              <span className="text-[var(--text-primary)]/40">
                 on your mind?
               </span>
             </h1>
 
             <p className="hero-stagger mx-auto mt-4 max-w-xl text-base text-[var(--text-secondary)] text-pretty sm:text-lg">
-              Untangle your thoughts in a minute and track your life in one place.
+              Sort your tasks and track your life in one place.
             </p>
 
-            <div className="hero-stagger mt-7 flex flex-wrap items-center justify-center gap-3 sm:mt-8">
+            <div className="hero-stagger mt-7 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/app?guest=1"
                 target="_blank"
@@ -447,527 +300,647 @@ export function LandingPage() {
                 <ArrowRight className="size-4" />
               </Link>
             </div>
-
           </div>
 
-          {/* Signature hero visual: tangled yarn -> one calm line */}
           <HeroYarnStage />
         </section>
 
-        {/* INTERACTIVE MINIATURE UNTANGLE DESK (Matches Current Bento UI) */}
-        <section className="mx-auto max-w-5xl px-4 pb-20 sm:px-6 sm:pb-28">
-          <div className="hero-stagger">
-            <LiquidGlass variant="panel" className="flex gap-4 p-4 sm:p-5">
-              {/* Sleek Dark Left Rail */}
-              <div className="hidden w-12 shrink-0 flex-col items-center justify-between rounded-2xl bg-[#111214] py-4 md:flex">
-                <div className="flex flex-col items-center gap-3">
-                  <span className="size-6 rounded-lg bg-[var(--accent-lime)]" />
-                  <span className="mt-1 size-5 rounded-full bg-white/15" />
-                  <span className="size-5 rounded-full bg-white/10" />
-                  <span className="size-5 rounded-full bg-white/10" />
-                  <span className="size-5 rounded-full bg-white/10" />
+        {/* 2. INTERACTIVE MINIATURE WORKSPACE (Matches the Real Current Bento App) */}
+        <section id="workspace-preview" className="mx-auto max-w-6xl px-4 pb-20 sm:px-6 sm:pb-24">
+          <div className="hero-stagger rounded-[28px] border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-3 sm:p-4">
+            <div className="flex gap-3 sm:gap-4">
+              {/* Sleek Black Rail */}
+              <div className="hidden w-14 shrink-0 flex-col items-center justify-between rounded-[24px] bg-[var(--rail-bg)] py-4 md:flex">
+                <div className="flex flex-col items-center">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-[var(--accent-lime)] text-[var(--on-accent)]">
+                    <UntangleLogo size="sm" showWordmark={false} />
+                  </span>
+                  <div className="mt-6 flex flex-col items-center gap-3">
+                    <span className="flex size-8 items-center justify-center rounded-full bg-[var(--accent-lime)] text-[var(--on-accent)]">
+                      <Home className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <Flower2 className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <Route className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <Telescope className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <Inbox className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <CalendarDays className="size-4" />
+                    </span>
+                    <span className="flex size-8 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-muted)]">
+                      <Users className="size-4" />
+                    </span>
+                  </div>
                 </div>
-                <span className="size-6 rounded-full bg-[var(--accent-terracotta)]/90" />
+                <div className="flex flex-col items-center gap-3 border-t border-white/[0.08] pt-3">
+                  <span className="size-8 rounded-full bg-[var(--accent-terracotta)]/85" />
+                </div>
               </div>
 
-              {/* Bento Workspace Grid */}
-              <div className="min-w-0 flex-1 space-y-4">
-                {/* Top Row: Today's Desk Hero (8 cols) + Dark Concentric Ring (4 cols) */}
-                <div className="grid gap-4 lg:grid-cols-12">
-                  <div className="desk-card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-8">
-                    <div>
-                      <div className="flex items-start justify-between gap-4">
-                        <div>
-                          <h2 className="font-display text-xl font-medium tracking-tight sm:text-2xl">
-                            Today&apos;s Desk
-                          </h2>
-                          <p className="mt-0.5 min-h-[2rem] text-xs leading-4 text-[var(--text-secondary)]">
-                            {ENERGY_META[energy].subtitle}
-                          </p>
-                        </div>
-                        <DeskAtmosphereIllustration className="desk-illustration-float hidden h-12 w-16 shrink-0 will-change-transform sm:block" />
+              {/* Live Bento Grid */}
+              <div className="min-w-0 flex-1 grid grid-cols-1 gap-3.5 lg:grid-cols-12">
+                {/* Left 8 cols: Today Hero + Interactive Priorities */}
+                <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 lg:col-span-8 flex flex-col justify-between">
+                  <div>
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <h2 className="font-display text-2xl font-medium tracking-tight">
+                          Today&apos;s Desk
+                        </h2>
+                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+                          Click any priority to check it off. {doneCount}/{demoTasks.length} done.
+                        </p>
                       </div>
+                      <DeskAtmosphereIllustration className="hidden h-12 w-16 shrink-0 sm:block" />
+                    </div>
 
-                      {/* Interactive Top 3 Anchors */}
-                      <div className="mt-4 grid min-h-[112px] gap-2.5 sm:grid-cols-3">
-                        {activeAnchors.map((anchor, idx) => (
-                          <button
-                            key={anchor.id}
-                            type="button"
-                            onClick={(e) => toggleDemoAnchor(anchor.id, e)}
-                            className={`demo-anchor-card btn-tactile card-interactive flex min-h-[112px] flex-col justify-between rounded-2xl border p-3.5 text-left transition-colors ${
-                              anchor.done
-                                ? "border-[var(--accent-sage)]/50 bg-[var(--accent-sage)]/10"
-                                : "border-[var(--border-hairline)] bg-[var(--bg-canvas)] hover:border-[var(--accent-terracotta)]/60"
-                            }`}
-                          >
-                            <div className="flex w-full items-center justify-between gap-2">
-                              <span className="truncate text-[10px] font-medium uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
-                                0{idx + 1} · {anchor.track}
-                              </span>
-                              <span
-                                className={`demo-check-badge flex size-4 shrink-0 items-center justify-center rounded-full border ${
-                                  anchor.done
-                                    ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
-                                    : "border-[var(--border-hairline)] bg-[var(--bg-surface)]"
-                                }`}
-                              >
-                                {anchor.done && <Check className="size-2.5" />}
-                              </span>
-                            </div>
-                            <p
-                              className={`mt-2.5 line-clamp-2 text-xs font-medium leading-snug sm:text-sm ${
-                                anchor.done ? "line-through text-[var(--text-secondary)]" : ""
+                    <div className="mt-4 divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)]">
+                      {demoTasks.map((task, idx) => (
+                        <button
+                          key={task.id}
+                          type="button"
+                          onClick={() => handleToggleDemoTask(task.id)}
+                          className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left text-sm transition-colors hover:bg-[var(--bg-subtle)]/60"
+                        >
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <span
+                              className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${
+                                task.done
+                                  ? "border-[var(--accent-sage)] bg-[var(--accent-sage)] text-[var(--on-sage)]"
+                                  : "border-[var(--border-strong)]"
                               }`}
                             >
-                              {anchor.title}
-                            </p>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    {/* Interactive Quick Brain Dump */}
-                    <form onSubmit={handleQuickDump} className="mt-4 flex items-center gap-2">
-                      <input
-                        type="text"
-                        value={quickDumpInput}
-                        onChange={(e) => setQuickDumpInput(e.target.value)}
-                        placeholder="Try typing a quick thought (e.g. Email Prof. Chen)..."
-                        className="h-9 flex-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:border-[var(--text-primary)] focus:outline-none"
-                      />
-                      <button
-                        type="submit"
-                        className="btn-tactile inline-flex h-9 items-center gap-1 rounded-full bg-[var(--text-primary)] px-3.5 text-xs font-medium text-[var(--bg-canvas)] hover:opacity-90"
-                      >
-                        <Plus className="dump-plus-icon size-3.5" />
-                        <span>{dumpFeedback || "Dump"}</span>
-                      </button>
-                    </form>
-                  </div>
-
-                  {/* Dark Concentric Year / Month / Day Ring Card */}
-                  <div className="concentric-rings-card rail-panel flex flex-col justify-between p-5 lg:col-span-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-[var(--rail-muted)]">Year 2026</span>
-                      <span className="text-[11px] font-medium text-[var(--rail-muted)]">
-                        Year · Month · Day
-                      </span>
-                    </div>
-                    <div className="relative my-3 flex items-center justify-center">
-                      <svg className="size-36 -rotate-90" viewBox="0 0 140 140" aria-hidden="true">
-                        <circle cx="70" cy="70" r="60" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-                        <circle
-                          className="concentric-ring-arc"
-                          cx="70"
-                          cy="70"
-                          r="60"
-                          fill="none"
-                          stroke="var(--accent-lime)"
-                          strokeWidth="7"
-                          strokeLinecap="round"
-                          strokeDasharray="377"
-                          strokeDashoffset="20"
-                        />
-                        <circle cx="70" cy="70" r="49" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-                        <circle
-                          className="concentric-ring-arc"
-                          cx="70"
-                          cy="70"
-                          r="49"
-                          fill="none"
-                          stroke="#4ECDC4"
-                          strokeWidth="7"
-                          strokeLinecap="round"
-                          strokeDasharray="308"
-                          strokeDashoffset="188"
-                        />
-                        <circle cx="70" cy="70" r="38" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="7" />
-                        <circle
-                          className="concentric-ring-arc"
-                          cx="70"
-                          cy="70"
-                          r="38"
-                          fill="none"
-                          stroke="#F27B58"
-                          strokeWidth="7"
-                          strokeLinecap="round"
-                          strokeDasharray="239"
-                          strokeDashoffset="100"
-                        />
-                      </svg>
-                      <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                        <span className="text-base font-semibold tracking-tight tabular-nums text-[var(--rail-ink)]">
-                          346/365
-                        </span>
-                        <span className="text-[10px] text-[var(--rail-muted)]">95% · days</span>
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-center gap-3 text-[11px] text-[var(--rail-muted)] tabular-nums">
-                      <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[var(--accent-lime)]" />
-                        Year 95%
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[#4ECDC4]" />
-                        Month 39%
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <span className="size-1.5 rounded-full bg-[#F27B58]" />
-                        Day 58%
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Bottom Row: Soft Lime Energy Slider Card + Lilac Active Days Card */}
-                <div className="grid gap-4 md:grid-cols-2">
-                  {/* Soft Lime Energy Card with Monocolor Human Figure & 0-100% Scrubber */}
-                  <div className="card-lime flex flex-col justify-between rounded-3xl p-5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-sm font-semibold">Your energy level</h3>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                          Slide from 0–100% — watch your anchors adapt live.
-                        </p>
-                      </div>
-                      <div className="flex shrink-0 flex-col items-center gap-0.5 text-[var(--text-primary)]">
-                        <EnergyFigureIllustration level={energy} className="size-9" />
-                        <span className="text-[11px] font-semibold tabular-nums opacity-80">
-                          {demoEnergyPct}%
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-4 px-2.5">
-                      <div className="relative flex h-8 touch-none items-center">
-                        <div className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--text-primary)]/12">
-                          <div
-                            className={`h-full w-full origin-left rounded-full bg-[var(--energy-pill-bg)] ${
-                              isDemoDragging ? "" : "transition-transform duration-200 ease-[var(--ease-out)]"
-                            }`}
-                            style={{ transform: `scaleX(${Math.max(0.03, demoEnergyPct / 100)})` }}
-                          />
-                        </div>
-                        <div
-                          aria-hidden="true"
-                          className={`pointer-events-none absolute top-1/2 -ml-2.5 flex size-5 -translate-y-1/2 items-center justify-center rounded-full bg-[var(--energy-pill-bg)] text-[var(--energy-pill-text)] ring-2 ring-[var(--bg-surface)] ${
-                            isDemoDragging
-                              ? "scale-110"
-                              : "transition-[left,transform] duration-200 ease-[var(--ease-out)]"
-                          }`}
-                          style={{ left: `${demoEnergyPct}%` }}
-                        >
-                          <span className="size-1.5 rounded-full bg-current" />
-                        </div>
-                        <input
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={1}
-                          value={demoEnergyPct}
-                          onPointerDown={() => setIsDemoDragging(true)}
-                          onPointerUp={() => setIsDemoDragging(false)}
-                          onPointerCancel={() => setIsDemoDragging(false)}
-                          onBlur={() => setIsDemoDragging(false)}
-                          onChange={(e) => {
-                            const val = Number(e.target.value);
-                            setDemoEnergyPct(val);
-                            const nextZone: DemoEnergy =
-                              val <= 33 ? "low" : val <= 66 ? "mid" : "high";
-                            if (nextZone !== energy) handleEnergySwitch(nextZone);
-                          }}
-                          aria-label="Try interactive energy slider"
-                          className="absolute -inset-x-2.5 inset-y-0 h-full w-[calc(100%+1.25rem)] cursor-pointer opacity-0"
-                        />
-                      </div>
+                              {task.done && <Check className="size-2.5" />}
+                            </span>
+                            <span
+                              className={`inline-flex shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${
+                                idx === 0
+                                  ? "bg-[var(--accent-terracotta)] text-white"
+                                  : "bg-[var(--bg-subtle)] text-[var(--text-secondary)]"
+                              }`}
+                            >
+                              P{idx + 1}
+                            </span>
+                            <span
+                              className={`truncate ${
+                                task.done ? "line-through text-[var(--text-secondary)]" : "font-medium"
+                              }`}
+                            >
+                              {task.title}
+                            </span>
+                          </span>
+                          <Star className="size-3.5 shrink-0 fill-[var(--accent-terracotta)] text-[var(--accent-terracotta)]" />
+                        </button>
+                      ))}
                     </div>
                   </div>
 
-                  {/* Lilac Active Days Card */}
-                  <div className="card-lilac flex flex-col justify-between rounded-3xl p-5">
-                    <div className="flex items-start justify-between">
-                      <div>
-                        <h3 className="text-sm font-semibold">Active days this week</h3>
-                        <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-                          Grace days protected · Missing a day never resets your stack.
-                        </p>
-                      </div>
-                      <span className="shrink-0 text-sm font-semibold tabular-nums">
-                        {doneCount > 0 ? "5/7" : "4/7"} days
-                      </span>
-                    </div>
-                    <RiverStonesGraphic
-                      days={[true, true, false, true, true, false, doneCount > 0]}
-                      labels={["M", "T", "W", "T", "F", "S", "S"]}
+                  <form
+                    onSubmit={handleAddDemoTask}
+                    className="mt-4 flex items-center gap-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 p-1.5 pl-3.5"
+                  >
+                    <input
+                      type="text"
+                      value={demoInput}
+                      onChange={(e) => setDemoInput(e.target.value)}
+                      placeholder="Try adding a priority..."
+                      className="min-w-0 flex-1 bg-transparent text-xs text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none"
                     />
+                    <button
+                      type="submit"
+                      className="btn-tactile inline-flex h-8 items-center gap-1 rounded-full bg-[var(--text-primary)] px-3.5 text-xs font-medium text-[var(--bg-canvas)]"
+                    >
+                      <Plus className="size-3.5" />
+                      <span>Add</span>
+                    </button>
+                  </form>
+                </div>
+
+                {/* Right 4 cols: Dark Stat Card + Lime Energy Slider + Lilac Active Days */}
+                <div className="grid grid-cols-1 gap-3.5 lg:col-span-4">
+                  {/* Dark Panel */}
+                  <div className="rounded-3xl bg-[var(--rail-bg)] p-5 text-[var(--rail-ink)]">
+                    <div className="flex items-center justify-between text-xs text-[var(--rail-muted)]">
+                      <span>Task counts</span>
+                      <span className="tabular-nums">
+                        {doneCount}/{demoTasks.length}
+                      </span>
+                    </div>
+                    <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full bg-[var(--accent-lime)] transition-all duration-300"
+                        style={{
+                          width: `${Math.round((doneCount / Math.max(1, demoTasks.length)) * 100)}%`,
+                        }}
+                      />
+                    </div>
+                    <p className="mt-2.5 text-xs text-[var(--rail-muted)]">
+                      One calm view. Zero clutter.
+                    </p>
+                  </div>
+
+                  {/* Lime Energy Slider */}
+                  <div className="rounded-3xl bg-[var(--accent-lime)] p-5 text-[var(--on-accent)]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">Your energy level</span>
+                      <span className="rounded-full bg-[var(--on-accent)] px-2.5 py-0.5 text-xs font-semibold text-[var(--accent-lime)] tabular-nums">
+                        {demoEnergy}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={demoEnergy}
+                      onChange={(e) => setDemoEnergy(Number(e.target.value))}
+                      aria-label="Preview energy level"
+                      className="mt-3 w-full accent-[#141414]"
+                    />
+                    <p className="mt-1 text-[11px] opacity-75">
+                      Personal check-in — never hides your starred priorities.
+                    </p>
+                  </div>
+
+                  {/* Lilac Active Days */}
+                  <div className="rounded-3xl bg-[var(--accent-lilac)] p-5 text-[var(--on-accent)]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-semibold">Active days</span>
+                      <span className="text-sm font-semibold tabular-nums">5/7</span>
+                    </div>
+                    <div className="mt-3 grid grid-cols-7 gap-1 text-center text-[10px] font-semibold">
+                      {[
+                        { d: "M", n: 3 },
+                        { d: "T", n: 5 },
+                        { d: "W", n: 2 },
+                        { d: "T", n: 0 },
+                        { d: "F", n: 4 },
+                        { d: "S", n: doneCount },
+                        { d: "S", n: 0 },
+                      ].map((item, i) => (
+                        <div key={i} className="space-y-1">
+                          <span
+                            className={`flex h-7 items-center justify-center rounded-lg tabular-nums ${
+                              item.n > 0
+                                ? "bg-[#141414] text-[#F4F4F1]"
+                                : "bg-black/10 text-[#141414]/60"
+                            }`}
+                          >
+                            {item.n}
+                          </span>
+                          <span>{item.d}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
-              </div>
-            </LiquidGlass>
-          </div>
-        </section>
 
-        {/* EDITORIAL CONTRAST + ILLUSTRATIONS */}
-        <section id="contrast" className="scroll-reveal-group border-y border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <div className="grid gap-10 md:grid-cols-2 md:gap-14">
-              <div className="scroll-reveal-item space-y-4">
-                <h2 className="font-display font-medium text-3xl leading-tight tracking-tight">
-                  A workspace that{" "}
-                  <span className="text-[var(--text-primary)]/40">adapts to your energy.</span>
-                </h2>
-                <ul className="space-y-3 pt-2 text-sm text-[var(--text-secondary)]/85">
-                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
-                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
-                      Priorities
-                    </span>
-                    <span>Rank what matters. On low-energy days, finish priority 1 and stop.</span>
-                  </li>
-                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4 border-b border-[var(--border-hairline)] pb-3">
-                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
-                      Active days
-                    </span>
-                    <span>Track active days instead of strict streaks. Rest days do not erase your progress.</span>
-                  </li>
-                  <li className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-4">
-                    <span className="whitespace-nowrap font-mono text-xs text-[var(--accent-terracotta)]">
-                      1 min setup
-                    </span>
-                    <span>Open your desk and start immediately. No empty templates to build first.</span>
-                  </li>
-                </ul>
-              </div>
-
-              <div className="focus-tracks-card scroll-reveal-item flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-6 sm:p-8">
-                <div className="flex items-start justify-between gap-4">
-                  <h3 className="font-display tracking-tight font-medium text-2xl leading-snug">
-                    Keep 2 to 3 focus areas.{" "}
-                    <span className="text-[var(--text-primary)]/40">Pause the rest.</span>
-                  </h3>
-                  <FocusTracksIllustration className="h-16 w-28 shrink-0 sm:h-[72px] sm:w-32" />
+                {/* Bottom row: Additional homescreen bento cards */}
+                <div className="rounded-3xl bg-[#0F2420] p-5 text-[#F4F4F1] lg:col-span-5">
+                  <div className="flex items-center justify-between text-xs text-white/65">
+                    <span className="font-semibold text-white">Schedule for this day</span>
+                    <span className="tabular-nums">1/3 done</span>
+                  </div>
+                  <div className="mt-3 space-y-2 text-xs">
+                    <div className="flex items-center justify-between rounded-xl bg-white/[0.08] px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[var(--accent-lime)]" />
+                        <span>Morning · Deep work</span>
+                      </span>
+                      <span className="tabular-nums text-white/60">9:00 am</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-white/[0.05] px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[var(--accent-sky)]" />
+                        <span>Afternoon · Design review</span>
+                      </span>
+                      <span className="tabular-nums text-white/60">2:00 pm</span>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-white/[0.05] px-3 py-2">
+                      <span className="flex items-center gap-2">
+                        <span className="size-1.5 rounded-full bg-[var(--accent-lilac)]" />
+                        <span>Evening · Short walk</span>
+                      </span>
+                      <span className="tabular-nums text-white/60">6:30 pm</span>
+                    </div>
+                  </div>
                 </div>
 
-                <ol className="mt-6 space-y-4 text-sm">
-                  <li className="focus-step-item flex gap-3">
-                    <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">01</span>
-                    <div>
-                      <span className="font-medium">Save thoughts in Dump</span> — Press{" "}
-                      <kbd className="rounded bg-[var(--bg-subtle)] px-1.5 py-0.5 text-[11px]">⌘D</kbd>{" "}
-                      to record notes fast. Sort them later.
+                <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 lg:col-span-4">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-semibold">Reminders</span>
+                    <span className="text-[11px] text-[var(--text-secondary)]">Pinned</span>
+                  </div>
+                  <ul className="mt-3 space-y-2 text-xs">
+                    <li className="flex items-center gap-2 rounded-xl bg-[var(--bg-canvas)] px-3 py-2">
+                      <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent-terracotta)]" />
+                      <span className="truncate">Submit case study notes</span>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-xl bg-[var(--bg-canvas)] px-3 py-2">
+                      <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent-sky)]" />
+                      <span className="truncate">Drink 2L water</span>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-xl bg-[var(--bg-canvas)] px-3 py-2">
+                      <span className="size-1.5 shrink-0 rounded-full bg-[var(--accent-sage)]" />
+                      <span className="truncate">Call home at 8 pm</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="flex flex-col justify-between rounded-3xl bg-[var(--rail-bg)] p-5 text-[var(--rail-ink)] lg:col-span-3">
+                  <div className="flex items-center justify-between text-xs text-[var(--rail-muted)]">
+                    <span>Study widget</span>
+                    <span className="rounded-full bg-[var(--accent-sky)]/20 px-2 py-0.5 text-[10px] font-medium text-[var(--accent-sky)]">
+                      Timer
+                    </span>
+                  </div>
+                  <div className="my-2 text-center">
+                    <div className="text-3xl font-semibold tracking-tight tabular-nums">
+                      {pomoMin}:{pomoSec}
                     </div>
-                  </li>
-                  <li className="focus-step-item flex gap-3">
-                    <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">02</span>
-                    <div>
-                      <span className="font-medium">Rank your priorities</span> — Put the most important task first. Break big ones into subtasks.
+                    <div className="mt-0.5 text-[11px] text-[var(--rail-muted)]">
+                      Next due in 2d
                     </div>
-                  </li>
-                  <li className="focus-step-item flex gap-3">
-                    <span className="tabular-nums font-semibold text-[var(--accent-terracotta)]">03</span>
-                    <div>
-                      <span className="font-medium">Connect your calendar</span> — View Google or work events in one monthly view.
-                    </div>
-                  </li>
-                </ol>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPomoRunning((r) => !r)}
+                    className="btn-tactile inline-flex h-8 w-full items-center justify-center gap-1.5 rounded-full bg-[var(--accent-lime)] text-xs font-medium text-[var(--on-accent)]"
+                  >
+                    {pomoRunning ? (
+                      <>
+                        <Pause className="size-3.5 fill-current" />
+                        <span>Pause</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play className="size-3.5 fill-current" />
+                        <span>Start focus</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* ASYMMETRIC BENTO LIFE PACKS WITH LIVE MICROINTERACTIONS */}
-        <section id="packs" className="scroll-reveal-group mx-auto max-w-5xl px-4 py-16 sm:px-6 sm:py-20">
-          <div className="scroll-reveal-item flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <h2 className="font-display font-medium text-3xl tracking-tight sm:text-4xl">
+        {/* 3. ALL 8 MODULAR SCREENS */}
+        <section id="screens" className="scroll-reveal-group border-y border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="scroll-reveal-item max-w-2xl">
+              <h2 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
+                Eight calm screens.{" "}
+                <span className="text-[var(--text-primary)]/40">Turn on only what you use.</span>
+              </h2>
+              <p className="mt-2.5 text-sm text-[var(--text-secondary)]">
+                Every tab can be toggled On or Off from your account menu under{" "}
+                <strong className="font-medium text-[var(--text-primary)]">Turn on more tabs</strong>.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {WORKSPACE_SCREENS.map((screen) => {
+                const Icon = screen.icon;
+                return (
+                  <div
+                    key={screen.id}
+                    className="scroll-reveal-item card-interactive rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/55 p-5 space-y-3"
+                  >
+                    <span
+                      className={`inline-flex size-9 items-center justify-center rounded-xl ${screen.accent}`}
+                    >
+                      <Icon className="size-4" />
+                    </span>
+                    <h3 className="text-sm font-semibold">{screen.title}</h3>
+                    <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {screen.description}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* 4. LIVE BUDDIES SPOTLIGHT */}
+        <section id="buddies" className="scroll-reveal-group mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="scroll-reveal-item space-y-4 lg:col-span-5">
+              <h2 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
+                Quiet accountability{" "}
+                <span className="text-[var(--text-primary)]/40">with real buddies.</span>
+              </h2>
+              <p className="text-sm leading-relaxed text-[var(--text-secondary)]">
+                Invite a friend with their email or <span className="font-mono">UNT-XXXXXX</span>{" "}
+                code. See each other&apos;s shared screens live, know when a buddy is watching your
+                dashboard right now, and send quick cheers without turning life into a noisy feed.
+              </p>
+              <ul className="space-y-2 text-xs text-[var(--text-secondary)]">
+                <li className="flex items-center gap-2">
+                  <Check className="size-3.5 text-[var(--accent-sage)]" />
+                  <span>Top tabs for Today, Paths, Dump, Moodboard &amp; Cheers</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="size-3.5 text-[var(--accent-sage)]" />
+                  <span>Per-screen Sharing toggles enforced on the server</span>
+                </li>
+                <li className="flex items-center gap-2">
+                  <Check className="size-3.5 text-[var(--accent-sage)]" />
+                  <span>Previous-days activity history &amp; emoji reactions</span>
+                </li>
+              </ul>
+            </div>
+
+            <div className="scroll-reveal-item lg:col-span-7">
+              <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 sm:p-6 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--accent-sage)]/35 bg-[var(--accent-sage)]/12 px-4 py-2.5 text-xs">
+                  <span className="flex items-center gap-2 font-medium text-[var(--text-primary)]">
+                    <Eye className="size-4 text-[var(--accent-sage)]" />
+                    A buddy is watching your dashboard right now
+                  </span>
+                  <span className="rounded-full bg-[var(--text-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--bg-canvas)]">
+                    Wave back 👋
+                  </span>
+                </div>
+
+                <div className="inline-flex flex-wrap gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] p-1 text-xs">
+                  {["Today", "Paths", "Dump", "Moodboard", "Cheers"].map((t, i) => (
+                    <span
+                      key={t}
+                      className={`rounded-full px-3 py-1 font-medium ${
+                        i === 0
+                          ? "bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                          : "text-[var(--text-secondary)]"
+                      }`}
+                    >
+                      {t}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/60 p-4">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["👏", "🔥", "💪", "🌿", "✨", "🎉"].map((emoji) => (
+                      <button
+                        key={emoji}
+                        type="button"
+                        onClick={() => {
+                          setBuddyCheer(emoji);
+                          setTimeout(() => setBuddyCheer(null), 1600);
+                        }}
+                        className="btn-tactile flex size-9 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base hover:bg-[var(--bg-subtle)]"
+                      >
+                        {emoji}
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-xs font-medium text-[var(--accent-sage)]">
+                    {buddyCheer ? `Sent ${buddyCheer} to buddy!` : "Tap to test a cheer"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* 5. WHY UNTANGLE + PSYCHOLOGY PRINCIPLES */}
+        <section id="contrast" className="scroll-reveal-group border-y border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  label: "Clear priorities",
+                  title: "Star means priority",
+                  body: "Only the tasks you star count as priorities. Drag to reorder them; your energy slider stays a separate personal check-in.",
+                },
+                {
+                  label: "Recovery built in",
+                  title: "Grace days, not guilt",
+                  body: "Active days never reset to zero. Use a weekly grace day when life gets busy and return without starting over.",
+                },
+                {
+                  label: "Deliberate stop",
+                  title: "Finish your day",
+                  body: "When your priorities are checked off, Untangle tells you it's enough and leads straight to End your day.",
+                },
+                {
+                  label: "Ownership",
+                  title: "Export anytime",
+                  body: "Local-first in your browser, optional cloud sync via Supabase, and a 1-click JSON export in your account menu.",
+                  icon: Download,
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="scroll-reveal-item rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)]/50 p-5 space-y-2"
+                >
+                  <span className="text-[11px] font-semibold text-[var(--accent-terracotta)]">
+                    {card.label}
+                  </span>
+                  <h3 className="text-base font-semibold">{card.title}</h3>
+                  <p className="text-xs leading-relaxed text-[var(--text-secondary)]">{card.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 6. INTERACTIVE LIFE PACKS */}
+        <section id="packs" className="scroll-reveal-group mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="scroll-reveal-item">
+              <h2 className="font-display text-3xl font-medium tracking-tight sm:text-4xl">
                 Life Packs{" "}
                 <span className="text-[var(--text-primary)]/40">when you need them.</span>
               </h2>
-              <p className="mt-2 text-sm text-[var(--text-secondary)]/80">
-                Tools that appear only when you need them. Test them below.
+              <p className="mt-2 text-sm text-[var(--text-secondary)]">
+                Add extra modules without bloating your daily desk. Try the live previews below.
               </p>
             </div>
-            <Link
-              href="/app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs font-medium text-[var(--text-primary)] underline underline-offset-4 hover:opacity-80"
-            >
-              Open Packs in workspace →
-            </Link>
           </div>
 
-          <div className="mt-8 grid gap-4 md:grid-cols-12">
-            {/* Pack 1: Live Pomodoro Timer */}
-            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
+          <div className="mt-8 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {/* Study Pomodoro */}
+            <div className="scroll-reveal-item rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
               <div>
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-base font-semibold">Study &amp; Deep Work</h3>
-                  <div className="flex items-center gap-1.5">
-                    <span className="pomo-readout rounded-full bg-[var(--accent-slate)]/15 px-3 py-1 font-mono text-xs font-semibold text-[var(--accent-slate)] tabular-nums">
-                      {pomoMins}:{pomoSecs}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handlePomoToggle}
-                      aria-label={pomoRunning ? "Pause focus timer" : "Start focus timer"}
-                      className="btn-tactile flex size-7 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
-                    >
-                      {pomoRunning ? <Pause className="size-3" /> : <Play className="size-3" />}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handlePomoReset}
-                      aria-label="Reset focus timer"
-                      className="btn-tactile flex size-7 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                    >
-                      <RotateCcw className="pomo-reset-icon size-3" />
-                    </button>
-                  </div>
-                </div>
-                <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                  Built-in Pomodoro timer and exam countdowns without noisy productivity dashboards.
-                </p>
+                <h3 className="text-sm font-semibold">Study &amp; Deep Work</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">Built-in calm Pomodoro timer.</p>
               </div>
-              <div className="mt-6 flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3 text-xs">
-                <span className="font-medium">Typography Midterm Critique</span>
-                <span className="text-[var(--accent-terracotta)] tabular-nums">In 3 days</span>
-              </div>
-            </div>
-
-            {/* Pack 2: Live Money Safe-to-Spend */}
-            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
-              <div>
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold">Money Reality Check</h3>
-                  <span className="money-left-pill rounded-full bg-[var(--accent-terracotta)]/15 px-3 py-1 text-xs font-semibold text-[var(--accent-terracotta)] tabular-nums">
-                    {formatMoney(safeToSpend, demoCurrency, { wholeNumbers: true })} left
-                  </span>
-                </div>
-                <p className="mt-2 text-sm text-[var(--text-secondary)]">
-                  A gentle weekly safe-to-spend check-in across Food, Transit, Bills, and Fun.
-                </p>
-              </div>
-              <div className="mt-5 space-y-2.5">
-                <div className="h-2 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]">
-                  <div
-                    className="money-progress-fill h-full w-full origin-left rounded-full bg-[var(--accent-terracotta)] will-change-transform"
-                    style={{
-                      transform: `scaleX(${Math.min(1, Math.max(0, safeToSpend / moneyPreset.budget))})`,
+              <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)] p-3">
+                <span className="font-mono text-xl font-semibold tabular-nums">
+                  {pomoMin}:{pomoSec}
+                </span>
+                <div className="flex gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setPomoRunning((r) => !r)}
+                    aria-label={pomoRunning ? "Pause timer" : "Start timer"}
+                    className="btn-tactile flex size-8 items-center justify-center rounded-full bg-[var(--text-primary)] text-[var(--bg-canvas)]"
+                  >
+                    {pomoRunning ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPomoRunning(false);
+                      setPomoSeconds(25 * 60);
                     }}
-                  />
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <button
-                    type="button"
-                    onClick={() => animateMoneyChange(Math.max(0, safeToSpend - moneyPreset.coffee))}
-                    className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-2.5 py-1 font-medium hover:bg-[var(--bg-subtle)]"
+                    aria-label="Reset timer"
+                    className="btn-tactile flex size-8 items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)]"
                   >
-                    − {formatMoney(moneyPreset.coffee, demoCurrency, { wholeNumbers: true })} Coffee
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => animateMoneyChange(moneyPreset.initial)}
-                    className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                  >
-                    Reset
+                    <RotateCcw className="size-3.5" />
                   </button>
                 </div>
               </div>
             </div>
 
-            {/* Pack 3: Health & Live Growing Garden */}
-            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h3 className="text-base font-semibold">Health &amp; Rituals</h3>
-                  <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                    Tap hydration and low-energy habits—watch your garden grow quietly.
-                  </p>
-                </div>
-                <RitualGardenIllustration
-                  ratio={waterGlasses / 8}
-                  className="h-16 w-24 shrink-0"
-                />
+            {/* Money Reality Check */}
+            <div className="scroll-reveal-item rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold">Money Reality Check</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Weekly or monthly cap in your local currency.
+                </p>
               </div>
-
-              <div className="mt-4 flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2.5">
-                <span className="text-xs font-medium tabular-nums">
-                  {waterGlasses} / 8 glasses today
+              <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)] p-3">
+                <span className="text-base font-semibold tabular-nums">
+                  {formatMoney(safeToSpend, demoCurrency, { wholeNumbers: true })}
                 </span>
                 <button
                   type="button"
-                  onClick={handleWaterTap}
-                  className="btn-tactile inline-flex items-center gap-1 rounded-full bg-[var(--accent-sage)]/15 px-3 py-1 text-xs font-medium text-[var(--accent-sage)] hover:bg-[var(--accent-sage)]/25"
+                  onClick={() =>
+                    setSafeToSpend((s) =>
+                      s <= moneyPreset.spend ? moneyPreset.initial : s - moneyPreset.spend
+                    )
+                  }
+                  className="btn-tactile rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--bg-subtle)]"
                 >
-                  <Droplets className="water-drop-icon size-3.5" />
-                  <span>+1 glass</span>
+                  −{formatMoney(moneyPreset.spend, demoCurrency, { wholeNumbers: true })}
                 </button>
               </div>
             </div>
 
-            {/* Pack 4: Custom Packs & Weekly Reset Illustrations */}
-            <div className="scroll-reveal-item card-interactive flex flex-col justify-between rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 md:col-span-7">
-              <div className="flex items-start justify-between gap-4">
+            {/* Health & Rituals */}
+            <div className="scroll-reveal-item rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+              <div>
+                <h3 className="text-sm font-semibold">Health &amp; Rituals</h3>
+                <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                  Hydration, gentle habits, and optional PMOS check-ins.
+                </p>
+              </div>
+              <div className="flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)] p-3">
+                <span className="flex items-center gap-1.5 text-sm font-semibold tabular-nums">
+                  <Droplets className="size-4 text-[var(--accent-slate)]" />
+                  {waterGlasses}/8
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setWaterGlasses((g) => (g >= 8 ? 1 : g + 1))}
+                  className="btn-tactile rounded-full bg-[var(--accent-sage)]/15 px-3 py-1 text-xs font-medium text-[var(--accent-sage)]"
+                >
+                  +1 glass
+                </button>
+              </div>
+            </div>
+
+            {/* Weekly Review & Custom Packs */}
+            <div className="scroll-reveal-item rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5 flex flex-col justify-between gap-4">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-base font-semibold">Self-Care, Weekly Reset &amp; Custom Packs</h3>
-                  <p className="mt-1.5 text-sm text-[var(--text-secondary)]">
-                    Rotate 7-day self-care rhythms, reflect on Sunday with a 5-minute Weekly Reset,
-                    or build your own custom Life Packs for internships and side projects.
+                  <h3 className="text-sm font-semibold">Weekly Review &amp; Custom</h3>
+                  <p className="mt-1 text-xs text-[var(--text-secondary)]">
+                    5-minute Sunday reset + shareable custom packs.
                   </p>
                 </div>
-                <PacksTrayIllustration className="hidden h-16 w-24 shrink-0 sm:block" />
+                <WeeklyResetIllustration className="h-8 w-12 shrink-0" />
               </div>
+              <Link
+                href="/app?guest=1"
+                className="btn-tactile inline-flex items-center justify-between rounded-2xl bg-[var(--bg-canvas)] px-3.5 py-2.5 text-xs font-medium hover:bg-[var(--bg-subtle)]"
+              >
+                <span>Open in workspace</span>
+                <ArrowRight className="size-3.5" />
+              </Link>
+            </div>
+          </div>
+        </section>
 
-              <div className="mt-5 flex items-center justify-between rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <WeeklyResetIllustration className="h-8 w-12 shrink-0" />
-                  <span className="text-xs text-[var(--text-secondary)]">
-                    Shareable Weekly Wins · Zero burnout guilt
-                  </span>
+        {/* 7. PERSONALIZE STUDIO */}
+        <section className="scroll-reveal-group border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-16 sm:py-20">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="flex flex-wrap items-center justify-between gap-6">
+              <div className="scroll-reveal-item max-w-xl space-y-2">
+                <div className="inline-flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                  <Palette className="size-4 text-[var(--accent-terracotta)]" />
+                  <span>Personalize Studio</span>
                 </div>
-                <Link
-                  href="/app"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-medium text-[var(--text-primary)] hover:underline"
-                >
-                  Try it →
-                </Link>
+                <h2 className="font-display text-3xl font-medium tracking-tight">
+                  Make the desk{" "}
+                  <span className="text-[var(--text-primary)]/40">feel like yours.</span>
+                </h2>
+                <p className="text-sm text-[var(--text-secondary)]">
+                  Switch between 5 contrast-safe palettes, heading fonts, corner roundness,
+                  mascot buddies, subtle backdrops, and sounds &amp; haptics.
+                </p>
+              </div>
+              <div className="scroll-reveal-item flex flex-wrap gap-2.5">
+                {PALETTE_SWATCHES.map((p) => (
+                  <div
+                    key={p.name}
+                    className="flex items-center gap-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 py-2 text-xs font-medium"
+                  >
+                    <span className="flex -space-x-1">
+                      {p.colors.map((hex) => (
+                        <span
+                          key={hex}
+                          className="size-3.5 rounded-full ring-1 ring-white/80"
+                          style={{ backgroundColor: hex }}
+                        />
+                      ))}
+                    </span>
+                    <span>{p.name}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
         </section>
 
-        {/* PRICING & PILOT */}
-        <section id="pricing" className="scroll-reveal-group border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-20 sm:py-24">
-          <div className="mx-auto max-w-5xl px-4 sm:px-6">
-            <div className="grid gap-10 lg:grid-cols-12 lg:items-start lg:gap-10">
-              {/* Left: Pilot Message + What I'm Building Next (outside card) */}
+        {/* 8. PRICING & PILOT */}
+        <section id="pricing" className="scroll-reveal-group border-t border-[var(--border-hairline)] bg-[var(--bg-canvas)] py-20 sm:py-24">
+          <div className="mx-auto max-w-6xl px-4 sm:px-6">
+            <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
               <div className="scroll-reveal-item lg:col-span-6">
-                <h2 className="font-display font-medium text-3xl leading-[1.12] tracking-tight sm:text-4xl">
+                <h2 className="font-display text-3xl leading-[1.12] font-medium tracking-tight sm:text-4xl">
                   Free during the pilot.
                   <br />
                   <span className="text-[var(--text-primary)]/40">
-                    Help me to shape what comes next.
+                    Help shape what comes next.
                   </span>
                 </h2>
-                <p className="mt-4 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
-                  Let&apos;s co-create a better place to track and win in life.
+                <p className="mt-4 max-w-xl text-sm leading-relaxed text-[var(--text-secondary)] sm:text-base">
+                  Everything in the browser workspace is free while we polish the core loop with early users.
                 </p>
 
                 <div className="mt-7">
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[var(--text-secondary)]">
-                    Coming Next
+                  <div className="text-xs font-semibold text-[var(--text-secondary)]">
+                    Coming next
                   </div>
-                  <ul className="mt-3 space-y-2.5 text-sm leading-snug text-[var(--text-secondary)]">
+                  <ul className="mt-3 space-y-2.5 text-sm text-[var(--text-secondary)]">
                     {[
-                      "Add a friend to view your progress, share updates, and reach your goals together.",
-                      "Use new Life Packs for study, work, and daily habits.",
-                      "View your top tasks on your home screen with widgets.",
+                      "Home screen widgets for desktop & mobile.",
+                      "More modular Life Packs for study, fitness, and routines.",
+                      "Offline-first mobile companion app with instant sync.",
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-2.5">
-                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--accent-ochre)]" />
+                        <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--accent-terracotta)]" />
                         <span>{item}</span>
                       </li>
                     ))}
@@ -975,45 +948,52 @@ export function LandingPage() {
                 </div>
               </div>
 
-              {/* Right: Live in Pilot Card */}
               <div className="scroll-reveal-item lg:col-span-6">
-                <LiquidGlass variant="panel" className="p-6 sm:p-8">
+                <div className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6 sm:p-8">
                   <div className="flex items-start justify-between gap-4">
-                    <h3 className="font-display text-xl font-medium leading-snug tracking-tight sm:text-2xl">
-                      Ready to use in your browser right now.
+                    <h3 className="font-display text-xl leading-snug font-medium tracking-tight sm:text-2xl">
+                      Ready in your browser right now.
                     </h3>
                     <QuietSpaceIllustration className="h-10 w-14 shrink-0" />
                   </div>
 
-                  <ul className="mt-6 space-y-3 text-sm leading-snug text-[var(--text-primary)]">
+                  <ul className="mt-6 space-y-3 text-sm text-[var(--text-primary)]">
                     {[
-                      "Track your top tasks, energy level, quick notes, and calendar in one place.",
-                      "Log in to sync your tasks across your devices.",
-                      "Activate starter Life Packs only when you need extra tools.",
+                      "All 8 screens: Today, Ritual, Path, Vision, Dump, Calendar, Packs & Buddies.",
+                      "Live cloud sync & privacy-safe buddy sharing via Supabase.",
+                      "Local-first guest mode plus 1-click JSON export anytime.",
                     ].map((item) => (
                       <li key={item} className="flex items-start gap-2.5">
-                        <Check className="mt-0.5 size-4 shrink-0 text-[var(--accent-sage)]" />
+                        <ShieldCheck className="mt-0.5 size-4 shrink-0 text-[var(--accent-sage)]" />
                         <span>{item}</span>
                       </li>
                     ))}
                   </ul>
 
-                  <Link
-                    href="/login"
-                    className="btn-tactile mt-7 flex w-full items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] py-3 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
-                  >
-                    <span>Start untangling</span>
-                    <ArrowRight className="size-4" />
-                  </Link>
-                </LiquidGlass>
+                  <div className="mt-7 flex flex-wrap gap-2.5">
+                    <Link
+                      href="/app?guest=1"
+                      className="btn-tactile flex flex-1 items-center justify-center gap-2 rounded-full bg-[var(--text-primary)] py-3 text-sm font-medium text-[var(--bg-canvas)] hover:opacity-90"
+                    >
+                      <span>Start untangling</span>
+                      <ArrowRight className="size-4" />
+                    </Link>
+                    <Link
+                      href="/signup"
+                      className="btn-tactile inline-flex items-center justify-center rounded-full border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-5 py-3 text-sm font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                    >
+                      Create account
+                    </Link>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </section>
 
-        {/* QUIET ACCORDION FAQ */}
-        <section id="faq" className="scroll-reveal-group mx-auto max-w-5xl px-4 py-16 sm:px-6">
-          <h2 className="scroll-reveal-item font-display font-medium text-3xl tracking-tight">
+        {/* 9. FAQ */}
+        <section id="faq" className="scroll-reveal-group mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
+          <h2 className="scroll-reveal-item font-display text-3xl font-medium tracking-tight">
             Common <span className="text-[var(--text-primary)]/40">questions</span>
           </h2>
           <div className="scroll-reveal-item mt-6 divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
@@ -1052,26 +1032,22 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="border-t border-[var(--border-hairline)] py-8">
-        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 text-xs text-[var(--text-secondary)] sm:flex-row sm:px-6">
+      <footer className="border-t border-[var(--border-hairline)] bg-[var(--bg-surface)] py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 text-xs text-[var(--text-secondary)] sm:flex-row sm:px-6">
           <UntangleLogo size="sm" wordmark="Untangle" />
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
-            <Link
-              href="/app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--text-primary)]"
-            >
+            <Link href="/app" className="hover:text-[var(--text-primary)]">
               Workspace
             </Link>
-            <Link
-              href="/login"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-[var(--text-primary)]"
-            >
-              Log in
-            </Link>
+            <a href="#screens" className="hover:text-[var(--text-primary)]">
+              Screens
+            </a>
+            <a href="#buddies" className="hover:text-[var(--text-primary)]">
+              Buddies
+            </a>
+            <a href="#packs" className="hover:text-[var(--text-primary)]">
+              Life Packs
+            </a>
             <a href="#pricing" className="hover:text-[var(--text-primary)]">
               Pricing
             </a>

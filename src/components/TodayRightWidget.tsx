@@ -3,14 +3,25 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowUpRight,
+  BellRing,
   Check,
   ChevronLeft,
   ChevronRight,
+  Flag,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
   SlidersHorizontal,
+  Volume2,
+  VolumeX,
+  X,
 } from "lucide-react";
+import { StudySandclock } from "@/components/StudySandclock";
 import { useUntangle } from "@/context/UntangleContext";
 import { DEFAULT_CURRENCY, formatMoney, isCurrencyCode } from "@/lib/currency";
 import { computePmosInsights, getTodayIso } from "@/lib/pmosAnalytics";
+import { isSoundEnabled, playFeedback, setSoundEnabled, unlockAudio } from "@/lib/soundEngine";
 import { NavTab } from "@/types/untangle";
 
 type WidgetMode =
@@ -48,6 +59,22 @@ interface WidgetViewModel {
   onAction?: () => void;
 }
 
+type StudyWidgetTab = "timer" | "due" | "ring";
+
+const STUDY_PRESETS = [
+  { id: "15", label: "15m", seconds: 15 * 60 },
+  { id: "25", label: "25m", seconds: 25 * 60 },
+  { id: "50", label: "50m", seconds: 50 * 60 },
+  { id: "5", label: "5m break", seconds: 5 * 60 },
+] as const;
+
+function formatClock(totalSeconds: number) {
+  const safe = Math.max(0, totalSeconds);
+  const m = String(Math.floor(safe / 60)).padStart(2, "0");
+  const s = String(safe % 60).padStart(2, "0");
+  return `${m}:${s}`;
+}
+
 export function TodayRightWidget({
   doneAnchorsCount,
   dailyTarget,
@@ -57,12 +84,94 @@ export function TodayRightWidget({
   onAddTopTask,
   setActiveTab,
 }: TodayRightWidgetProps) {
-  const { state } = useUntangle();
+  const { state, addStudyAssignment, deleteStudyAssignment } = useUntangle();
   const [mode, setMode] = useState<WidgetMode>("year");
   const [packSlideIdx, setPackSlideIdx] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [now, setNow] = useState(() => new Date());
   const menuRef = useRef<HTMLDivElement>(null);
+
+  // Interactive Study Pack widget state
+  const [studyTab, setStudyTab] = useState<StudyWidgetTab>("timer");
+  const [studyTotalSec, setStudyTotalSec] = useState(25 * 60);
+  const [studyLeftSec, setStudyLeftSec] = useState(25 * 60);
+  const [studyRunning, setStudyRunning] = useState(false);
+  const [studyFinished, setStudyFinished] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
+  const [studyLaps, setStudyLaps] = useState<number[]>([]);
+  const [newAssignTitle, setNewAssignTitle] = useState("");
+  const [newAssignDays, setNewAssignDays] = useState("2");
+  const [customTimerOpen, setCustomTimerOpen] = useState(false);
+  const [customMinutes, setCustomMinutes] = useState("30");
+  const prevTitleRef = useRef<string | null>(null);
+  const studyEndAtRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const syncSound = setTimeout(() => {
+      setSoundOn(isSoundEnabled());
+    }, 0);
+    return () => clearTimeout(syncSound);
+  }, []);
+
+  useEffect(() => {
+    if (!studyRunning) {
+      studyEndAtRef.current = null;
+      return;
+    }
+    studyEndAtRef.current = Date.now() + studyLeftSec * 1000;
+    const id = setInterval(() => {
+      const target = studyEndAtRef.current;
+      if (!target) return;
+      const remaining = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      setStudyLeftSec(remaining);
+      if (remaining <= 0) {
+        studyEndAtRef.current = null;
+        setStudyRunning(false);
+        setStudyFinished(true);
+      }
+    }, 250);
+    return () => clearInterval(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studyRunning]);
+
+  // Prominent chime + tab-title alert when the study timer finishes
+  useEffect(() => {
+    if (!studyFinished) {
+      if (prevTitleRef.current !== null && typeof document !== "undefined") {
+        document.title = prevTitleRef.current;
+        prevTitleRef.current = null;
+      }
+      return;
+    }
+
+    if (typeof document !== "undefined" && prevTitleRef.current === null) {
+      prevTitleRef.current = document.title;
+      document.title = "Time's up! — Untangle";
+    }
+
+    playFeedback("timerEnd");
+    let repeats = 0;
+    const chimeId = setInterval(() => {
+      repeats += 1;
+      if (repeats >= 3) {
+        clearInterval(chimeId);
+        return;
+      }
+      playFeedback("timerEnd");
+    }, 2800);
+
+    return () => {
+      clearInterval(chimeId);
+    };
+  }, [studyFinished]);
+
+  useEffect(() => {
+    return () => {
+      if (prevTitleRef.current !== null && typeof document !== "undefined") {
+        document.title = prevTitleRef.current;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const hydrateTimer = setTimeout(() => {
@@ -394,6 +503,54 @@ export function TodayRightWidget({
   })();
 
   const dashOffset = circumference * (1 - Math.min(100, Math.max(0, view.pct)) / 100);
+  const isStudyActive =
+    mode === "study" || (mode === "packs" && view.title === "Study pack");
+
+  const studyElapsedSec = Math.max(0, studyTotalSec - studyLeftSec);
+  const studyProgress = studyTotalSec > 0 ? studyElapsedSec / studyTotalSec : 0;
+  const isBreakPreset = studyTotalSec === 5 * 60;
+
+  const handleSelectStudyPreset = (seconds: number) => {
+    setStudyRunning(false);
+    setStudyFinished(false);
+    setStudyTotalSec(seconds);
+    setStudyLeftSec(seconds);
+    setStudyLaps([]);
+    playFeedback("tap");
+  };
+
+  const handleResetStudyTimer = () => {
+    setStudyRunning(false);
+    setStudyFinished(false);
+    setStudyLeftSec(studyTotalSec);
+    setStudyLaps([]);
+    playFeedback("tap");
+  };
+
+  const handleToggleSound = () => {
+    const next = !soundOn;
+    setSoundOn(next);
+    setSoundEnabled(next);
+    if (next) {
+      unlockAudio();
+      playFeedback("celebrate");
+    }
+  };
+
+  const handleAddStudyItem = (e: React.FormEvent) => {
+    e.preventDefault();
+    const title = newAssignTitle.trim();
+    if (!title) return;
+    const days = Math.max(0, Math.min(365, Number(newAssignDays) || 1));
+    addStudyAssignment(title, "Study", days);
+    setNewAssignTitle("");
+    setNewAssignDays("2");
+  };
+
+  const sortedStudyAssignments = useMemo(
+    () => [...state.packData.studyAssignments].sort((a, b) => a.dueInDays - b.dueInDays),
+    [state.packData.studyAssignments]
+  );
 
   const menuOptions: { id: WidgetMode | "time"; label: string }[] = [
     { id: "time", label: "Time" },
@@ -406,7 +563,15 @@ export function TodayRightWidget({
   ];
 
   return (
-    <div className="rail-panel relative flex flex-col justify-between gap-5 p-5 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:self-start">
+    <div
+      className={`rail-panel relative flex flex-col justify-between gap-5 p-5 transition-all duration-300 lg:col-span-4 lg:col-start-9 lg:row-span-2 lg:row-start-1 lg:self-start ${
+        studyFinished
+          ? isBreakPreset
+            ? "ring-2 ring-[var(--accent-lilac)] shadow-[0_0_40px_rgba(196,187,250,0.28)]"
+            : "ring-2 ring-[var(--accent-lime)] shadow-[0_0_40px_rgba(212,243,74,0.28)]"
+          : ""
+      }`}
+    >
       {/* Top bar: title + optional pack pager + quiet constant widget switcher */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -483,8 +648,392 @@ export function TodayRightWidget({
         </div>
       </div>
 
-      {/* Central Large Concentric / Pie Chart */}
-      <div className="my-auto flex flex-col items-center justify-center gap-2.5 py-2">
+      {/* Study Pack Interactive Widget Body */}
+      {isStudyActive ? (
+        <div className="my-auto flex flex-col gap-3">
+          {/* Compact segmented switcher like a mobile widget */}
+          <div
+            role="tablist"
+            aria-label="Study pack views"
+            className="grid grid-cols-3 gap-1 rounded-full bg-white/[0.06] p-1"
+          >
+            {(
+              [
+                { id: "timer", label: "Timer" },
+                { id: "due", label: `Due (${state.packData.studyAssignments.length})` },
+                { id: "ring", label: "Ring" },
+              ] as const
+            ).map((tab) => {
+              const active = studyTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setStudyTab(tab.id)}
+                  className={`rounded-full px-2 py-1 text-[11px] font-medium transition-colors ${
+                    active
+                      ? "bg-[var(--accent-lime)] text-[var(--on-accent)]"
+                      : "text-[var(--rail-muted)] hover:text-[var(--rail-ink)]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+
+          {studyTab === "timer" && (
+            <div className="flex flex-col gap-4 pt-1">
+              {/* Hero: hourglass + readout */}
+              <div className="grid grid-cols-[120px_minmax(0,1fr)] items-center gap-5 py-1">
+                <StudySandclock
+                  progress={studyProgress}
+                  running={studyRunning}
+                  finished={studyFinished}
+                  isBreak={isBreakPreset}
+                />
+
+                <div className="flex min-w-0 flex-col justify-center gap-3.5">
+                  {/* Countdown */}
+                  <div>
+                    <div
+                      className={`text-[46px] font-semibold leading-[0.9] tracking-[-0.03em] tabular-nums ${
+                        studyFinished
+                          ? isBreakPreset
+                            ? "text-[var(--accent-lilac)]"
+                            : "text-[var(--accent-lime)]"
+                          : "text-[var(--rail-ink)]"
+                      }`}
+                    >
+                      {studyFinished ? "00:00" : formatClock(studyLeftSec)}
+                    </div>
+                    {studyFinished && (
+                      <div
+                        className={`mt-1.5 text-xs font-semibold ${
+                          isBreakPreset ? "text-[var(--accent-lilac)]" : "text-[var(--accent-lime)]"
+                        }`}
+                      >
+                        Time&apos;s up!
+                      </div>
+                    )}
+                  </div>
+
+                  {studyFinished ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextSec = isBreakPreset ? 25 * 60 : 5 * 60;
+                          setStudyFinished(false);
+                          setStudyTotalSec(nextSec);
+                          setStudyLeftSec(nextSec);
+                          setStudyLaps([]);
+                          setStudyRunning(true);
+                          playFeedback("toggle");
+                        }}
+                        className="btn-tactile flex h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-lime)] px-3.5 text-xs font-semibold text-[var(--on-accent)]"
+                      >
+                        <BellRing className="size-3.5" />
+                        {isBreakPreset ? "Start 25m" : "Start 5m break"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStudyFinished(false);
+                          setStudyLeftSec(studyTotalSec);
+                          playFeedback("tap");
+                        }}
+                        className="flex h-9 items-center justify-center rounded-full bg-white/[0.08] px-3.5 text-xs font-medium text-[var(--rail-ink)] transition-colors hover:bg-white/[0.14]"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {/* Duration presets wrapped cleanly beside the hourglass */}
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {[...STUDY_PRESETS]
+                          .sort((x, y) => x.seconds - y.seconds)
+                          .map((preset) => {
+                            const selected = studyTotalSec === preset.seconds && !customTimerOpen;
+                            return (
+                              <button
+                                key={preset.id}
+                                type="button"
+                                onClick={() => {
+                                  setCustomTimerOpen(false);
+                                  handleSelectStudyPreset(preset.seconds);
+                                }}
+                                className={`h-7 rounded-full px-2.5 text-[11px] font-medium tabular-nums transition-colors ${
+                                  selected
+                                    ? "bg-white/[0.16] text-[var(--rail-ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                                    : "bg-white/[0.06] text-[var(--rail-muted)] hover:bg-white/[0.1] hover:text-[var(--rail-ink)]"
+                                }`}
+                              >
+                                {preset.id === "5" ? "5m" : preset.label}
+                              </button>
+                            );
+                          })}
+                        {(() => {
+                          const isCustomActive = !STUDY_PRESETS.some((p) => p.seconds === studyTotalSec);
+                          return (
+                            <button
+                              type="button"
+                              onClick={() => setCustomTimerOpen((o) => !o)}
+                              className={`h-7 rounded-full px-2.5 text-[11px] font-medium tabular-nums transition-colors ${
+                                customTimerOpen || isCustomActive
+                                  ? "bg-white/[0.16] text-[var(--rail-ink)] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                                  : "bg-white/[0.06] text-[var(--rail-muted)] hover:bg-white/[0.1] hover:text-[var(--rail-ink)]"
+                              }`}
+                            >
+                              {isCustomActive ? `${Math.round(studyTotalSec / 60)}m` : "Custom"}
+                            </button>
+                          );
+                        })()}
+                      </div>
+
+                      {customTimerOpen && (
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const mins = Math.min(180, Math.max(1, parseInt(customMinutes, 10) || 25));
+                            handleSelectStudyPreset(mins * 60);
+                            setCustomTimerOpen(false);
+                          }}
+                          className="animate-panel-in flex w-fit items-center gap-2 rounded-full bg-white/[0.08] py-1 pl-3 pr-1"
+                        >
+                          <input
+                            autoFocus
+                            type="number"
+                            min={1}
+                            max={180}
+                            value={customMinutes}
+                            onChange={(e) => setCustomMinutes(e.target.value)}
+                            aria-label="Custom timer minutes"
+                            className="w-10 bg-transparent text-xs font-medium text-[var(--rail-ink)] tabular-nums focus:outline-none"
+                          />
+                          <span className="text-[11px] text-[var(--rail-muted)]">min</span>
+                          <button
+                            type="submit"
+                            className="h-6 rounded-full bg-[var(--accent-lime)] px-2.5 text-[11px] font-semibold text-[var(--on-accent)]"
+                          >
+                            Set
+                          </button>
+                        </form>
+                      )}
+
+                      {/* Controls: primary + utilities inside right column */}
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            unlockAudio();
+                            if (studyLeftSec === 0) {
+                              setStudyFinished(false);
+                              setStudyLeftSec(studyTotalSec);
+                            }
+                            setStudyRunning((r) => !r);
+                            playFeedback("toggle");
+                          }}
+                          aria-label={studyRunning ? "Pause study timer" : "Start study timer"}
+                          className="btn-tactile flex h-9 min-w-[110px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--accent-lime)] px-3.5 text-xs font-semibold text-[var(--on-accent)] transition-opacity hover:opacity-90"
+                        >
+                          {studyRunning ? (
+                            <>
+                              <Pause className="size-3.5 fill-current" />
+                              Pause
+                            </>
+                          ) : (
+                            <>
+                              <Play className="size-3.5 fill-current" />
+                              {studyElapsedSec > 0 ? "Resume" : "Flip & start"}
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setStudyLaps((prev) => [...prev, studyElapsedSec]);
+                            playFeedback("add");
+                          }}
+                          disabled={!studyRunning}
+                          aria-label="Add lap"
+                          title="Add lap"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-ink)] transition-colors hover:bg-white/[0.14] disabled:cursor-not-allowed disabled:opacity-35"
+                        >
+                          <Flag className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleResetStudyTimer}
+                          aria-label="Reset study timer"
+                          title="Reset timer"
+                          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/[0.08] text-[var(--rail-ink)] transition-colors hover:bg-white/[0.14]"
+                        >
+                          <RotateCcw className="size-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleToggleSound}
+                          aria-label={soundOn ? "Mute timer chime" : "Enable timer chime"}
+                          title={soundOn ? "Chime sound on" : "Chime sound muted"}
+                          className={`flex size-9 shrink-0 items-center justify-center rounded-full transition-colors ${
+                            soundOn
+                              ? "bg-white/[0.08] text-[var(--rail-ink)] hover:bg-white/[0.14]"
+                              : "bg-white/[0.04] text-[var(--rail-muted)] hover:bg-white/[0.1]"
+                          }`}
+                        >
+                          {soundOn ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Compact laps readout */}
+              {studyLaps.length > 0 && (
+                <div className="w-full space-y-1 rounded-2xl bg-white/[0.05] px-3 py-2 text-[11px] tabular-nums">
+                  {studyLaps
+                    .map((at, i) => ({
+                      i,
+                      at,
+                      split: at - (i > 0 ? studyLaps[i - 1] : 0),
+                    }))
+                    .slice(-3)
+                    .reverse()
+                    .map(({ i, at, split }) => (
+                      <div
+                        key={i}
+                        className="flex items-center justify-between text-[var(--rail-muted)]"
+                      >
+                        <span className="font-medium text-[var(--rail-ink)]">Lap {i + 1}</span>
+                        <span>+{formatClock(split)}</span>
+                        <span>{formatClock(at)}</span>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
+
+          {studyTab === "due" && (
+            <div className="flex flex-col gap-2.5">
+              {sortedStudyAssignments.length === 0 ? (
+                <div className="rounded-2xl bg-white/[0.04] px-3 py-6 text-center text-xs text-[var(--rail-muted)]">
+                  No assignments due yet.
+                </div>
+              ) : (
+                <ul className="max-h-48 space-y-1.5 overflow-y-auto pr-0.5">
+                  {sortedStudyAssignments.map((a) => (
+                    <li
+                      key={a.id}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white/[0.06] px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-[var(--rail-ink)]">{a.title}</div>
+                        {a.subject && (
+                          <div className="truncate text-[10px] text-[var(--rail-muted)]">
+                            {a.subject}
+                          </div>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-medium tabular-nums ${
+                            a.dueInDays <= 2
+                              ? "bg-[var(--accent-coral)]/20 text-[var(--accent-coral)]"
+                              : "bg-[var(--accent-sky)]/20 text-[var(--accent-sky)]"
+                          }`}
+                        >
+                          {a.dueInDays === 0 ? "Today" : `${a.dueInDays}d`}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => deleteStudyAssignment(a.id)}
+                          aria-label={`Remove ${a.title}`}
+                          className="flex size-5 items-center justify-center rounded-full text-[var(--rail-muted)] transition-colors hover:bg-white/[0.1] hover:text-[var(--rail-ink)]"
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              <form onSubmit={handleAddStudyItem} className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={newAssignTitle}
+                  onChange={(e) => setNewAssignTitle(e.target.value)}
+                  placeholder="Add assignment..."
+                  aria-label="Assignment name"
+                  className="min-w-0 flex-1 rounded-xl bg-white/[0.07] px-2.5 py-1.5 text-xs text-[var(--rail-ink)] placeholder:text-[var(--rail-muted)] focus:bg-white/[0.11] focus:outline-none"
+                />
+                <input
+                  type="number"
+                  min={0}
+                  max={365}
+                  value={newAssignDays}
+                  onChange={(e) => setNewAssignDays(e.target.value)}
+                  aria-label="Days until due"
+                  title="Days until due"
+                  className="w-12 rounded-xl bg-white/[0.07] px-2 py-1.5 text-center text-xs tabular-nums text-[var(--rail-ink)] focus:bg-white/[0.11] focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  aria-label="Add assignment"
+                  className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[var(--accent-lime)] text-[var(--on-accent)] transition-opacity hover:opacity-90"
+                >
+                  <Plus className="size-3.5" />
+                </button>
+              </form>
+            </div>
+          )}
+
+          {studyTab === "ring" && (
+            <div className="flex flex-col items-center justify-center py-2">
+              <div className="relative flex size-48 items-center justify-center">
+                <svg className="size-full -rotate-90" viewBox="0 0 220 220" aria-hidden="true">
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r={radius}
+                    fill="none"
+                    stroke="rgba(255,255,255,0.08)"
+                    strokeWidth="16"
+                  />
+                  <circle
+                    cx="110"
+                    cy="110"
+                    r={radius}
+                    fill="none"
+                    stroke={view.color}
+                    strokeWidth="16"
+                    strokeLinecap="round"
+                    strokeDasharray={circumference}
+                    strokeDashoffset={dashOffset}
+                    className="transition-[stroke-dashoffset] duration-500 ease-out"
+                  />
+                </svg>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-lg font-semibold tracking-tight tabular-nums text-[var(--rail-ink)] sm:text-xl">
+                    {view.centerTop}
+                  </span>
+                  <span className="mt-0.5 text-[11px] font-medium text-[var(--rail-muted)]">
+                    {view.pct}% · {view.centerSub}
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : (
+        /* Central Large Concentric / Pie Chart */
+        <div className="my-auto flex flex-col items-center justify-center gap-2.5 py-2">
         <div className="relative flex size-56 items-center justify-center sm:size-64">
           <svg className="size-full -rotate-90" viewBox="0 0 220 220" aria-hidden="true">
             {isConcentricTimeMode ? (
@@ -594,7 +1143,8 @@ export function TodayRightWidget({
             })}
           </div>
         )}
-      </div>
+        </div>
+      )}
 
       {/* Minimal ASD-STE100 footer line */}
       <div className="flex items-center justify-between gap-2 border-t border-white/[0.08] pt-3">

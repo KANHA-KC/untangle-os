@@ -552,7 +552,7 @@ export function TodayView() {
   const momentumCopy = focusCopy({
     priorityCount: anchors.length,
     doneCount: doneAnchorsCount,
-    target: dailyTarget,
+    target: anchors.length > 0 ? anchors.length : dailyTarget,
     zone: energyZone,
   });
 
@@ -861,41 +861,42 @@ export function TodayView() {
                   )}
                 </div>
               </>
-            ) : (
-            dailyTarget > 8 ? (
+            ) : anchors.length === 0 ? (
             <div
               className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-subtle)]"
               role="img"
-              aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
-            >
-              <div
-                className="h-full rounded-full bg-[var(--accent-sage)] transition-[width] duration-300"
-                style={{ width: `${(doneAnchorsCount / dailyTarget) * 100}%` }}
-              />
-            </div>
+              aria-label="No priorities added yet"
+            />
             ) : (
             <div
               className="grid gap-1.5"
               style={{
-                gridTemplateColumns: `repeat(${Math.max(1, dailyTarget)}, minmax(0, 1fr))`,
+                gridTemplateColumns: `repeat(${anchors.length}, minmax(0, 1fr))`,
               }}
-              aria-label={`Priorities done: ${doneAnchorsCount} of ${dailyTarget}`}
+              aria-label={`Priorities done: ${doneAnchorsCount} of ${anchors.length}`}
             >
-              {Array.from({ length: dailyTarget }).map((_, i) => {
-                const filled = i < doneAnchorsCount;
+              {anchors.map((anchor) => {
+                const subs = anchor.subtasks ?? [];
+                const subsDone = subs.filter((s) => s.done).length;
+                const ratio =
+                  anchor.status === "done"
+                    ? 1
+                    : subs.length > 0
+                      ? subsDone / subs.length
+                      : 0;
                 return (
                   <div
-                    key={i}
-                    className={`h-1.5 rounded-full transition-colors duration-300 ${
-                      filled
-                        ? "bg-[var(--accent-sage)]"
-                        : "bg-[var(--bg-subtle)]"
-                    }`}
-                  />
+                    key={anchor.id}
+                    className="h-1.5 overflow-hidden rounded-full bg-[var(--bg-subtle)]"
+                  >
+                    <div
+                      className="h-full rounded-full bg-[var(--accent-sage)] transition-[width] duration-300"
+                      style={{ width: `${Math.round(ratio * 100)}%` }}
+                    />
+                  </div>
                 );
               })}
             </div>
-            )
             )}
           </div>
 

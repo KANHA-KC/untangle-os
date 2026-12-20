@@ -7,7 +7,7 @@
   --bg-subtle: #F0F0ED;
   --border-hairline: #DCDCD7;
   --text-primary: #141414;
-  --text-secondary: #6A6A66;
+  --text-secondary: #42423F;
 
   /* Status accents (aligned modern saturation with AA contrast on white) */
   --accent-terracotta: #EC5A56;
@@ -61,7 +61,7 @@
   --bg-subtle: #242427;
   --border-hairline: #2C2C30;
   --text-primary: #F3F3F0;
-  --text-secondary: #9C9C97;
+  --text-secondary: #BFBFB8;
 
   --accent-terracotta: #F2726E;
   --accent-sage: #4CC38A;
@@ -105,7 +105,7 @@
   --border-hairline: #D3D3DA;
   --border-strong: #AAABB1;
   --text-primary: #111315;
-  --text-secondary: #5F6065;
+  --text-secondary: #404146;
   --accent-sage: #03744F;
   --on-sage: #FFFFFF;
   --accent-terracotta: #A94A02;
@@ -138,7 +138,7 @@
   --border-hairline: #34363A;
   --border-strong: #535659;
   --text-primary: #F4F5F7;
-  --text-secondary: #989A9D;
+  --text-secondary: #BABFC4;
   --accent-sage: #10B981;
   --on-sage: #111315;
   --accent-terracotta: #F97316;
@@ -173,7 +173,7 @@
   --border-hairline: #D1D4DC;
   --border-strong: #AAACB3;
   --text-primary: #141619;
-  --text-secondary: #5D6066;
+  --text-secondary: #3E4249;
   --accent-sage: #217351;
   --on-sage: #FFFFFF;
   --accent-terracotta: #BB3727;
@@ -206,7 +206,7 @@
   --border-hairline: #383B3F;
   --border-strong: #57595D;
   --text-primary: #F7F6F2;
-  --text-secondary: #9D9E9E;
+  --text-secondary: #BFC2C2;
   --accent-sage: #5AA682;
   --on-sage: #141619;
   --accent-terracotta: #F56D59;
@@ -241,7 +241,7 @@
   --border-hairline: #D4D5DC;
   --border-strong: #ABADB3;
   --text-primary: #12171A;
-  --text-secondary: #5E6166;
+  --text-secondary: #3F4348;
   --accent-sage: #02736A;
   --on-sage: #FFFFFF;
   --accent-terracotta: #CE0240;
@@ -274,7 +274,7 @@
   --border-hairline: #353B3F;
   --border-strong: #54595D;
   --text-primary: #F2F5F7;
-  --text-secondary: #9B9FA3;
+  --text-secondary: #BAC2C7;
   --accent-sage: #30A79A;
   --on-sage: #12171A;
   --accent-terracotta: #FE6174;
@@ -309,7 +309,7 @@
   --border-hairline: #D4D6D1;
   --border-strong: #ADAFAA;
   --text-primary: #1C1B19;
-  --text-secondary: #5F605D;
+  --text-secondary: #41423F;
   --accent-sage: #4A6B4E;
   --on-sage: #FFFFFF;
   --accent-terracotta: #B0441A;
@@ -342,7 +342,7 @@
   --border-hairline: #3E3D3A;
   --border-strong: #5C5B59;
   --text-primary: #F5F3EE;
-  --text-secondary: #A4A29E;
+  --text-secondary: #C4C2BA;
   --accent-sage: #81A485;
   --on-sage: #1C1B19;
   --accent-terracotta: #EC7B53;
@@ -377,7 +377,7 @@
   --border-hairline: #D3D4D6;
   --border-strong: #ACACAE;
   --text-primary: #161616;
-  --text-secondary: #5F6061;
+  --text-secondary: #404242;
   --accent-sage: #1D5BE2;
   --on-sage: #FFFFFF;
   --accent-terracotta: #B34002;
@@ -410,7 +410,7 @@
   --border-hairline: #3A3A3A;
   --border-strong: #595959;
   --text-primary: #F3F3F1;
-  --text-secondary: #9E9E9D;
+  --text-secondary: #C2C2BF;
   --accent-sage: #6094FF;
   --on-sage: #161616;
   --accent-terracotta: #FC6928;
@@ -1380,6 +1380,44 @@ p, .text-pretty {
   to { opacity: 1; transform: none; }
 }
 
+/* Hourglass: grain stream, pile splash, breathing glow */
+.sand-stream {
+  animation: sand-stream 0.32s linear infinite;
+}
+@keyframes sand-stream {
+  to { stroke-dashoffset: -6; }
+}
+.sand-splash {
+  animation: sand-splash 0.62s cubic-bezier(0.2, 0.7, 0.4, 1) infinite;
+}
+.sand-splash-r {
+  animation-delay: 0.31s;
+  --splash-x: 3.2px;
+}
+.sand-splash-l {
+  --splash-x: -3.6px;
+}
+@keyframes sand-splash {
+  0% { transform: translate(0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  55% { transform: translate(calc(var(--splash-x) * 0.6), -1.6px); }
+  100% { transform: translate(var(--splash-x), 1.2px); opacity: 0; }
+}
+.sandclock-glow {
+  animation: sandclock-glow 3.2s ease-in-out infinite;
+}
+@keyframes sandclock-glow {
+  0%, 100% { opacity: 0.38; transform: scale(0.94); }
+  50% { opacity: 0.62; transform: scale(1.04); }
+}
+.sandclock-finished {
+  animation: sandclock-finished 1.6s ease-in-out infinite;
+}
+@keyframes sandclock-finished {
+  0%, 100% { box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-lime) 35%, transparent); }
+  50% { box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--accent-lime) 80%, transparent), 0 0 22px color-mix(in oklab, var(--accent-lime) 30%, transparent); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mascot-bob,
   .mascot-blink,
@@ -1387,6 +1425,10 @@ p, .text-pretty {
   .mascot-float-z,
   .mascot-hop,
   .bubble-in,
+  .sand-stream,
+  .sand-splash,
+  .sandclock-glow,
+  .sandclock-finished,
   .backdrop-twinkle,
   .backdrop-aurora > span {
     animation: none !important;

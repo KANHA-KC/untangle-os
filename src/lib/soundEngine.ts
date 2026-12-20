@@ -14,6 +14,7 @@ export type FeedbackKind =
   | "add"
   | "delete"
   | "celebrate"
+  | "timerEnd"
   | "open";
 
 const SOUND_STORAGE_KEY = "untangle_os_sound_v1";
@@ -46,11 +47,33 @@ function getAudioContext(): AudioContext | null {
     masterGain.connect(audioCtx.destination);
   }
 
-  if (audioCtx.state === "suspended") {
+  if (audioCtx.state !== "running") {
     void audioCtx.resume().catch(() => {});
   }
 
   return audioCtx;
+}
+
+/**
+ * Call inside a user gesture (e.g. clicking Play) so Safari/iOS permanently
+ * unlocks Web Audio for later timer-end chimes.
+ */
+export function unlockAudio(): void {
+  if (!isSoundEnabled()) return;
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state !== "running") {
+    void ctx.resume().catch(() => {});
+  }
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    source.start(0);
+  } catch {
+    // Ignore if already unlocked or restricted
+  }
 }
 
 export function isSoundEnabled(): boolean {
@@ -142,28 +165,16 @@ function triggerHaptic(kind: FeedbackKind) {
       case "celebrate":
         navigator.vibrate([12, 28, 16, 28, 22]);
         break;
+      case "timerEnd":
+        navigator.vibrate([80, 120, 80, 120, 160]);
+        break;
     }
   } catch {
     // Ignore unsupported or blocked vibration calls
   }
 }
 
-/**
- * Play a tactile micro-sound and trigger matching haptic feedback.
- * Semantic kinds mark `lastSemanticAt` so the global click listener won't double-play `tap`.
- */
-export function playFeedback(kind: FeedbackKind, opts?: { semantic?: boolean }): void {
-  if (opts?.semantic !== false && kind !== "tap") {
-    lastSemanticAt = typeof performance !== "undefined" ? performance.now() : Date.now();
-  }
-
-  if (!isSoundEnabled()) return;
-
-  triggerHaptic(kind);
-
-  const ctx = getAudioContext();
-  if (!ctx) return;
-
+function emitFeedbackSound(ctx: AudioContext, kind: FeedbackKind): void {
   switch (kind) {
     case "tap":
       // Soft matte pebble / wooden key tap
@@ -294,6 +305,67 @@ export function playFeedback(kind: FeedbackKind, opts?: { semantic?: boolean }):
         filterFreq: 2600,
       });
       break;
+
+    case "timerEnd":
+      // Prominent warm desk-bell chime (G5 -> C6 -> E6 with shimmer tail)
+      playTone(ctx, {
+        type: "triangle",
+        startFreq: 783.99,
+        duration: 0.5,
+        gain: 0.42,
+        delay: 0,
+        filterFreq: 4800,
+      });
+      playTone(ctx, {
+        type: "sine",
+        startFreq: 1046.5,
+        duration: 0.6,
+        gain: 0.38,
+        delay: 0.16,
+        filterFreq: 5200,
+      });
+      playTone(ctx, {
+        type: "sine",
+        startFreq: 1318.51,
+        duration: 0.9,
+        gain: 0.36,
+        delay: 0.34,
+        filterFreq: 5600,
+      });
+      // Soft octave harmonic shimmer
+      playTone(ctx, {
+        type: "sine",
+        startFreq: 1567.98,
+        duration: 0.95,
+        gain: 0.18,
+        delay: 0.36,
+        filterFreq: 6000,
+      });
+      break;
+  }
+}
+
+export function playFeedback(kind: FeedbackKind, opts?: { semantic?: boolean }): void {
+  if (opts?.semantic !== false && kind !== "tap") {
+    lastSemanticAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  }
+
+  if (!isSoundEnabled()) return;
+
+  triggerHaptic(kind);
+
+  const ctx = getAudioContext();
+  if (!ctx) return;
+
+  if (ctx.state === "running") {
+    emitFeedbackSound(ctx, kind);
+  } else {
+    void ctx
+      .resume()
+      .then(() => {
+        emitFeedbackSound(ctx, kind);
+      })
+      .catch(() => {});
   }
 }
 
