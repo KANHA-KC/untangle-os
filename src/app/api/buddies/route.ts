@@ -230,7 +230,16 @@ export async function GET(req: NextRequest) {
         dump: peer.sharing_settings?.dump !== false,
         vision: peer.sharing_settings?.vision !== false,
       };
-      const rawShared = peer.shared_data ?? {};
+      const rawShared =
+        typeof peer.shared_data === "string"
+          ? (() => {
+              try {
+                return JSON.parse(peer.shared_data) as Record<string, unknown>;
+              } catch {
+                return {};
+              }
+            })()
+          : peer.shared_data ?? {};
 
       return {
         buddyId: l.id,

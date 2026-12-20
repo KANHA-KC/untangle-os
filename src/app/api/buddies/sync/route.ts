@@ -95,14 +95,33 @@ export async function POST(req: NextRequest) {
   }
 
   if (!updateRes.data) {
-    const { error: insertError } = await supabase.from("buddy_profiles").insert({
-      user_id: user.id,
-      email: (user.email ?? "").toLowerCase(),
-      buddy_code: generateBuddyCode(),
-      ...stats,
-    });
-    if (insertError) {
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+    const insertPayload = sharedData
+      ? {
+          user_id: user.id,
+          email: (user.email ?? "").toLowerCase(),
+          buddy_code: generateBuddyCode(),
+          ...stats,
+          last_seen_at: nowIso,
+          shared_data: sharedData,
+        }
+      : {
+          user_id: user.id,
+          email: (user.email ?? "").toLowerCase(),
+          buddy_code: generateBuddyCode(),
+          ...stats,
+          last_seen_at: nowIso,
+        };
+    let insertRes = await supabase.from("buddy_profiles").insert(insertPayload);
+    if (insertRes.error && insertRes.error.message?.toLowerCase().includes("column")) {
+      insertRes = await supabase.from("buddy_profiles").insert({
+        user_id: user.id,
+        email: (user.email ?? "").toLowerCase(),
+        buddy_code: generateBuddyCode(),
+        ...stats,
+      });
+    }
+    if (insertRes.error) {
+      return NextResponse.json({ error: insertRes.error.message }, { status: 500 });
     }
   }
 
